@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "VEXEL",
+  "version": "0.1.0",
+  "identifier": "com.vexel.terminal",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../terminal/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "VEXEL — MT5 Darkroom Terminal",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1100,
+        "minHeight": 680,
+        "resizable": true,
+        "decorations": false,
+        "shadow": true,
+        "backgroundColor": "#000000"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+    "resources": {
+      "../bridge/VexelBridge.ex5": "bridge/VexelBridge.ex5",
+      "../bridge/VexelBridge.mq5": "bridge/VexelBridge.mq5"
+    }
+  }
+}

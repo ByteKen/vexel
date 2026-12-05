@@ -1,0 +1,189 @@
+import {
+  ArrowRight,
+  Copy,
+  Lock,
+  MoveRight,
+  Sparkles,
+  Trash2,
+  Unlock,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import { DRAWING_SWATCHES } from '@/lib/drawings/drawing.types';
+import { timeframeSeconds } from '@/lib/market/market-series-utils';
+import { cn } from '@/lib/utils';
+import { useDrawingStore } from '@/stores/drawing-state';
+import { useWorkspaceStore } from '@/stores/workspace-state';
+import type { DrawingItem, LineStrokeStyle } from '@/lib/drawings/drawing.types';
+import type { SymbolSpec } from '@/lib/market/market.types';
+
+interface DrawingToolbarViewProps {
+  drawing: DrawingItem;
+  spec: SymbolSpec;
+}
+
+const STYLES: LineStrokeStyle[] = ['solid', 'dashed', 'dotted'];
+
+export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
+  const timeframe = useWorkspaceStore((s) => s.timeframe);
+  const loadTicketPreset = useWorkspaceStore((s) => s.loadTicketPreset);
+  const updateDrawing = useDrawingStore((s) => s.updateDrawing);
+  const duplicateDrawing = useDrawingStore((s) => s.duplicateDrawing);
+  const deleteDrawing = useDrawingStore((s) => s.deleteDrawing);
+
+  const supportsExtend =
+    drawing.kind === 'trendline' ||
+    drawing.kind === 'rectangle' ||
+    drawing.kind === 'order-block' ||
+    drawing.kind === 'fvg' ||
+    drawing.kind === 'fib';
+  const isPositionTool =
+    drawing.kind === 'position-rr' ||
+    drawing.kind === 'long-position' ||
+    drawing.kind === 'short-position';
+
+  const nextStyle = (): LineStrokeStyle => {
+    const idx = STYLES.indexOf(drawing.lineStyle);
+    return STYLES[(idx + 1) % STYLES.length];
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 6, scale: 0.98 }}
+      transition={{ duration: 0.14 }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="pointer-events-auto absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[7px] border border-[#343434] bg-[#0a0a0a]/95 px-3 py-2 shadow-[0_14px_36px_rgba(0,0,0,0.88)] backdrop-blur-md"
+    >
+      {/* Swatches */}
+      <div className="flex items-center gap-1.5 border-r border-line pr-2">
+        {DRAWING_SWATCHES.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            aria-label={`Color ${hex}`}
+            onClick={() => updateDrawing(drawing.id, { color: hex }, true)}
+            className={cn(
+              'h-[18px] w-[18px] rounded-full border transition-transform hover:scale-110 cursor-pointer',
+              drawing.color.toLowerCase() === hex ? 'border-white scale-110' : 'border-white/25',
+            )}
+            style={{ backgroundColor: hex }}
+          />
+        ))}
+      </div>
+
+      {/* Inline Label */}
+      <input
+        type="text"
+        value={drawing.label}
+        placeholder="Label…"
+        aria-label="Drawing label"
+        onChange={(e) => updateDrawing(drawing.id, { label: e.target.value })}
+        className="h-[30px] w-32 rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
+      />
+
+      {/* Stroke Style */}
+      <button
+        type="button"
+        title={`Line style: ${drawing.lineStyle}`}
+        onClick={() => updateDrawing(drawing.id, { lineStyle: nextStyle() }, true)}
+        className="flex h-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11px] uppercase text-ink-secondary hover:text-ink cursor-pointer"
+      >
+        {drawing.lineStyle === 'solid' ? '───' : drawing.lineStyle === 'dashed' ? '- - -' : '···'}
+      </button>
+
+      {/* Extend Right */}
+      {supportsExtend && (
+        <button
+          type="button"
+          title="Extend right"
+          onClick={() => updateDrawing(drawing.id, { extendRight: !drawing.extendRight }, true)}
+          className={cn(
+            'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
+            drawing.extendRight
+              ? 'border-white bg-white text-black'
+              : 'border-line bg-elevated text-ink-secondary hover:text-ink',
+          )}
+        >
+          <MoveRight className="h-4 w-4" />
+        </button>
+      )}
+
+      {/* Load Long / Short Position directly into trade ticket */}
+      {isPositionTool &&
+        drawing.slPrice !== undefined &&
+        drawing.tpPrice !== undefined && (
+          <button
+            type="button"
+            onClick={() =>
+              loadTicketPreset({
+                symbol: drawing.symbol,
+                side: drawing.tpPrice! >= drawing.p1.price ? 'LONG' : 'SHORT',
+                orderType: 'LIMIT',
+                entry: drawing.p1.price,
+                sl: drawing.slPrice!,
+                tp: drawing.tpPrice!,
+                lots: 0.5,
+              })
+            }
+            className="inline-flex h-[30px] items-center gap-1.5 rounded-[4px] bg-white px-2.5 text-[11px] font-semibold text-black hover:bg-neutral-200 cursor-pointer whitespace-nowrap"
+          >
+            <span>To Ticket</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+
+      <span className="h-4 w-px bg-line" />
+
+      {/* Pin to Agent */}
+      <button
+        type="button"
+        onClick={() => updateDrawing(drawing.id, { pinnedToAgent: !drawing.pinnedToAgent }, true)}
+        className={cn(
+          'inline-flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer',
+          drawing.pinnedToAgent
+            ? 'border-white bg-white text-black'
+            : 'border-line bg-elevated text-ink-secondary hover:border-line-focus hover:text-ink',
+        )}
+      >
+        <Sparkles className="h-3.5 w-3.5" />
+        <span>{drawing.pinnedToAgent ? 'Pinned to Agent' : 'Pin to Agent'}</span>
+      </button>
+
+      {/* Lock */}
+      <button
+        type="button"
+        title={drawing.locked ? 'Unlock' : 'Lock'}
+        onClick={() => updateDrawing(drawing.id, { locked: !drawing.locked }, true)}
+        className={cn(
+          'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border cursor-pointer',
+          drawing.locked
+            ? 'border-white/70 bg-hover text-white'
+            : 'border-transparent text-ink-secondary hover:bg-hover hover:text-ink',
+        )}
+      >
+        {drawing.locked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+      </button>
+
+      {/* Duplicate */}
+      <button
+        type="button"
+        title="Duplicate"
+        onClick={() => duplicateDrawing(drawing.id, timeframeSeconds(timeframe), spec.pipSize)}
+        className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] text-ink-secondary hover:bg-hover hover:text-ink cursor-pointer"
+      >
+        <Copy className="h-4 w-4" />
+      </button>
+
+      {/* Delete */}
+      <button
+        type="button"
+        title="Delete (Del)"
+        onClick={() => deleteDrawing(drawing.id)}
+        className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] text-ink-secondary hover:bg-bear/18 hover:text-bear-bright cursor-pointer"
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </motion.div>
+  );
+}

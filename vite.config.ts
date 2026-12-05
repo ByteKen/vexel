@@ -1,0 +1,27 @@
+import { resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  root: resolve(__dirname, 'terminal'),
+  plugins: [react(), tailwindcss()],
+  clearScreen: false,
+  resolve: {
+    alias: {
+      '@': resolve(__dirname, 'terminal/src'),
+    },
+  },
+  build: {
+    outDir: resolve(__dirname, 'terminal/dist'),
+    emptyOutDir: true,
+  },
+  server: {
+    port: 1420,
+    strictPort: true,
+    host: '127.0.0.1',
+    watch: {
+      ignored: ['**/engine/**'],
+    },
+  },
+});

@@ -1,0 +1,166 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use crate::adapters::mt5_discovery::read_mt5_text_file;
+use crate::adapters::mt5_supervisor::WindowsMt5Supervisor;
+use crate::domain::supervisor::SupervisorState;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Mt5LogSignal {
+    AuthFailed(String),
+    LiveUpdate,
+    EaLoaded,
+    Authorized,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LogCursor {
+    pub path: Option<PathBuf>,
+    pub lines_read: usize,
+}
+
+fn find_latest_log_path(data_dir: &Path) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(data_dir.join("logs")).ok()?;
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("log"))
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+}
+
+pub fn capture_log_cursor(data_dir: &Path) -> LogCursor {
+    let path = find_latest_log_path(data_dir);
+    let lines_read = path
+        .as_ref()
+        .and_then(|p| read_mt5_text_file(p))
+        .map(|s| s.lines().count())
+        .unwrap_or(0);
+    LogCursor { path, lines_read }
+}
+
+pub fn parse_mt5_log_line(line: &str) -> Option<Mt5LogSignal> {
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("authorization on") && lower.contains("failed") {
+        let msg = line.split('\t').last().unwrap_or(line).trim().to_string();
+        return Some(Mt5LogSignal::AuthFailed(msg));
+    }
+    if lower.contains("liveupdate") && lower.contains("start") {
+        return Some(Mt5LogSignal::LiveUpdate);
+    }
+    if lower.contains("expert vexelbridge") && lower.contains("loaded successfully") {
+        return Some(Mt5LogSignal::EaLoaded);
+    }
+    if lower.contains("authorized on") && !lower.contains("failed") {
+        return Some(Mt5LogSignal::Authorized);
+    }
+    None
+}
+
+pub fn poll_new_log_signals(data_dir: &Path, cursor: &mut LogCursor) -> Vec<Mt5LogSignal> {
+    let Some(path) = find_latest_log_path(data_dir) else {
+        return Vec::new();
+    };
+    if cursor.path.as_ref() != Some(&path) {
+        cursor.path = Some(path.clone());
+        cursor.lines_read = 0;
+    }
+    let Some(content) = read_mt5_text_file(&path) else {
+        return Vec::new();
+    };
+    let all_lines: Vec<&str> = content.lines().collect();
+    if all_lines.len() <= cursor.lines_read {
+        return Vec::new();
+    }
+    let signals = all_lines[cursor.lines_read..]
+        .iter()
+        .filter_map(|line| parse_mt5_log_line(line))
+        .collect();
+    cursor.lines_read = all_lines.len();
+    signals
+}
+
+pub fn apply_log_signal(
+    state: &mut SupervisorState,
+    last_error: &mut Option<String>,
+    signal: Mt5LogSignal,
+) -> Option<(&'static str, String)> {
+    match signal {
+        Mt5LogSignal::AuthFailed(msg) => {
+            let changed = *state != SupervisorState::Error || last_error.as_deref() != Some(&msg);
+            *state = SupervisorState::Error;
+            *last_error = Some(msg.clone());
+            changed.then_some(("WARN", msg))
+        }
+        Mt5LogSignal::LiveUpdate => {
+            let changed = *state != SupervisorState::Updating;
+            let msg = "MT5 is installing a LiveUpdate and restarting…".to_string();
+            *state = SupervisorState::Updating;
+            *last_error = Some(msg.clone());
+            changed.then_some(("INFO", msg))
+        }
+        Mt5LogSignal::Authorized => {
+            let was_blocked = matches!(*state, SupervisorState::Error | SupervisorState::Updating);
+            *state = SupervisorState::WaitingHandshake;
+            *last_error = None;
+            was_blocked.then(|| ("INFO", "MT5 authorized — waiting for VexelBridge EA…".into()))
+        }
+        Mt5LogSignal::EaLoaded => None,
+    }
+}
+
+pub fn spawn_log_watcher(
+    sup: Arc<WindowsMt5Supervisor>,
+    emit_log: Arc<dyn Fn(&str, String) + Send + Sync>,
+) {
+    tauri::async_runtime::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(1));
+        loop {
+            interval.tick().await;
+            for (level, msg) in sup.poll_startup_logs() {
+                emit_log(level, msg);
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auth_failed_is_not_swallowed_by_following_ea_loaded() {
+        let mut state = SupervisorState::WaitingHandshake;
+        let mut err = None;
+        let lines = [
+            "0\t10:42:00.165\tNetwork\t'336328830': authorization on XMGlobal-MT5 9 failed (Invalid account)",
+            "0\t10:42:00.428\tExperts\texpert VexelBridge (XAUUSD,M15) loaded successfully",
+        ];
+        let emitted: Vec<_> = lines
+            .iter()
+            .filter_map(|l| parse_mt5_log_line(l))
+            .filter_map(|sig| apply_log_signal(&mut state, &mut err, sig))
+            .collect();
+
+        assert_eq!(state, SupervisorState::Error);
+        assert!(err.as_deref().unwrap_or("").contains("Invalid account"));
+        assert_eq!(emitted.len(), 1);
+        assert_eq!(emitted[0].0, "WARN");
+    }
+
+    #[test]
+    fn live_update_then_authorized_clears_error() {
+        let mut state = SupervisorState::WaitingHandshake;
+        let mut err = None;
+
+        let u = parse_mt5_log_line("0\t10:44:06.000\tLiveUpdate\tstart updating").unwrap();
+        assert_eq!(apply_log_signal(&mut state, &mut err, u).unwrap().0, "INFO");
+        assert_eq!(state, SupervisorState::Updating);
+
+        let dup = parse_mt5_log_line("0\t10:44:07.000\tLiveUpdate\tstart relaunch").unwrap();
+        assert!(apply_log_signal(&mut state, &mut err, dup).is_none());
+
+        let ok = parse_mt5_log_line("0\t10:48:24.000\tNetwork\t'99509660': authorized on XMGlobal-MT5 5").unwrap();
+        assert_eq!(apply_log_signal(&mut state, &mut err, ok).unwrap().0, "INFO");
+        assert_eq!(state, SupervisorState::WaitingHandshake);
+        assert!(err.is_none());
+    }
+}

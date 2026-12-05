@@ -1,0 +1,91 @@
+VEXEL
+Copyright (c) 2026 ByteKen.
+Licensed under the GNU General Public License, Version 3 (GPL-3.0-only; see LICENSE).
+Corresponding source code is available at https://github.com/ByteKen/vexel.
+
+The standalone MetaTrader 5 bridge Expert Advisor (bridge/VexelBridge.mq5 and
+compiled bridge/VexelBridge.ex5) is licensed separately under the Apache License,
+Version 2.0 (see bridge/LICENSE).
+
+This NOTICE file preserves third-party legal notices and author attributions
+pursuant to GPL-3.0 Section 7(b) and Apache-2.0 Section 4(d) (full Apache-2.0
+license text is included in bridge/LICENSE).
+
+Trademarks and brand assets
+---------------------------
+
+Pursuant to Section 7(e) of the GNU General Public License, Version 3, the VEXEL name,
+wordmark, and application icons (engine/icons/) are reserved by the project
+author and are not licensed for rebranding, misrepresentation, or implying
+official endorsement of modified forks or derivative products, except as
+required for reasonable and customary use in describing the origin of the Work
+and reproducing the contents of this NOTICE file.
+
+Third-party software
+--------------------
+
+This product incorporates third-party open-source packages under their own
+respective licenses (see package-lock.json and engine/Cargo.lock for exact
+resolved versions):
+
+- TradingView Lightweight Charts (lightweight-charts)
+  https://www.tradingview.com/lightweight-charts/
+  Copyright 2023 TradingView, Inc.
+  Licensed under the Apache License, Version 2.0 (see bridge/LICENSE).
+  Attribution: Charting powered by TradingView (https://www.tradingview.com/).
+  Note: lightweight-charts incorporates parts of tslib
+  (https://github.com/Microsoft/tslib), Copyright (c) Microsoft Corporation,
+  licensed under the BSD Zero Clause License (0BSD).
+
+- SQLite (bundled via rusqlite / libsqlite3-sys)
+  https://www.sqlite.org/copyright.html
+  The SQLite source code is dedicated to the public domain.
+  The Rust bindings (rusqlite, libsqlite3-sys) are licensed under the MIT License.
+
+- Lucide Icons (lucide-react)
+  https://lucide.dev/
+  ISC License.
+  Copyright (c) Lucide Contributors 2022. Portions of Lucide are held by
+  Cole Bemis 2013-2022 as part of Feather (MIT License).
+
+- Other direct runtime dependencies:
+  Frontend: @tauri-apps/api (Apache-2.0 OR MIT), React & React DOM (MIT),
+  Zustand (MIT), Motion (MIT), clsx (MIT), tailwind-merge (MIT).
+  Rust engine: tauri (Apache-2.0 OR MIT), tokio (MIT),
+  serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),
+  windows-sys (MIT OR Apache-2.0).
+
+External software, fonts, and runtime feeds (not distributed with VEXEL)
+------------------------------------------------------------------------
+
+- MetaTrader 5 and MetaEditor64 are NOT part of VEXEL and are never distributed
+  with this repository or its release installers. Users install and run their
+  own local copy of MetaTrader 5 under MetaQuotes Ltd.'s separate license terms.
+  MetaTrader 5 and MQL5 are trademarks of MetaQuotes Ltd. VEXEL is an
+  independent project and is not affiliated with or endorsed by MetaQuotes Ltd.
+  or any broker.
+
+  The bundled bridge Expert Advisor (bridge/VexelBridge.mq5 and its compiled
+  bridge/VexelBridge.ex5) is original MQL5 source code with zero external
+  #include dependencies. It communicates with the local VEXEL desktop process
+  over a Windows Named Pipe (importing standard Windows kernel32.dll APIs) or
+  an optional local TCP socket (127.0.0.1:7410).
+
+- Webfonts (Inter and JetBrains Mono) are NOT bundled in the source tree or
+  release installers. The UI references them at runtime from Google Fonts
+  (terminal/index.html). Both typefaces are published separately under the
+  SIL Open Font License 1.1 (Inter by Rasmus Andersson; JetBrains Mono by
+  JetBrains s.r.o.). If offline font files are bundled in future releases,
+  their full OFL-1.1 license texts must be shipped alongside this NOTICE file.
+
+- Weekly economic calendar data is NOT part of VEXEL and is never distributed,
+  proxied, or mirrored with it. On user request, the desktop client fetches
+  the public weekly JSON feeds (ff_calendar_thisweek.json and
+  ff_calendar_nextweek.json on nfs.faireconomy.media) directly from the user's
+  machine with local caching (60-minute TTL, 3-minute cooldown). Separate
+  third-party terms apply. Attribution: FairEconomy / ForexFactory.
+
+- Local MCP & AI clients: VEXEL includes a local, read-only Streamable HTTP
+  MCP server (http://127.0.0.1:7420/mcp) and WebSocket stream (127.0.0.1:7421).
+  No AI models, model weights, or third-party AI SDKs are bundled or
+  distributed with VEXEL.

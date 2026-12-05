@@ -1,0 +1,11 @@
+node_modules
+dist
+terminal/dist
+engine/target
+*.local
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+.agents/rules/

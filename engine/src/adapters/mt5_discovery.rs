@@ -1,0 +1,193 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use crate::adapters::mt5_scanner::{discover_extra_mt5_exes, push_unique_exe, scan_directory_default};
+use crate::adapters::mt5_servers::discover_known_servers;
+use crate::domain::market::ApiError;
+use crate::domain::supervisor::Mt5TerminalInfo;
+
+const CANDIDATE_PATHS: &[&str] = &[
+    r"C:\Program Files\MetaTrader 5\terminal64.exe",
+    r"C:\Program Files\MetaTrader 5 IC Markets Global\terminal64.exe",
+    r"C:\Program Files\FTMO Global Markets MT5 Terminal\terminal64.exe",
+];
+
+fn normalize_dir(path: &Path) -> String {
+    path.to_string_lossy().trim_end_matches(['\\', '/']).to_ascii_lowercase()
+}
+
+pub fn read_mt5_text_file(path: &Path) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
+        let u16s: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        return Some(String::from_utf16_lossy(&u16s));
+    }
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn read_saved_account(data_dir: &Path) -> (Option<String>, Option<String>) {
+    let Some(content) = read_mt5_text_file(&data_dir.join("config").join("common.ini")) else {
+        return (None, None);
+    };
+    let mut in_common = false;
+    let mut login = None;
+    let mut server = None;
+    for raw in content.lines() {
+        let line = raw.trim();
+        if line.starts_with('[') {
+            in_common = line.eq_ignore_ascii_case("[Common]");
+            continue;
+        }
+        if !in_common { continue; }
+        if let Some(v) = line.strip_prefix("Login=") {
+            let t = v.trim();
+            if !t.is_empty() && t != "0" { login = Some(t.to_string()); }
+        } else if let Some(v) = line.strip_prefix("Server=") {
+            let t = v.trim();
+            if !t.is_empty() { server = Some(t.to_string()); }
+        }
+    }
+    (login, server)
+}
+
+pub fn resolve_data_dir(terminal_exe: &Path) -> Option<PathBuf> {
+    let install_dir = terminal_exe.parent()?;
+    if install_dir.join("MQL5").is_dir() {
+        return Some(install_dir.to_path_buf());
+    }
+    let appdata = std::env::var_os("APPDATA")?;
+    let base = PathBuf::from(appdata).join("MetaQuotes").join("Terminal");
+    let target_norm = normalize_dir(install_dir);
+
+    for entry in std::fs::read_dir(base).ok()?.flatten() {
+        let dir = entry.path();
+        if !dir.is_dir() { continue; }
+        if let Some(origin) = read_mt5_text_file(&dir.join("origin.txt")) {
+            if normalize_dir(Path::new(origin.trim())) == target_norm {
+                return Some(dir);
+            }
+        }
+    }
+    None
+}
+
+pub fn inspect_mt5_executable(exe: &Path) -> Mt5TerminalInfo {
+    let install_dir = exe.parent();
+    let is_portable = install_dir.map(|d| d.join("MQL5").is_dir()).unwrap_or(false);
+    let metaeditor_path = install_dir
+        .map(|d| d.join("metaeditor64.exe"))
+        .filter(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned());
+    let data_dir = resolve_data_dir(exe);
+    let ea_installed = data_dir
+        .as_ref()
+        .map(|d| d.join("MQL5").join("Experts").join("VexelBridge.ex5").exists())
+        .unwrap_or(false);
+    let (saved_login, saved_server) = data_dir
+        .as_ref()
+        .map(|d| read_saved_account(d))
+        .unwrap_or((None, None));
+    let known_servers = data_dir
+        .as_ref()
+        .map(|d| discover_known_servers(d, saved_server.as_deref()))
+        .unwrap_or_default();
+    Mt5TerminalInfo {
+        executable_path: exe.to_string_lossy().into_owned(),
+        metaeditor_path,
+        is_portable,
+        data_dir: data_dir.map(|d| d.to_string_lossy().into_owned()),
+        ea_installed,
+        detected: true,
+        saved_login,
+        saved_server,
+        known_servers,
+    }
+}
+
+pub fn discover_mt5_terminals_with_roots(custom_roots: &[PathBuf]) -> Vec<Mt5TerminalInfo> {
+    let mut exe_paths: Vec<PathBuf> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for exe in discover_extra_mt5_exes(custom_roots) {
+        push_unique_exe(&mut exe_paths, &mut seen, exe);
+    }
+    for cand in CANDIDATE_PATHS {
+        push_unique_exe(&mut exe_paths, &mut seen, PathBuf::from(cand));
+    }
+    exe_paths.iter().map(|exe| inspect_mt5_executable(exe)).collect()
+}
+
+pub fn discover_mt5_terminals() -> Vec<Mt5TerminalInfo> {
+    discover_mt5_terminals_with_roots(&[])
+}
+
+pub fn scan_mt5_folder_path(folder_path: &str) -> Result<Vec<Mt5TerminalInfo>, ApiError> {
+    let trimmed = folder_path.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return Err(ApiError::new("INVALID_PATH", "Enter or select a MetaTrader 5 folder path."));
+    }
+    let root = Path::new(trimmed);
+    if !root.exists() {
+        return Err(ApiError::new("FOLDER_NOT_FOUND", format!("Path does not exist: {trimmed}")));
+    }
+    let exes = scan_directory_default(root);
+    Ok(exes.iter().map(|p| inspect_mt5_executable(p)).collect())
+}
+
+fn locate_bundled_ea(filename: &str) -> Option<PathBuf> {
+    let mut candidates = vec![
+        PathBuf::from("bridge").join(filename),
+        PathBuf::from("..").join("bridge").join(filename),
+    ];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("bridge").join(filename));
+            candidates.push(dir.join("resources").join("bridge").join(filename));
+        }
+    }
+    candidates.into_iter().find(|p| p.exists())
+}
+
+pub fn install_ea_into_terminal(terminal_exe_path: &str) -> Result<String, ApiError> {
+    let exe = Path::new(terminal_exe_path);
+    if !exe.exists() {
+        return Err(ApiError::new("MT5_NOT_FOUND", format!("MetaTrader 5 not found at {terminal_exe_path}")));
+    }
+
+    let data_dir = resolve_data_dir(exe).ok_or_else(|| {
+        ApiError::new(
+            "MT5_DATA_DIR_NOT_FOUND",
+            "Could not locate MT5 AppData folder (open MT5 once to initialize MQL5\\Experts).",
+        )
+    })?;
+    let experts_dir = data_dir.join("MQL5").join("Experts");
+    std::fs::create_dir_all(&experts_dir)
+        .map_err(|e| ApiError::new("EA_DIR_ERROR", format!("Cannot create Experts folder: {e}")))?;
+
+    if let Some(src_mq5) = locate_bundled_ea("VexelBridge.mq5") {
+        let _ = std::fs::copy(&src_mq5, experts_dir.join("VexelBridge.mq5"));
+    }
+
+    let dst_ex5 = experts_dir.join("VexelBridge.ex5");
+    if let Some(src_ex5) = locate_bundled_ea("VexelBridge.ex5") {
+        std::fs::copy(&src_ex5, &dst_ex5)
+            .map_err(|e| ApiError::new("EA_COPY_ERROR", format!("Failed copying VexelBridge.ex5: {e}")))?;
+        return Ok(dst_ex5.to_string_lossy().into_owned());
+    }
+
+    Err(ApiError::new(
+        "EA_BINARY_MISSING",
+        "Bundled bridge/VexelBridge.ex5 was not found. Compile bridge/VexelBridge.mq5 in MetaEditor64 first.",
+    ))
+}
+
+/// Writes an optional `MQL5\Presets\VexelBridge.set` so explicit TCP/Pipe mode
+/// carries cleanly into `[StartUp] ExpertParameters=VexelBridge.set`.
+pub fn write_ea_transport_preset(data_dir: &Path, transport_enum: u8) -> Option<String> {
+    let presets = data_dir.join("MQL5").join("Presets");
+    std::fs::create_dir_all(&presets).ok()?;
+    let content = format!("InpTransport={transport_enum}\r\n");
+    std::fs::write(presets.join("VexelBridge.set"), content.as_bytes()).ok()?;
+    Some("VexelBridge.set".to_string())
+}

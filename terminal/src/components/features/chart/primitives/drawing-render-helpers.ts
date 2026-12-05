@@ -1,0 +1,195 @@
+import {
+  clipHorizontalRange,
+  clipSegmentToViewport,
+  clipVerticalRange,
+  isPointVisible,
+} from '@/lib/drawings/drawing-clip-utils';
+import { extendLineEndpoints } from '@/lib/drawings/drawing-geometry-utils';
+import {
+  applyDash,
+  drawBadge,
+  drawBoxHandles,
+  drawHandle,
+  hexToRgba,
+  renderFibDrawing,
+  renderMeasureDrawing,
+} from './drawing-canvas-utils';
+import {
+  drawArrowHead,
+  renderCallout,
+  renderParallelChannel,
+  renderRangeTool,
+} from './drawing-extra-renderers';
+import { renderPositionRrOverlay } from './position-rr-renderer';
+import type { ProjectedDrawingCoords } from '@/lib/drawings/drawing-geometry-utils';
+import type { DrawingItem, ScreenPoint } from '@/lib/drawings/drawing.types';
+import type { Bar, SymbolSpec } from '@/lib/market/market.types';
+
+export interface RenderOptions {
+  selected: boolean;
+  hovered: boolean;
+  spec: SymbolSpec;
+  stepSec: number;
+  bars: Bar[];
+  priceToY: (price: number) => number | null;
+  timeToX: (time: number) => number | null;
+}
+
+export function renderDrawingItem(
+  ctx: CanvasRenderingContext2D,
+  d: DrawingItem,
+  coords: ProjectedDrawingCoords,
+  opts: RenderOptions,
+): void {
+  const { p1, p2, slY, tpY, canvasWidth, canvasHeight = 900 } = coords;
+  if (!p1) return;
+
+  const showHandles = opts.selected || opts.hovered;
+  ctx.save();
+  ctx.strokeStyle = d.color;
+  ctx.lineWidth = showHandles ? Math.max(1.6, d.lineWidth + 0.4) : d.lineWidth;
+  applyDash(ctx, d.lineStyle);
+
+  if (d.kind === 'horizontal' || d.kind === 'horizontal-ray') {
+    const y = Math.round(p1.y) + 0.5;
+    if (y >= -20 && y <= canvasHeight + 20) {
+      const startX = d.kind === 'horizontal-ray' ? Math.max(-4, p1.x) : 0;
+      if (startX <= canvasWidth + 4) {
+        ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(canvasWidth, y); ctx.stroke();
+        ctx.setLineDash([]);
+        const tag = [d.pinnedToAgent ? '◆' : '', d.label].filter(Boolean).join(' ');
+        if (tag) {
+          drawBadge(ctx, tag, Math.max(10, startX + 10), y - 10, 'rgba(0,0,0,0.8)', d.color, 'rgba(255,255,255,0.2)');
+        }
+        if (showHandles) {
+          const hx = d.kind === 'horizontal-ray' ? p1.x : Math.min(canvasWidth - 60, Math.max(60, p1.x));
+          if (hx >= -10 && hx <= canvasWidth + 10) drawHandle(ctx, hx, y, d.color);
+        }
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (d.kind === 'vertical' || d.kind === 'cross-line') {
+    const x = Math.round(p1.x) + 0.5;
+    const y = Math.round(p1.y) + 0.5;
+    const vVis = x >= -8 && x <= canvasWidth + 8;
+    const hVis = d.kind === 'cross-line' && y >= -8 && y <= canvasHeight + 8;
+    if (vVis || hVis) {
+      ctx.beginPath();
+      if (vVis) { ctx.moveTo(x, 0); ctx.lineTo(x, canvasHeight); }
+      if (hVis) { ctx.moveTo(0, y); ctx.lineTo(canvasWidth, y); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (vVis && (d.label || d.pinnedToAgent)) {
+        const badgeY = Math.min(canvasHeight - 16, Math.max(24, y - 12));
+        drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || (d.kind === 'vertical' ? 'Time' : 'Cross')}`, x + 6, badgeY, 'rgba(0,0,0,0.82)', d.color);
+      }
+      if (showHandles && isPointVisible({ x, y }, canvasWidth, canvasHeight)) drawHandle(ctx, x, y, d.color);
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (d.kind === 'text') {
+    if (p1.x >= -320 && p1.x <= canvasWidth + 40 && p1.y >= -30 && p1.y <= canvasHeight + 30) {
+      ctx.setLineDash([]);
+      drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || 'Note'}`, p1.x, p1.y, 'rgba(10,10,10,0.92)', d.color, opts.selected ? '#ffffff' : '#3a3a3a');
+    }
+    ctx.restore();
+    return;
+  }
+
+  if ((d.kind === 'brush' || d.kind === 'highlighter') && coords.path && coords.path.length > 1) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (d.kind === 'highlighter') {
+      ctx.setLineDash([]);
+      ctx.lineWidth = Math.max(12, d.lineWidth * 8);
+      ctx.strokeStyle = hexToRgba(d.color, d.opacity || 0.28);
+    }
+    ctx.beginPath();
+    let drewAny = false;
+    for (let i = 1; i < coords.path.length; i++) {
+      const seg = clipSegmentToViewport(coords.path[i - 1], coords.path[i], canvasWidth, canvasHeight, 20);
+      if (!seg) continue;
+      ctx.moveTo(seg.start.x, seg.start.y);
+      ctx.lineTo(seg.end.x, seg.end.y);
+      drewAny = true;
+    }
+    if (drewAny) ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (!p2) { ctx.restore(); return; }
+
+  if (d.kind === 'trendline' || d.kind === 'ray' || d.kind === 'extended-line' || d.kind === 'arrow') {
+    const ext = extendLineEndpoints(p1, p2, canvasWidth, d.kind === 'extended-line', d.kind === 'ray' || d.kind === 'extended-line' || (d.kind === 'trendline' && d.extendRight));
+    const seg = clipSegmentToViewport(ext.start, ext.end, canvasWidth, canvasHeight);
+    if (seg) {
+      ctx.beginPath(); ctx.moveTo(seg.start.x, seg.start.y); ctx.lineTo(seg.end.x, seg.end.y); ctx.stroke();
+      if (d.kind === 'arrow' && isPointVisible(p2, canvasWidth, canvasHeight, 16)) {
+        drawArrowHead(ctx, seg.start, p2, d.color, 9);
+      }
+      if (d.label || d.pinnedToAgent) {
+        const mx = (seg.start.x + seg.end.x) / 2 - 22;
+        const my = (seg.start.y + seg.end.y) / 2 - 12;
+        drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || 'Line'}`, mx, my, 'rgba(0,0,0,0.78)', d.color);
+      }
+    }
+    if (showHandles) {
+      if (isPointVisible(p1, canvasWidth, canvasHeight)) drawHandle(ctx, p1.x, p1.y, d.color);
+      if (isPointVisible(p2, canvasWidth, canvasHeight)) drawHandle(ctx, p2.x, p2.y, d.color);
+    }
+  } else if (d.kind === 'parallel-channel') {
+    renderParallelChannel(ctx, d, p1, p2, slY, canvasWidth, canvasHeight, showHandles);
+  } else if (d.kind === 'callout') {
+    renderCallout(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.selected, showHandles);
+  } else if (d.kind === 'rectangle' || d.kind === 'order-block' || d.kind === 'fvg') {
+    const visX = clipHorizontalRange(p1.x, p2.x, canvasWidth, { minWidth: 6, extendRight: d.extendRight, pad: 4 });
+    const visY = clipVerticalRange(p1.y, p2.y, canvasHeight, 2, 4);
+    if (visX && visY) {
+      ctx.fillStyle = hexToRgba(d.color, d.opacity || (d.kind === 'fvg' ? 0.06 : 0.1));
+      ctx.fillRect(visX.left, visY.top, visX.width, visY.height);
+      ctx.strokeStyle = hexToRgba(d.color, opts.selected ? 0.92 : 0.55);
+      ctx.strokeRect(visX.left + 0.5, visY.top + 0.5, visX.width, visY.height);
+      const rawH = Math.abs(p2.y - p1.y);
+      const rawMidY = Math.round(Math.min(p1.y, p2.y) + rawH / 2) + 0.5;
+      if ((d.kind === 'fvg' || (d.kind === 'order-block' && rawH > 22)) && rawMidY >= -4 && rawMidY <= canvasHeight + 4) {
+        ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = hexToRgba(d.color, 0.35); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(visX.left, rawMidY); ctx.lineTo(visX.right, rawMidY); ctx.stroke(); ctx.restore();
+      }
+      const text = [d.pinnedToAgent ? '◆' : '', d.label].filter(Boolean).join(' ');
+      if (text && visY.height >= 10) {
+        ctx.setLineDash([]); ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = hexToRgba(d.color, 0.85);
+        ctx.fillText(text, Math.max(6, visX.left + 6), Math.max(12, visY.top + Math.min(visY.height - 5, 13)));
+      }
+    }
+    if (showHandles) {
+      drawBoxHandles(ctx, p1, p2, canvasWidth, canvasHeight, d.extendRight);
+    }
+  } else if (d.kind === 'fib') {
+    renderFibDrawing(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.spec.precision, opts.priceToY, showHandles);
+  } else if ((d.kind === 'position-rr' || d.kind === 'long-position' || d.kind === 'short-position') && slY !== null && tpY !== null) {
+    renderPositionRrOverlay(ctx, d, p1, p2, slY, tpY, canvasWidth, canvasHeight, opts.spec.pipSize, opts.bars, opts.stepSec, opts.priceToY, opts.timeToX, showHandles);
+  } else if (d.kind === 'price-range' || d.kind === 'date-range' || d.kind === 'date-price-range') {
+    renderRangeTool(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.spec, opts.stepSec, showHandles);
+  } else if (d.kind === 'measure') {
+    renderMeasureDrawing(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.spec, opts.stepSec);
+  }
+
+  ctx.restore();
+}
+
+export function renderSnapIndicator(ctx: CanvasRenderingContext2D, point: ScreenPoint, anchorType: string): void {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.beginPath(); ctx.arc(point.x, point.y, 2, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  drawBadge(ctx, anchorType, point.x + 10, point.y - 10, '#000000', '#ffffff', '#666666');
+  ctx.restore();
+}

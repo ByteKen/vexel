@@ -1,0 +1,66 @@
+:root {
+  /* Crisp TradingView Monochrome Black & White Darkroom */
+  --bg-void: #141414;
+  --bg-chart-top: #202020;
+  --bg-chart-bottom: #121212;
+  --bg-grid: rgba(255, 255, 255, 0.038);
+  --bg-surface: #000000;
+  --bg-surface-deep: #090909;
+  --bg-elevated: #141414;
+  --bg-hover: #222222;
+  --bg-active: #2a2a2a;
+  --bg-glass: rgba(14, 14, 14, 0.9);
+
+  /* Crisp Neutral Hairline Borders */
+  --border-subtle: #242424;
+  --border-muted: #191919;
+  --border-focus: #525252;
+
+  /* Monochrome White & Silver Accents (zero eye-strain tint) */
+  --accent-primary: #ffffff;
+  --accent-bright: #ffffff;
+  --accent-ice: #c8c8c8;
+  --accent-tint: rgba(255, 255, 255, 0.1);
+  --accent-tint-strong: rgba(255, 255, 255, 0.18);
+  --accent-border: rgba(255, 255, 255, 0.45);
+
+  /* TradingView Reference Candlesticks & Semantic Market Colors ONLY */
+  --candle-bull: #089981;
+  --candle-bull-bright: #0fb397;
+  --candle-bull-tint: rgba(8, 153, 129, 0.14);
+  --candle-bull-border: rgba(8, 153, 129, 0.5);
+  --candle-bear: #f23645;
+  --candle-bear-bright: #f5505e;
+  --candle-bear-tint: rgba(242, 54, 69, 0.14);
+  --candle-bear-border: rgba(242, 54, 69, 0.5);
+  --vol-bull: rgba(8, 153, 129, 0.2);
+  --vol-bear: rgba(242, 54, 69, 0.2);
+
+  /* Execution CTAs matching TradingView Screenshot (Blue BUY / Red SELL) */
+  --cta-buy: #2962ff;
+  --cta-buy-hover: #1e53e5;
+  --cta-buy-tint: rgba(41, 98, 255, 0.1);
+  --cta-buy-border: #2962ff;
+  --cta-sell: #f23645;
+  --cta-sell-hover: #d82938;
+  --cta-sell-tint: rgba(242, 54, 69, 0.1);
+  --cta-sell-border: #f23645;
+
+  /* Pure Neutral Typography Hierarchy */
+  --text-primary: #f0f0f0;
+  --text-secondary: #9a9a9a;
+  --text-muted: #5c5c5c;
+  --watermark-color: rgba(255, 255, 255, 0.075);
+
+  /* Status & Telemetry */
+  --status-warn: #d4d4d4;
+  --status-warn-tint: rgba(255, 255, 255, 0.08);
+
+  /* Radii & Layout Metrics */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --topbar-height: 44px;
+  --rail-width: 50px;
+}

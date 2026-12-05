@@ -1,0 +1,216 @@
+use std::time::Duration;
+use tauri::State;
+use crate::adapters::econ_calendar::{load_economic_calendar, EconomicCalendarResponse};
+use crate::domain::bridge_protocol::EaOutboundMsg;
+use crate::domain::market::{ApiError, Bar, BridgeTelemetry, BrokerSymbolsCatalog, RiskGuardConfig};
+use crate::domain::supervisor::{Mt5AccountProfile, SupervisorStatus};
+use crate::handlers::terminal_handler::AppState;
+
+#[tauri::command]
+pub fn get_bridge_telemetry(state: State<'_, AppState>) -> BridgeTelemetry {
+    let live = state.bridge.stats();
+    let sup = state.supervisor.status();
+    BridgeTelemetry {
+        connected: live.connected,
+        transport: if live.connected { live.transport } else { "disconnected".into() },
+        rtt_ms: if live.connected { live.rtt_ms } else { 0.0 },
+        p99_rtt_ms: if live.connected { live.p99_rtt_ms } else { 0.0 },
+        recent_rtts: if live.connected { live.recent_rtts } else { Vec::new() },
+        ticks_per_sec: if live.connected { live.ticks_per_sec } else { 0 },
+        account_label: if !live.connected || live.login.is_empty() {
+            "Not connected".into()
+        } else {
+            format!("MT5 #{}", live.login)
+        },
+        server_name: if !live.connected || live.server.is_empty() {
+            "MT5 offline".into()
+        } else {
+            live.server
+        },
+        ea_version: if live.connected { live.ea_version } else { None },
+        supervisor_state: sup.state.as_str().into(),
+        supervisor_error: sup.last_error,
+        managed_pid: sup.managed_pid,
+    }
+}
+
+#[tauri::command]
+pub async fn fetch_mt5_history(
+    state: State<'_, AppState>,
+    symbol: String,
+    timeframe: String,
+    count: Option<u32>,
+    before_time: Option<i64>,
+) -> Result<Vec<Bar>, ApiError> {
+    let req_count = count.unwrap_or(1_500);
+    let timeout_secs = if before_time.is_some() || req_count > 1_000 { 10 } else { 6 };
+    let bars = state
+        .bridge
+        .request_history(symbol.clone(), timeframe.clone(), req_count, before_time, Duration::from_secs(timeout_secs))
+        .await?;
+    // Keep live MCP structure context pinned to the latest window; ignore historical scroll-back pages
+    if before_time.is_none() {
+        state.agent_hub.record_history(&symbol, &timeframe, &bars);
+    }
+    Ok(bars)
+}
+
+#[tauri::command]
+pub fn subscribe_mt5_stream(
+    state: State<'_, AppState>,
+    symbols: Vec<String>,
+    timeframe: String,
+) -> Result<(), ApiError> {
+    state.agent_hub.set_active_stream(None, &timeframe);
+    state.bridge.send_raw(&EaOutboundMsg::Subscribe { symbols, timeframe })
+}
+
+#[tauri::command]
+pub async fn connect_mt5_account(
+    state: State<'_, AppState>,
+    profile: Mt5AccountProfile,
+    password: Option<String>,
+    force_reconnect: Option<bool>,
+    update_autostart: Option<bool>,
+) -> Result<SupervisorStatus, ApiError> {
+    if update_autostart.unwrap_or(true) {
+        let _ = state.autostart.set_enabled(profile.auto_start_on_boot);
+    }
+
+    let has_new_password = password.as_ref().map(|s| !s.is_empty()).unwrap_or(false);
+    let effective_password = match password {
+        Some(pwd) if !pwd.is_empty() => {
+            if !profile.login.trim().is_empty() && !profile.server.trim().is_empty() {
+                state.credentials.save_password(&profile.server, &profile.login, &pwd)?;
+            }
+            Some(pwd)
+        }
+        _ => state.credentials.load_password(&profile.server, &profile.login)?,
+    };
+
+    let live = state.bridge.stats();
+    let req_login = profile.login.trim();
+    let req_server = profile.server.trim();
+    let same_session = live.connected
+        && !force_reconnect.unwrap_or(false)
+        && !has_new_password
+        && (req_login.is_empty() || live.login.eq_ignore_ascii_case(req_login))
+        && (req_server.is_empty() || live.server.eq_ignore_ascii_case(req_server));
+
+    if same_session {
+        state.supervisor.notify_bridge_connected();
+        return Ok(state.supervisor.status());
+    }
+
+    let was_connected = live.connected;
+    let sup = std::sync::Arc::clone(&state.supervisor);
+    let bridge = std::sync::Arc::clone(&state.bridge);
+    tokio::task::spawn_blocking(move || {
+        if was_connected {
+            let _ = sup.stop_managed();
+            bridge.detach_session();
+        }
+        sup.launch_background(&profile, effective_password.as_deref())
+    })
+    .await
+    .map_err(|e| ApiError::new("SPAWN_JOIN_ERR", format!("Supervisor task failed: {e}")))?
+}
+
+#[tauri::command]
+pub fn disconnect_mt5_account(state: State<'_, AppState>, stop_terminal: bool) -> Result<(), ApiError> {
+    if stop_terminal {
+        state.supervisor.stop_managed()?;
+        state.bridge.detach_session();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_mt5_credentials(state: State<'_, AppState>, server: String, login: String) -> Result<(), ApiError> {
+    state.credentials.delete_password(&server, &login)
+}
+
+#[tauri::command]
+pub fn install_mt5_ea(state: State<'_, AppState>, terminal_path: String) -> Result<String, ApiError> {
+    state.supervisor.install_bridge_ea(&terminal_path)
+}
+
+#[tauri::command]
+pub fn show_mt5_window(state: State<'_, AppState>) -> Result<bool, ApiError> {
+    state.supervisor.show_window()
+}
+
+#[tauri::command]
+pub fn minimize_mt5_window(state: State<'_, AppState>) -> Result<bool, ApiError> {
+    state.supervisor.minimize_window()
+}
+
+#[tauri::command]
+pub fn ping_mt5_bridge(state: State<'_, AppState>) -> Result<f64, ApiError> {
+    state.bridge.send_ping()?;
+    Ok(state.bridge.stats().rtt_ms)
+}
+
+#[tauri::command]
+pub fn get_risk_guards(state: State<'_, AppState>) -> RiskGuardConfig {
+    state.risk_guards.lock().map(|g| g.clone()).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn update_risk_guards(
+    state: State<'_, AppState>,
+    config: RiskGuardConfig,
+) -> Result<RiskGuardConfig, ApiError> {
+    if config.max_lots <= 0.0 || config.max_spread_pips <= 0.0 || config.max_daily_drawdown_pct <= 0.0 {
+        return Err(ApiError::new("INVALID_RISK_GUARD", "All risk guard limits must be greater than zero."));
+    }
+    let mut g = state.risk_guards.lock().map_err(|_| ApiError::new("LOCK_ERR", "Guard lock poisoned."))?;
+    *g = config.clone();
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn get_autostart_enabled(state: State<'_, AppState>) -> Result<bool, ApiError> {
+    state.autostart.is_enabled()
+}
+
+#[tauri::command]
+pub fn set_autostart_enabled(state: State<'_, AppState>, enabled: bool) -> Result<bool, ApiError> {
+    state.autostart.set_enabled(enabled)?;
+    Ok(enabled)
+}
+
+#[tauri::command]
+pub fn get_mt5_symbols(state: State<'_, AppState>, refresh: Option<bool>) -> BrokerSymbolsCatalog {
+    let cached = state.bridge.cached_symbols();
+    if refresh.unwrap_or(false) || cached.symbols.is_empty() {
+        let _ = state.bridge.send_raw(&EaOutboundMsg::SymbolsReq);
+    }
+    cached
+}
+
+#[tauri::command]
+pub async fn search_mt5_symbols(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<u32>,
+) -> Result<BrokerSymbolsCatalog, ApiError> {
+    let (total, symbols) = state
+        .bridge
+        .request_symbol_search(query, limit.unwrap_or(60), Duration::from_secs(3))
+        .await?;
+    let server = state.bridge.stats().server;
+    Ok(BrokerSymbolsCatalog { server, total, aliases: Default::default(), symbols })
+}
+
+#[tauri::command]
+pub async fn fetch_economic_calendar(
+    week: Option<String>,
+    force: Option<bool>,
+) -> Result<EconomicCalendarResponse, ApiError> {
+    let week_key = week.unwrap_or_else(|| "this".into());
+    let force_refresh = force.unwrap_or(false);
+    tokio::task::spawn_blocking(move || load_economic_calendar(&week_key, force_refresh))
+        .await
+        .map_err(|e| ApiError::new("ECON_JOIN_ERR", format!("Calendar fetch task failed: {e}")))?
+}

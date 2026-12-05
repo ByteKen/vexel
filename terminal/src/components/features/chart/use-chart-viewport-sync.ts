@@ -1,0 +1,189 @@
+import { useEffect, useRef } from 'react';
+import { getMarketDataset } from '@/hooks/use-market-stream';
+import { DEFAULT_RIGHT_GAP_BARS, futureBarCount } from '@/lib/market/chart-time-utils';
+import { canLoadMoreHistory, loadMoreMarketHistory } from '@/lib/market/market-history-cache';
+import { clearSavedPriceRange, isPriceRangePlausible, saveChartViewport } from '@/lib/persistence/chart-state-storage';
+import { useWorkspaceStore } from '@/stores/workspace-state';
+import { captureChartViewport, computeVisibleBarsPriceRange, readVisiblePriceRange } from './chart-viewport-utils';
+import type { IChartApi, ISeriesApi } from 'lightweight-charts';
+import type { ChartPanMode, SymbolCode, Timeframe } from '@/lib/market/market.types';
+import type { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
+
+interface UseChartViewportSyncParams {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  chart: IChartApi | null;
+  series: ISeriesApi<'Candlestick'> | null;
+  primitive: VexelDrawingsPrimitive | null;
+  symbol: SymbolCode;
+  timeframe: Timeframe;
+  hasBars: boolean;
+  panMode: ChartPanMode;
+  resetSeq: number;
+}
+
+const TIME_AXIS_H = 26;
+
+export function useChartViewportSync({
+  containerRef,
+  chart,
+  series,
+  primitive,
+  symbol,
+  timeframe,
+  hasBars,
+  panMode,
+  resetSeq,
+}: UseChartViewportSyncParams): void {
+  const prevResetRef = useRef(resetSeq);
+  const prevModeRef = useRef<ChartPanMode>(panMode);
+  const modeRef = useRef<ChartPanMode>(panMode);
+  modeRef.current = panMode;
+
+  const getPaneHeight = () => {
+    const el = containerRef.current;
+    try {
+      return chart?.panes()[0]?.getHeight() ?? Math.max(40, (el?.clientHeight ?? 400) - TIME_AXIS_H);
+    } catch {
+      return Math.max(40, (el?.clientHeight ?? 400) - TIME_AXIS_H);
+    }
+  };
+
+  // Persist viewport on horizontal pan/zoom, vertical free-pan, unload, and symbol/TF exit
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !chart || !series || !hasBars) return;
+
+    const ps = chart.priceScale('right');
+    const ts = chart.timeScale();
+    let timerId: number | null = null;
+    let pointerInChart = false;
+
+    const persistNow = (forceIncludePrice?: boolean) => {
+      try {
+        const isFree = forceIncludePrice ?? (modeRef.current === 'free' || ps.options().autoScale === false);
+        const snap = captureChartViewport(chart, series, getPaneHeight(), isFree, futureBarCount(timeframe));
+        if (!snap) return;
+        const bars = getMarketDataset(symbol, timeframe).bars;
+        if (snap.priceRange && !isPriceRangePlausible(snap.priceRange, bars)) {
+          snap.priceRange = null;
+        }
+        saveChartViewport(symbol, timeframe, snap);
+      } catch {
+        // Chart instance may already be disposed when switching precision across symbols
+      }
+    };
+
+    const schedulePersist = () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        persistNow();
+      }, 160);
+    };
+
+    const onRangeChange = (range: { from: number; to: number } | null) => {
+      schedulePersist();
+      if (range && range.from < 60 && useWorkspaceStore.getState().bridge.connected && canLoadMoreHistory(symbol, timeframe)) {
+        void loadMoreMarketHistory(symbol, timeframe);
+      }
+    };
+    ts.subscribeVisibleLogicalRangeChange(onRangeChange);
+
+    const onPointerDown = () => { pointerInChart = true; };
+    const onPointerUp = () => {
+      if (!pointerInChart) return;
+      pointerInChart = false;
+      requestAnimationFrame(() => {
+        try {
+          const autoOn = ps.options().autoScale !== false;
+          if (!autoOn && modeRef.current === 'fixed') {
+            useWorkspaceStore.getState().setChartPanMode('free');
+          }
+          persistNow(!autoOn);
+          primitive?.requestRedraw();
+        } catch {
+          // Disposed chart
+        }
+      });
+    };
+
+    const onWheel = () => schedulePersist();
+    const onBeforeUnload = () => persistNow();
+
+    el.addEventListener('pointerdown', onPointerDown, { capture: true });
+    window.addEventListener('pointerup', onPointerUp);
+    el.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('beforeunload', onBeforeUnload);
+
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      persistNow();
+      try { ts.unsubscribeVisibleLogicalRangeChange(onRangeChange); } catch { /* disposed */ }
+      el.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      window.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('wheel', onWheel);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [containerRef, chart, series, primitive, symbol, timeframe, hasBars]);
+
+  // Apply Fixed (autoScale: true) vs Free Pan (autoScale: false) on explicit mode toggles
+  useEffect(() => {
+    if (prevModeRef.current === panMode) return;
+    prevModeRef.current = panMode;
+    if (!chart || !series || !hasBars) return;
+    const ps = chart.priceScale('right');
+    const fCount = futureBarCount(timeframe);
+    if (panMode === 'fixed') {
+      ps.setAutoScale(true);
+      clearSavedPriceRange(symbol, timeframe);
+      const snap = captureChartViewport(chart, series, getPaneHeight(), false, fCount);
+      if (snap) saveChartViewport(symbol, timeframe, snap);
+    } else if (ps.options().autoScale !== false) {
+      const bars = getMarketDataset(symbol, timeframe).bars;
+      const native = readVisiblePriceRange(chart, series, getPaneHeight());
+      const current = isPriceRangePlausible(native, bars)
+        ? native
+        : computeVisibleBarsPriceRange(bars, chart.timeScale().getVisibleLogicalRange());
+      ps.setAutoScale(false);
+      if (current) ps.setVisibleRange(current);
+      const snap = captureChartViewport(chart, series, getPaneHeight(), true, fCount);
+      if (snap) saveChartViewport(symbol, timeframe, snap);
+    }
+    requestAnimationFrame(() => primitive?.requestRedraw());
+  }, [chart, series, primitive, panMode, symbol, timeframe, hasBars]);
+
+  // One-click Fit / Reset View (re-centers latest candles while preserving active Fixed/Free mode)
+  useEffect(() => {
+    if (resetSeq === prevResetRef.current) return;
+    prevResetRef.current = resetSeq;
+    if (!chart || !series || !hasBars) return;
+
+    const ps = chart.priceScale('right');
+    const fCount = futureBarCount(timeframe);
+    ps.setAutoScale(true);
+    chart.timeScale().scrollToPosition(DEFAULT_RIGHT_GAP_BARS - fCount, false);
+    clearSavedPriceRange(symbol, timeframe);
+
+    requestAnimationFrame(() => {
+      try {
+        const bars = getMarketDataset(symbol, timeframe).bars;
+        if (modeRef.current === 'free') {
+          const native = readVisiblePriceRange(chart, series, getPaneHeight());
+          const fitted = isPriceRangePlausible(native, bars)
+            ? native
+            : computeVisibleBarsPriceRange(bars, chart.timeScale().getVisibleLogicalRange());
+          ps.setAutoScale(false);
+          if (fitted) ps.setVisibleRange(fitted);
+        }
+        const snap = captureChartViewport(chart, series, getPaneHeight(), modeRef.current === 'free', fCount);
+        if (snap) {
+          if (snap.priceRange && !isPriceRangePlausible(snap.priceRange, bars)) snap.priceRange = null;
+          saveChartViewport(symbol, timeframe, snap);
+        }
+        primitive?.requestRedraw();
+      } catch {
+        // Disposed chart
+      }
+    });
+  }, [resetSeq, chart, series, primitive, symbol, timeframe, hasBars]);
+}

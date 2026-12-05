@@ -1,0 +1,226 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { ALL_TOOL_ITEMS } from '@/constants/drawing-tools';
+import { getSymbolSpec } from '@/constants/symbols';
+import { agentClient } from '@/lib/bridge/agent-client';
+import { registerChartSnapshotter, renderChartPng } from '@/lib/bridge/chart-snapshot-utils';
+import { calculatePositionPnl, formatPrice, formatSignedMoney } from '@/lib/risk/risk-utils';
+import { useAgentStore } from '@/stores/agent-state';
+import { useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
+import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
+import { useDrawingStore } from '@/stores/drawing-state';
+import { useWorkspaceStore } from '@/stores/workspace-state';
+import { ChartContextMenu } from './chart-context-menu';
+import { ChartNewsMarkers } from './chart-news-markers';
+import { ChartOhlcHeader } from './chart-ohlc-header';
+import { DrawingToolbarView } from './drawing-toolbar-view';
+import { usePositionBarStore } from './position-bar-state';
+import { PositionChartBarView } from './position-chart-bar-view';
+import { QuickDrawBarView } from './quick-draw-bar-view';
+import { useChartEngine } from './use-chart-engine';
+import { useChartPriceLines } from './use-chart-price-lines';
+import { useChartViewportSync } from './use-chart-viewport-sync';
+import { useDrawingInteractions } from './use-drawing-interactions';
+import { usePriceAxisUx } from './use-price-axis-ux';
+import type { ChartContextMenuState } from './chart-context-menu';
+import type { HoveredBarSnapshot } from './chart-ohlc-header';
+
+export function ChartView() {
+  const symbol = useWorkspaceStore((s) => s.symbol);
+  const timeframe = useWorkspaceStore((s) => s.timeframe);
+  const positions = useWorkspaceStore((s) => s.positions);
+  const ghostOrders = useWorkspaceStore((s) => s.ghostOrders);
+  const showEma = useWorkspaceStore((s) => s.showEma);
+  const showVwap = useWorkspaceStore((s) => s.showVwap);
+  const showVolume = useWorkspaceStore((s) => s.showVolume);
+  const activeTool = useWorkspaceStore((s) => s.activeTool);
+  const drawingsVisible = useWorkspaceStore((s) => s.drawingsVisible);
+  const agentOverlayOn = useWorkspaceStore((s) => s.agentOverlayOn);
+  const ghostSetupVisible = useWorkspaceStore((s) => s.ghostSetupVisible);
+  const chartPanMode = useWorkspaceStore((s) => s.chartPanMode);
+  const resetChartViewSeq = useWorkspaceStore((s) => s.resetChartViewSeq);
+  const bridge = useWorkspaceStore((s) => s.bridge);
+  const setConnectModalOpen = useWorkspaceStore((s) => s.setConnectModalOpen);
+
+  const allDrawings = useDrawingStore((s) => s.drawings);
+  const selectedId = useDrawingStore((s) => s.selectedId);
+  const selectedPosId = usePositionBarStore((s) => s.selectedId);
+  useBrokerSymbolsStore((s) => s.version);
+  const agentContext = useAgentStore((s) => s.context);
+  const proposedGhost = useAgentStore((s) => s.proposedGhost);
+  const stayInDrawingMode = useDrawingPrefsStore((s) => s.stayInDrawingMode);
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hoveredRef = useRef<HoveredBarSnapshot | null>(null);
+  const hoverCallbackRef = useRef<(snap: HoveredBarSnapshot | null) => void>(() => {});
+  const [contextMenu, setContextMenu] = useState<ChartContextMenuState | null>(null);
+  const spec = getSymbolSpec(symbol);
+
+  const symbolDrawings = useMemo(() => allDrawings.filter((d) => d.symbol === symbol), [allDrawings, symbol]);
+  const selectedDrawing = useMemo(() => symbolDrawings.find((d) => d.id === selectedId) ?? null, [symbolDrawings, selectedId]);
+  const selectedPosition = useMemo(() => positions.find((p) => p.symbol === symbol && p.id === selectedPosId) ?? null, [positions, symbol, selectedPosId]);
+  const symbolGhosts = useMemo(() => ghostOrders.filter((g) => g.symbol === symbol), [ghostOrders, symbol]);
+
+  const { chart, candleSeries, primitive, hasBars } = useChartEngine({
+    containerRef, symbol, timeframe, precision: spec.precision, showEma, showVwap, showVolume, onHover: hoverCallbackRef,
+  });
+
+  useEffect(() => {
+    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, ghostOrders: symbolGhosts });
+  }, [primitive, symbolDrawings, drawingsVisible, selectedId, symbolGhosts]);
+
+  const { cursorStyle, slTpDrag, consumeRightClickCancel } = useDrawingInteractions({
+    containerRef, chart, series: candleSeries, primitive, spec,
+  });
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (consumeRightClickCancel()) { setContextMenu(null); return; }
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    let price: number | null = null;
+    try {
+      const raw = candleSeries?.coordinateToPrice(y);
+      if (raw !== null && raw !== undefined && Number.isFinite(Number(raw))) price = Number(raw);
+    } catch { /* disposed */ }
+    setContextMenu({ x, y, price });
+  };
+
+  useEffect(() => {
+    if (!chart) return;
+    const unregister = registerChartSnapshotter(() => renderChartPng(chart, symbol, timeframe));
+    return () => {
+      if (hasBars) {
+        const snap = renderChartPng(chart, symbol, timeframe);
+        if (snap) void agentClient.submitSnapshot(snap).then((m) => { if (m) useAgentStore.getState().setLatestSnapshot(m); });
+      }
+      unregister();
+    };
+  }, [chart, symbol, timeframe, hasBars]);
+
+  const activeStructure = agentContext?.symbol === symbol ? (agentContext.structure ?? null) : null;
+  usePriceAxisUx({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, pipSize: spec.pipSize, precision: spec.precision });
+  useChartViewportSync({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars, panMode: chartPanMode, resetSeq: resetChartViewSeq });
+  useChartPriceLines({ series: candleSeries, symbol, positions, showAgentOverlay: agentOverlayOn, showGhostSetup: ghostSetupVisible, structure: activeStructure, proposedGhost });
+
+  const dragPnl = slTpDrag ? calculatePositionPnl({ side: slTpDrag.side, lots: slTpDrag.lots, entry: slTpDrag.entry }, slTpDrag.price, spec) : 0;
+  const dragPips = slTpDrag ? Math.abs(slTpDrag.price - slTpDrag.entry) / spec.pipSize : 0;
+
+  return (
+    <div ref={wrapperRef} className="chart-canvas-bg relative h-full w-full overflow-hidden">
+      {/* Subtle TradingView-style center watermark */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
+      >
+        <span className="font-sans text-[58px] font-semibold tracking-[0.03em] text-[color:var(--watermark-color)]">
+          {symbol}, {timeframe.replace('m', '')}
+        </span>
+      </div>
+
+      {/* lightweight-charts GPU canvas + ISeriesPrimitive drawing plane */}
+      <div
+        ref={containerRef}
+        onContextMenu={handleContextMenu}
+        className="relative z-10 h-full w-full"
+        style={{ cursor: cursorStyle }}
+      />
+
+      {/* TradingView-style economic news pins anchored above the time axis */}
+      <ChartNewsMarkers containerRef={containerRef} chart={chart} series={candleSeries} symbol={symbol} timeframe={timeframe} hasBars={hasBars} />
+
+      {/* Empty / Connecting state overlay when no live MT5 bars are loaded */}
+      {!hasBars && (
+        <div className="pointer-events-none absolute inset-0 z-15 flex flex-col items-center justify-center gap-2.5 pt-24">
+          {bridge.connected ? (
+            <span className="glass-pill rounded-[4px] border border-line px-3 py-1.5 font-num text-[11px] text-ink-secondary">
+              Loading {symbol} {timeframe} history from MT5…
+            </span>
+          ) : bridge.supervisorState === 'WAITING_HANDSHAKE' || bridge.supervisorState === 'UPDATING' ? (
+            <span className="glass-pill rounded-[4px] border border-line px-3 py-1.5 font-num text-[11px] text-ink-secondary">
+              {bridge.supervisorState === 'UPDATING'
+                ? 'MT5 is installing LiveUpdate and restarting…'
+                : 'Booting MetaTrader 5 & waiting for VexelBridge EA…'}
+            </span>
+          ) : (
+            <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-[6px] border border-line bg-black/80 px-4 py-3 text-center backdrop-blur-sm">
+              <span className="text-[11.5px] font-medium text-ink">
+                {bridge.supervisorError ?? 'MetaTrader 5 is not connected'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setConnectModalOpen(true)}
+                className="h-[28px] rounded-[4px] bg-white px-3 text-[11px] font-semibold text-black transition-colors hover:bg-neutral-200 cursor-pointer"
+              >
+                Connect MT5
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Top HUD Overlay Layer */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5">
+        <ChartOhlcHeader
+          hoveredRef={hoveredRef}
+          onHoverBinder={(fn) => {
+            hoverCallbackRef.current = fn;
+          }}
+        />
+      </div>
+
+      {/* Draggable Floating Favorite Drawing Toolbar */}
+      <QuickDrawBarView boundsRef={wrapperRef} />
+
+      {/* Live SL/TP Dragging Readout Pill */}
+      {slTpDrag && (
+        <div
+          className="pointer-events-none absolute right-[76px] z-30 -translate-y-1/2 rounded-[4px] border bg-black/95 px-2 py-1 font-num text-[10px] font-medium shadow-lg whitespace-nowrap"
+          style={{
+            top: Math.max(24, slTpDrag.y),
+            borderColor: slTpDrag.field === 'tp' ? '#089981' : '#f23645',
+            color: slTpDrag.field === 'tp' ? '#0fb397' : '#f5505e',
+          }}
+        >
+          {slTpDrag.field.toUpperCase()} {formatPrice(slTpDrag.price, spec.precision)} ·{' '}
+          {dragPips.toFixed(0)}p · {formatSignedMoney(dragPnl)}
+        </div>
+      )}
+
+      {/* Contextual Floating Drawing / Open Position Toolbar */}
+      <AnimatePresence>
+        {selectedDrawing ? (
+          <DrawingToolbarView drawing={selectedDrawing} spec={spec} />
+        ) : selectedPosition ? (
+          <PositionChartBarView position={selectedPosition} spec={spec} chart={chart} />
+        ) : null}
+      </AnimatePresence>
+
+      {/* Armed Tool Hint */}
+      {activeTool !== 'crosshair' && (
+        <div className="pointer-events-none glass-pill absolute bottom-9 left-3 z-20 flex items-center gap-1.5 rounded-[4px] border border-line-focus px-2.5 py-1 text-[10px] text-ink">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          <span className="font-medium">{ALL_TOOL_ITEMS[activeTool]?.label ?? activeTool}</span>
+          <span className="text-ink-muted">
+            · {activeTool === 'brush' || activeTool === 'highlighter' ? 'Pen mode · stays active' : stayInDrawingMode && activeTool !== 'measure' ? 'Stay in drawing mode' : 'Single-shot'} · Shift magnet · Right-click / Esc exit
+          </span>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {contextMenu && (
+          <ChartContextMenu
+            menu={contextMenu}
+            boundsWidth={wrapperRef.current?.clientWidth ?? 800}
+            boundsHeight={wrapperRef.current?.clientHeight ?? 600}
+            spec={spec}
+            onClose={() => setContextMenu(null)}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

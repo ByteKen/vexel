@@ -1,0 +1,111 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-void: var(--bg-void);
+  --color-grid: var(--bg-grid);
+  --color-surface: var(--bg-surface);
+  --color-surface-deep: var(--bg-surface-deep);
+  --color-elevated: var(--bg-elevated);
+  --color-hover: var(--bg-hover);
+  --color-line: var(--border-subtle);
+  --color-line-muted: var(--border-muted);
+  --color-line-focus: var(--border-focus);
+  --color-accent: var(--accent-primary);
+  --color-accent-bright: var(--accent-bright);
+  --color-accent-ice: var(--accent-ice);
+  --color-bull: var(--candle-bull);
+  --color-bull-bright: var(--candle-bull-bright);
+  --color-bear: var(--candle-bear);
+  --color-bear-bright: var(--candle-bear-bright);
+  --color-buy: var(--cta-buy);
+  --color-buy-hover: var(--cta-buy-hover);
+  --color-sell: var(--cta-sell);
+  --color-sell-hover: var(--cta-sell-hover);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-warn: var(--status-warn);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.chart-canvas-bg {
+  background: linear-gradient(180deg, var(--bg-chart-top) 0%, var(--bg-chart-bottom) 100%);
+}
+
+.font-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-pill {
+  background: var(--bg-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Custom minimal darkroom scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2b2b2b;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4a4a4a;
+}
+
+@keyframes heartbeat-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+.animate-heartbeat {
+  animation: heartbeat-pulse 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Remove default number input spinners */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}

@@ -1,0 +1,110 @@
+name: Release Windows Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Build VEXEL (Windows x64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify precompiled MT5 bridge EA exists
+        run: |
+          if (-not (Test-Path 'bridge/VexelBridge.ex5')) {
+            throw 'Missing bridge/VexelBridge.ex5. Compile bridge/VexelBridge.mq5 with MetaEditor64 and commit the .ex5 before tagging a release.'
+          }
+          Get-Item 'bridge/VexelBridge.ex5','bridge/VexelBridge.mq5' | Select-Object Name, Length, LastWriteTime
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: engine -> target
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run frontend typecheck and unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Run Rust engine unit tests
+        run: cargo test --manifest-path engine/Cargo.toml --locked
+
+      - name: Build Windows installers (NSIS + MSI)
+        run: npm run tauri:build
+
+      - name: Stage release artifacts and SHA-256 checksums
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $files = @()
+          $files += Get-ChildItem -Path 'engine/target/release/bundle/nsis' -Filter '*.exe' -ErrorAction SilentlyContinue
+          $files += Get-ChildItem -Path 'engine/target/release/bundle/msi' -Filter '*.msi' -ErrorAction SilentlyContinue
+          $files += Get-Item -Path 'bridge/VexelBridge.ex5'
+          if ($files.Count -lt 2) {
+            throw 'Expected NSIS/MSI installer artifacts were not produced.'
+          }
+          foreach ($f in $files) {
+            Copy-Item -LiteralPath $f.FullName -Destination (Join-Path 'release-assets' $f.Name) -Force
+          }
+          $sums = Get-ChildItem -Path 'release-assets' -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          }
+          Set-Content -Path 'release-assets/SHA256SUMS.txt' -Value $sums -Encoding utf8
+          Get-Content 'release-assets/SHA256SUMS.txt'
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vexel-windows-x64
+          path: release-assets/*
+          retention-days: 14
+
+      - name: Publish draft GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: VEXEL ${{ github.ref_name }}
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: release-assets/*
+          body: |
+            ## VEXEL ${{ github.ref_name }} (Windows x64)
+
+            ### Downloads
+            - **`*-setup.exe`** — Recommended NSIS installer (bundles `VexelBridge.ex5` automatically)
+            - **`*.msi`** — Windows Installer package (bundles `VexelBridge.ex5` automatically)
+            - **`VexelBridge.ex5`** — Standalone compiled MT5 Expert Advisor (only needed for manual install)
+            - **`SHA256SUMS.txt`** — SHA-256 file checksums
+
+            > **Note:** Unsigned builds may show a Windows SmartScreen prompt (*More info → Run anyway*).
