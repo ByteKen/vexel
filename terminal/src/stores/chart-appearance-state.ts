@@ -91,7 +91,7 @@ export const CHART_APPEARANCE_PRESETS: ChartAppearancePreset[] = [
   },
   {
     id: 'tv-classic',
-    label: 'TradingView Slate',
+    label: 'Classic Slate',
     patch: {
       showBody: true, bullBody: '#089981', bearBody: '#f23645',
       showBorders: true, bullBorder: '#089981', bearBorder: '#f23645',

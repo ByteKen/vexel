@@ -1,10 +1,13 @@
 //+------------------------------------------------------------------+
 //|                                                  VexelBridge.mq5 |
 //|                     VEXEL — Low-Latency MT5 Darkroom Bridge EA   |
+//|         Copyright 2026 ByteKen — SPDX-License-Identifier: Apache-2.0
 //|         Protocol: vexel.bridge.v1 (newline-delimited JSON)       |
 //|         Zero external #include dependencies (native OrderSend)   |
 //+------------------------------------------------------------------+
 #property strict
+#property copyright "Copyright 2026 ByteKen (Apache-2.0)"
+#property link      "https://github.com/ByteKen/vexel"
 #property version   "1.45"
 #property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for VEXEL over Named Pipe or Local TCP."
 

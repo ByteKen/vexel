@@ -89,6 +89,8 @@ fn zero_overwrite_file(path: &Path) {
 }
 fn strip_password_from_ini(path: &Path, safe: &str) { zero_overwrite_file(path); let _ = std::fs::write(path, safe.as_bytes()); }
 fn delete_ini(path: &Path) { zero_overwrite_file(path); let _ = std::fs::remove_file(path); }
+#[cfg(unix)] fn write_private_ini(path: &Path, bytes: &[u8]) -> Result<(), ApiError> { use std::{io::Write, os::unix::fs::OpenOptionsExt}; let _ = std::fs::remove_file(path); std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).and_then(|mut f| f.write_all(bytes)).map_err(|e| ApiError::new("TEMP_INI_WRITE_ERROR", format!("Write startup INI failed: {e}"))) }
+#[cfg(not(unix))] fn write_private_ini(path: &Path, bytes: &[u8]) -> Result<(), ApiError> { std::fs::write(path, bytes).map_err(|e| ApiError::new("TEMP_INI_WRITE_ERROR", format!("Write startup INI failed: {e}"))) }
 
 impl WindowsMt5Supervisor {
     fn mark_disconnected_inner(g: &mut Inner, reason: Option<String>) {
@@ -147,7 +149,7 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
         let safe_ini = build_startup_ini(launch_profile, None, "EURUSD", "M15", preset_name.as_deref())?;
         let boot_ini = build_startup_ini(launch_profile, password, "EURUSD", "M15", preset_name.as_deref())?;
         let ini_path = std::env::temp_dir().join(format!("vexel_mt5_{}.ini", std::process::id()));
-        std::fs::write(&ini_path, boot_ini.as_bytes()).map_err(|e| ApiError::new("TEMP_INI_WRITE_ERROR", format!("Write startup INI failed: {e}")))?;
+        write_private_ini(&ini_path, boot_ini.as_bytes())?;
         let mut cmd = crate::adapters::mt5_wine::build_mt5_launch_command(exe, &ini_path, launch_profile.isolated_portable)
             .inspect_err(|_| delete_ini(&ini_path))?;
         let child = cmd.spawn().map_err(|e| { delete_ini(&ini_path); ApiError::new("MT5_SPAWN_ERROR", format!("Failed launching terminal64.exe: {e}")) })?;

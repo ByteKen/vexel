@@ -197,7 +197,7 @@ export function resolveFibConfig(drawing: DrawingItem): FibConfig {
 
 export const BUILTIN_FIB_TEMPLATES: readonly FibTemplate[] = [
   { id: 'tpl-vexel-mono', name: 'VEXEL Monochrome', builtIn: true, config: defaultFibConfigForKind('fib', '#ffffff') },
-  { id: 'tpl-tv-classic', name: 'TradingView Classic', builtIn: true, config: baseConfig(classicRetracementLevels(false)) },
+  { id: 'tpl-tv-classic', name: 'Classic', builtIn: true, config: baseConfig(classicRetracementLevels(false)) },
   {
     id: 'tpl-ict-ote',
     name: 'ICT OTE (0.62 / 0.705 / 0.79)',

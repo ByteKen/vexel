@@ -146,7 +146,18 @@ export function AboutTabView() {
           <InfoRow label="Platform" value={`${platformLabel()} · Windows / macOS / Linux`} mono />
           <InfoRow label="MT5 Bridge EA" value={`VexelBridge v${eaVersion ?? bundledEaVersion ?? '1.45'}`} mono />
           <InfoRow label="Context Engine" value="vexel.market_context.v2 (deterministic)" mono />
-          <InfoRow label="License" value="GPL-3.0-only" mono />
+          <InfoRow label="License" value="GPL-3.0-only (see LICENSE & NOTICE)" mono />
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+            <span className="text-ink-muted">Charting Engine</span>
+            <button
+              type="button"
+              onClick={() => void openExternalReleaseUrl('https://www.tradingview.com/')}
+              className="inline-flex items-center gap-1 font-num text-[10.5px] text-ink-secondary hover:text-ink cursor-pointer"
+            >
+              TradingView Lightweight Charts™
+              <ArrowUpRight className="h-3 w-3" />
+            </button>
+          </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2">
             <span className="text-ink-muted">Source Repository</span>
             <button
@@ -161,10 +172,16 @@ export function AboutTabView() {
         </div>
       </section>
 
-      <div className="flex items-center gap-2 rounded-[6px] border border-line bg-surface-deep px-3.5 py-2.5 text-[10px] text-ink-muted">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-ink" />
-        <span>Local-first architecture: credentials stay in your OS vault (Windows Credential Manager, macOS Keychain, or Linux Secret Service), zero cloud telemetry, and read-only MCP isolation.</span>
+      <div className="flex items-start gap-2 rounded-[6px] border border-line bg-surface-deep px-3.5 py-2.5 text-[10px] leading-relaxed text-ink-muted">
+        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink" />
+        <span>
+          Local-first architecture: credentials stay in your OS vault (Windows Credential Manager, macOS Keychain, or Linux Secret Service) with zero telemetry and read-only MCP isolation. The only outbound requests are loading fonts from Google Fonts and checking GitHub Releases for signed updates.
+        </span>
       </div>
+
+      <p className="px-1 text-[9.5px] leading-relaxed text-ink-muted">
+        Charting powered by TradingView Lightweight Charts™ (Copyright © 2023 TradingView, Inc., Apache-2.0). VEXEL is an independent open-source project and is not affiliated with or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. Trading involves substantial risk of loss; software is provided &ldquo;AS IS&rdquo; without warranty.
+      </p>
     </div>
   );
 }

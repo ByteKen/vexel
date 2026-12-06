@@ -122,7 +122,7 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
           <button
             type="button"
             onClick={toggleShowOnChart}
-            title="Show or hide TradingView-style news pins above the chart time axis"
+            title="Show or hide economic news pins above the chart time axis"
             className={cn(
               'h-[22px] rounded-[3px] border px-2 font-sans text-[9.5px] font-medium transition-colors cursor-pointer',
               showOnChart ? 'border-white/60 bg-white/10 text-ink' : 'border-line bg-elevated text-ink-muted hover:text-ink',

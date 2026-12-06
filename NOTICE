@@ -28,11 +28,11 @@ This product incorporates third-party open-source packages under their own
 respective licenses (see package-lock.json and engine/Cargo.lock for exact
 resolved versions):
 
-- TradingView Lightweight Charts (lightweight-charts)
+- TradingView Lightweight Charts™ (lightweight-charts)
   https://www.tradingview.com/lightweight-charts/
-  Copyright 2023 TradingView, Inc.
+  Copyright (c) 2023 TradingView, Inc.
+  https://www.tradingview.com/
   Licensed under the Apache License, Version 2.0 (see bridge/LICENSE).
-  Attribution: Charting powered by TradingView (https://www.tradingview.com/).
   Note: lightweight-charts incorporates parts of tslib
   (https://github.com/Microsoft/tslib), Copyright (c) Microsoft Corporation,
   licensed under the BSD Zero Clause License (0BSD).
@@ -51,19 +51,36 @@ resolved versions):
 - Other direct runtime dependencies:
   Frontend: @tauri-apps/api (Apache-2.0 OR MIT), React & React DOM (MIT),
   Zustand (MIT), Motion (MIT), clsx (MIT), tailwind-merge (MIT).
-  Rust engine: tauri (Apache-2.0 OR MIT), tokio (MIT),
-  serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),
+  Rust engine: tauri (Apache-2.0 OR MIT), tauri-plugin-updater (Apache-2.0 OR MIT),
+  tokio (MIT), serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),
   windows-sys (MIT OR Apache-2.0).
+
+- Notable transitive Rust dependencies & source availability (engine/Cargo.lock):
+  - MPL-2.0 (weak file-level copyleft, unmodified — combined into a Larger Work
+    under MPL-2.0 §3.3): option-ext, cssparser, selectors (runtime via Tauri/wry/dirs),
+    plus compile-time cssparser-macros and dtoa-short. Unmodified source code for
+    each exact pinned version is published on https://crates.io/ (license text:
+    https://www.mozilla.org/en-US/MPL/2.0/).
+  - ring: Apache-2.0 AND ISC.
+  - webpki-root-certs: CDLA-Permissive-2.0.
+  - icu_* / zerovec / unicode-* crates: Unicode-3.0.
+  - r-efi: triple-licensed (MIT OR Apache-2.0 OR LGPL-2.1-or-later); used under
+    MIT / Apache-2.0.
+  - Linux AppImage builds dynamically bundle unmodified system shared libraries
+    (including GTK, GLib, and WebKitGTK under LGPL-2.1 / respective upstream
+    licenses) from the Ubuntu build environment via Tauri's linuxdeploy tooling.
 
 External software, fonts, and runtime feeds (not distributed with VEXEL)
 ------------------------------------------------------------------------
 
-- MetaTrader 5 and MetaEditor64 are NOT part of VEXEL and are never distributed
-  with this repository or its release installers. Users install and run their
-  own local copy of MetaTrader 5 under MetaQuotes Ltd.'s separate license terms.
-  MetaTrader 5 and MQL5 are trademarks of MetaQuotes Ltd. VEXEL is an
-  independent project and is not affiliated with or endorsed by MetaQuotes Ltd.
-  or any broker.
+- MetaTrader 5, MetaEditor64, and Wine are NOT part of VEXEL and are never
+  distributed with this repository or its release installers. Users install and
+  run their own local copy of MetaTrader 5 (and Wine / CrossOver / Whisky /
+  Bottles on macOS or Linux) under each vendor's separate license terms.
+  MetaTrader 5 and MQL5 are trademarks of MetaQuotes Ltd. TradingView and
+  Lightweight Charts are trademarks of TradingView, Inc. VEXEL is an independent
+  project and is not affiliated with or endorsed by MetaQuotes Ltd.,
+  TradingView, Inc., or any broker.
 
   The bundled bridge Expert Advisor (bridge/VexelBridge.mq5 and its compiled
   bridge/VexelBridge.ex5) is original MQL5 source code with zero external
@@ -86,3 +103,8 @@ External software, fonts, and runtime feeds (not distributed with VEXEL)
   MCP server (http://127.0.0.1:7420/mcp) and WebSocket stream (127.0.0.1:7421).
   No AI models, model weights, or third-party AI SDKs are bundled or
   distributed with VEXEL.
+
+- Outbound network requests: VEXEL collects no analytics or telemetry. The only
+  external network requests made directly by the desktop app are loading the
+  Inter and JetBrains Mono stylesheets/fonts from Google Fonts and checking
+  GitHub Releases (github.com/ByteKen/vexel) for signed application updates.
