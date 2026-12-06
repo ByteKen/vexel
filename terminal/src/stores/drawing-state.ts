@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { cloneFibConfig } from '@/lib/drawings/fib-presets';
 import { workspaceStorage } from '@/lib/persistence/workspace-storage';
 import type { DrawingItem } from '@/lib/drawings/drawing.types';
 import type { SymbolCode } from '@/lib/market/market.types';
@@ -101,6 +102,9 @@ export const useDrawingStore = create<DrawingStore>((set, get) => ({
       slPrice: src.slPrice !== undefined ? src.slPrice + dy : undefined,
       tpPrice: src.tpPrice !== undefined ? src.tpPrice + dy : undefined,
       path: src.path?.map((pt) => ({ time: pt.time + dx, price: pt.price + dy })),
+      patternBars: src.patternBars?.map((b) => ({ ...b })),
+      fibConfig: src.fibConfig ? cloneFibConfig(src.fibConfig) : undefined,
+      visibleTimeframes: src.visibleTimeframes ? [...src.visibleTimeframes] : undefined,
       locked: false,
       createdAtMs: Date.now(),
     };

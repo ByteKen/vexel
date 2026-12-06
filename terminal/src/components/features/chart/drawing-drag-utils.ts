@@ -1,4 +1,7 @@
 import { applyBoxHandleResize, isBoxHandle } from '@/lib/drawings/box-handle-utils';
+import { isFibOrGannKind } from '@/lib/drawings/fib-presets';
+import { isMultiPointTool, parsePathHandleIndex } from '@/lib/drawings/shape-geometry-utils';
+import { useFibTemplatesStore } from '@/stores/fib-templates-state';
 import type { ISeriesApi } from 'lightweight-charts';
 import type { ChartPoint, DrawingItem, DrawingKind, HandleId } from '@/lib/drawings/drawing.types';
 import type { Position, SymbolSpec, Timeframe } from '@/lib/market/market.types';
@@ -27,6 +30,10 @@ export function isSingleClickTool(kind: DrawingKind): boolean {
     kind === 'vertical' ||
     kind === 'cross-line' ||
     kind === 'text' ||
+    kind === 'arrow-mark-up' ||
+    kind === 'arrow-mark-down' ||
+    kind === 'anchored-vwap' ||
+    kind === 'anchored-vp' ||
     kind === 'long-position' ||
     kind === 'short-position' ||
     kind === 'position-rr'
@@ -37,13 +44,19 @@ export function isFreehandTool(kind: DrawingKind): boolean {
   return kind === 'brush' || kind === 'highlighter';
 }
 
-export function cursorForHandle(handle: HandleId, dragging = false): string {
+export function cursorForHandle(handle: HandleId, dragging = false, kind?: DrawingKind): string {
   if (handle === 'tl' || handle === 'br') return 'nwse-resize';
   if (handle === 'tr' || handle === 'bl') return 'nesw-resize';
   if (handle === 'top' || handle === 'bottom' || handle === 'sl' || handle === 'tp') return 'ns-resize';
   if (handle === 'left' || handle === 'right') return 'ew-resize';
-  if (handle === 'body') return dragging ? 'grabbing' : 'move';
-  return dragging ? 'grabbing' : 'grab';
+  if (kind === 'horizontal') return 'ns-resize';
+  if (kind === 'vertical' || kind === 'anchored-vwap') return 'ew-resize';
+  if ((kind === 'anchored-vp' || kind === 'frvp') && (handle === 'p1' || handle === 'p2')) return 'ew-resize';
+  if ((kind === 'fib-time-zone' || kind === 'fib-trend-time') && handle === 'body') return 'ew-resize';
+  if ((kind === 'position-rr' || kind === 'long-position' || kind === 'short-position') && handle === 'p2') return 'ew-resize';
+  if (kind === 'cross-line') return 'move';
+  if (handle === 'body' || kind === 'horizontal-ray') return dragging ? 'grabbing' : 'grab';
+  return dragging ? 'grabbing' : 'pointer';
 }
 
 export function createDraftItem(
@@ -64,7 +77,11 @@ export function createDraftItem(
     kind === 'horizontal-ray' ||
     kind === 'vertical' ||
     kind === 'cross-line' ||
-    kind === 'text';
+    kind === 'text' ||
+    kind === 'arrow-mark-up' ||
+    kind === 'arrow-mark-down' ||
+    kind === 'anchored-vwap' ||
+    kind === 'anchored-vp';
 
   let slPrice: number | undefined;
   let tpPrice: number | undefined;
@@ -89,6 +106,26 @@ export function createDraftItem(
             ? 'Callout'
             : '';
 
+  const multi = isMultiPointTool(kind);
+  const defaultColor =
+    kind === 'order-block' || kind === 'arrow-mark-up' || kind === 'forecast'
+      ? '#089981'
+      : kind === 'arrow-mark-down'
+        ? '#f23645'
+        : kind === 'anchored-vwap' || kind === 'sector'
+          ? '#2962ff'
+          : kind === 'bars-pattern'
+            ? '#00bcd4'
+            : kind === 'ghost-feed'
+              ? '#9598a1'
+              : kind === 'highlighter'
+                ? '#e5b84b'
+                : '#ffffff';
+
+  const fibConfig = isFibOrGannKind(kind)
+    ? useFibTemplatesStore.getState().getInitialConfig(kind, defaultColor)
+    : undefined;
+
   return {
     id: `drw-${Date.now()}-${Math.floor(Math.random() * 999)}`,
     symbol,
@@ -98,12 +135,15 @@ export function createDraftItem(
     p2: isPos ? { time: pt.time + stepSec * 14, price: pt.price } : noP2 ? undefined : pt,
     slPrice,
     tpPrice,
-    path: isFreehandTool(kind) ? [pt] : undefined,
-    color: kind === 'order-block' ? '#089981' : kind === 'highlighter' ? '#e5b84b' : '#ffffff',
+    path: isFreehandTool(kind) ? [pt] : multi ? [pt, pt] : undefined,
+    fibConfig,
+    color: defaultColor,
     opacity: kind === 'highlighter' ? 0.28 : kind === 'fvg' ? 0.06 : kind === 'rectangle' || isChannel ? 0.08 : 0.1,
-    lineWidth: kind === 'highlighter' ? 1.5 : 1.25,
-    lineStyle: kind === 'fvg' ? 'dashed' : 'solid',
-    extendRight: kind === 'horizontal' || kind === 'horizontal-ray' || kind === 'ray' || kind === 'extended-line',
+    lineWidth: fibConfig ? fibConfig.levelsLineWidth : kind === 'highlighter' ? 1.5 : kind === 'arrow-marker' ? 2.2 : 1.25,
+    lineStyle: fibConfig ? fibConfig.levelsLineStyle : kind === 'fvg' ? 'dashed' : 'solid',
+    extendRight: fibConfig
+      ? fibConfig.extendMode === 'right' || fibConfig.extendMode === 'both'
+      : kind === 'horizontal' || kind === 'horizontal-ray' || kind === 'ray' || kind === 'extended-line',
     label,
     locked: false,
     pinnedToAgent: false,
@@ -125,6 +165,15 @@ export function computeDrawingMovePatch(
   const dp = next.price - origin.price;
   if (handle === 'p1') return { p1: next };
   if (handle === 'p2') return { p2: next };
+  const pathIdx = parsePathHandleIndex(handle);
+  if (pathIdx !== null && snapshot.path && pathIdx < snapshot.path.length) {
+    const nextPath = snapshot.path.map((pt, i) => (i === pathIdx ? next : pt));
+    return {
+      path: nextPath,
+      p1: nextPath[0] ?? snapshot.p1,
+      p2: nextPath[1] ?? nextPath[0] ?? snapshot.p2,
+    };
+  }
   if (handle === 'tp') return { tpPrice: rnd(next.price) };
   if (handle === 'sl') {
     if (snapshot.kind === 'parallel-channel' && snapshot.slPrice !== undefined) {

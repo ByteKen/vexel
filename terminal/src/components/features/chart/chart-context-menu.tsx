@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { CalendarClock, Check, Copy, Eye, Lock, Magnet, Move, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import { AlarmClockPlus, CalendarClock, Check, Copy, Move, RotateCcw, Settings, Sparkles, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { isSameLocalDay, normalizeImpact, parseEventTimeMs, symbolCurrencies } from '@/lib/history/economic-calendar-utils';
+import { tickBus } from '@/lib/market/tick-bus';
 import { formatPrice } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
+import { useAlertStore } from '@/stores/alert-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useEconomicCalendarStore } from '@/stores/economic-calendar-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
@@ -23,8 +25,8 @@ interface ChartContextMenuProps {
   onClose: () => void;
 }
 
-const MENU_W = 244;
-const MENU_EST_H = 336;
+const MENU_W = 282;
+const MENU_EST_H = 316;
 const PAD = 8;
 
 export function ChartContextMenu({
@@ -42,12 +44,8 @@ export function ChartContextMenu({
   const requestChartViewReset = useWorkspaceStore((s) => s.requestChartViewReset);
   const agentOverlayOn = useWorkspaceStore((s) => s.agentOverlayOn);
   const toggleAgentOverlay = useWorkspaceStore((s) => s.toggleAgentOverlay);
-  const drawingsVisible = useWorkspaceStore((s) => s.drawingsVisible);
-  const toggleDrawingsVisible = useWorkspaceStore((s) => s.toggleDrawingsVisible);
   const drawingsLocked = useWorkspaceStore((s) => s.drawingsLocked);
-  const toggleDrawingsLocked = useWorkspaceStore((s) => s.toggleDrawingsLocked);
-  const magnetSnap = useWorkspaceStore((s) => s.magnetSnap);
-  const toggleMagnet = useWorkspaceStore((s) => s.toggleMagnet);
+  const openSettingsModal = useWorkspaceStore((s) => s.openSettingsModal);
 
   const showNewsOnChart = useEconomicCalendarStore((s) => s.showOnChart);
   const toggleNewsOnChart = useEconomicCalendarStore((s) => s.toggleShowOnChart);
@@ -57,6 +55,7 @@ export function ChartContextMenu({
   const selectedId = useDrawingStore((s) => s.selectedId);
   const deleteDrawing = useDrawingStore((s) => s.deleteDrawing);
   const clearSymbol = useDrawingStore((s) => s.clearSymbol);
+  const openCreateAlert = useAlertStore((s) => s.openCreateAlert);
 
   const { unlockedCount, lockedCount, selectedDrawing } = useMemo(() => {
     let unlocked = 0;
@@ -121,8 +120,17 @@ export function ChartContextMenu({
         <>
           <MenuRow
             icon={<Copy className="h-3.5 w-3.5" />}
-            label={`Copy Price ${priceText}`}
+            label={`Copy price ${priceText}`}
             onClick={() => run(() => { void navigator.clipboard?.writeText(priceText).catch(() => {}); })}
+          />
+          <MenuRow
+            icon={<AlarmClockPlus className="h-3.5 w-3.5 text-[#e5b84b]" />}
+            label={`Add alert on ${symbol} at ${priceText}…`}
+            shortcut="Alt+A"
+            onClick={() => run(() => {
+              const live = tickBus.getLatest(symbol)?.bid ?? null;
+              openCreateAlert(symbol, menu.price!, spec.precision, live);
+            })}
           />
           <MenuSep />
         </>
@@ -133,10 +141,6 @@ export function ChartContextMenu({
       <MenuSep />
       <MenuRow icon={<CalendarClock className="h-3.5 w-3.5" />} label="Economic News Pins" dot={hasTodayHighNews} checked={showNewsOnChart} onClick={() => run(toggleNewsOnChart)} />
       <MenuRow icon={<Sparkles className="h-3.5 w-3.5" />} label="Agent Structure Overlay" checked={agentOverlayOn} onClick={() => run(toggleAgentOverlay)} />
-      <MenuSep />
-      <MenuRow icon={<Magnet className="h-3.5 w-3.5" />} label="OHLC Magnet Snap" shortcut="Shift" checked={magnetSnap} onClick={() => run(toggleMagnet)} />
-      <MenuRow icon={<Eye className="h-3.5 w-3.5" />} label="Show Drawings" checked={drawingsVisible} onClick={() => run(toggleDrawingsVisible)} />
-      <MenuRow icon={<Lock className="h-3.5 w-3.5" />} label="Lock All Drawings" checked={drawingsLocked} onClick={() => run(toggleDrawingsLocked)} />
       <MenuSep />
       {selectedDrawing && !selectedDrawing.locked && !drawingsLocked && (
         <MenuRow icon={<Trash2 className="h-3.5 w-3.5" />} label="Delete Selected Drawing" shortcut="Del" danger onClick={() => run(() => deleteDrawing(selectedDrawing.id))} />
@@ -154,6 +158,13 @@ export function ChartContextMenu({
         danger={unlockedCount > 0}
         disabled={unlockedCount === 0}
         onClick={() => run(() => clearSymbol(symbol))}
+      />
+      <MenuSep />
+      <MenuRow
+        icon={<Settings className="h-3.5 w-3.5" />}
+        label="Settings…"
+        shortcut="Ctrl+,"
+        onClick={() => run(() => openSettingsModal('appearance'))}
       />
     </motion.div>
   );

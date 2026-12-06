@@ -5,13 +5,15 @@ import {
   isPointVisible,
 } from '@/lib/drawings/drawing-clip-utils';
 import { extendLineEndpoints } from '@/lib/drawings/drawing-geometry-utils';
+import { isFibOrGannKind } from '@/lib/drawings/fib-presets';
+import { isForecastOrVolumeKind } from '@/lib/drawings/forecast-volume-utils';
+import { isArrowOrShapeKind } from '@/lib/drawings/shape-geometry-utils';
 import {
   applyDash,
   drawBadge,
   drawBoxHandles,
   drawHandle,
   hexToRgba,
-  renderFibDrawing,
   renderMeasureDrawing,
 } from './drawing-canvas-utils';
 import {
@@ -20,7 +22,10 @@ import {
   renderParallelChannel,
   renderRangeTool,
 } from './drawing-extra-renderers';
+import { renderFibOrGann } from './fib-gann-renderer';
 import { renderPositionRrOverlay } from './position-rr-renderer';
+import { renderArrowOrShape } from './shape-renderers';
+import { renderForecastOrVolume } from './volume-profile-renderers';
 import type { ProjectedDrawingCoords } from '@/lib/drawings/drawing-geometry-utils';
 import type { DrawingItem, ScreenPoint } from '@/lib/drawings/drawing.types';
 import type { Bar, SymbolSpec } from '@/lib/market/market.types';
@@ -28,6 +33,7 @@ import type { Bar, SymbolSpec } from '@/lib/market/market.types';
 export interface RenderOptions {
   selected: boolean;
   hovered: boolean;
+  isDraft?: boolean;
   spec: SymbolSpec;
   stepSec: number;
   bars: Bar[];
@@ -123,6 +129,22 @@ export function renderDrawingItem(
     return;
   }
 
+  if (isArrowOrShapeKind(d.kind)) {
+    renderArrowOrShape(ctx, d, coords, showHandles, Boolean(opts.isDraft));
+    ctx.restore();
+    return;
+  }
+  if (isFibOrGannKind(d.kind)) {
+    renderFibOrGann(ctx, d, coords, opts.spec.precision, opts.priceToY, showHandles);
+    ctx.restore();
+    return;
+  }
+  if (isForecastOrVolumeKind(d.kind)) {
+    renderForecastOrVolume(ctx, d, coords, opts, showHandles);
+    ctx.restore();
+    return;
+  }
+
   if (!p2) { ctx.restore(); return; }
 
   if (d.kind === 'trendline' || d.kind === 'ray' || d.kind === 'extended-line' || d.kind === 'arrow') {
@@ -171,8 +193,6 @@ export function renderDrawingItem(
     if (showHandles) {
       drawBoxHandles(ctx, p1, p2, canvasWidth, canvasHeight, d.extendRight);
     }
-  } else if (d.kind === 'fib') {
-    renderFibDrawing(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.spec.precision, opts.priceToY, showHandles);
   } else if ((d.kind === 'position-rr' || d.kind === 'long-position' || d.kind === 'short-position') && slY !== null && tpY !== null) {
     renderPositionRrOverlay(ctx, d, p1, p2, slY, tpY, canvasWidth, canvasHeight, opts.spec.pipSize, opts.bars, opts.stepSec, opts.priceToY, opts.timeToX, showHandles);
   } else if (d.kind === 'price-range' || d.kind === 'date-range' || d.kind === 'date-price-range') {

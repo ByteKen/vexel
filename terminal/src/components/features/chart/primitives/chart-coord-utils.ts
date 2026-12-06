@@ -82,8 +82,22 @@ export function projectDrawing(
     }
   }
   const p2 = drawing.p2 ? pointToScreen(ctx, drawing.p2) : null;
-  const slRaw = drawing.slPrice !== undefined ? ctx.series.priceToCoordinate(drawing.slPrice) : null;
-  const tpRaw = drawing.tpPrice !== undefined ? ctx.series.priceToCoordinate(drawing.tpPrice) : null;
+  let slRaw = drawing.slPrice !== undefined ? ctx.series.priceToCoordinate(drawing.slPrice) : null;
+  let tpRaw = drawing.tpPrice !== undefined ? ctx.series.priceToCoordinate(drawing.tpPrice) : null;
+  if ((drawing.kind === 'frvp' || drawing.kind === 'anchored-vp') && ctx.bars.length > 0) {
+    const tEnd = drawing.kind === 'anchored-vp' ? ctx.bars[ctx.bars.length - 1].time : (drawing.p2?.time ?? drawing.p1.time);
+    const loT = Math.min(drawing.p1.time, tEnd); const hiT = Math.max(drawing.p1.time, tEnd);
+    let minP = Infinity; let maxP = -Infinity;
+    for (const b of ctx.bars) {
+      if (b.time < loT || b.time > hiT) continue;
+      if (b.low < minP) minP = b.low;
+      if (b.high > maxP) maxP = b.high;
+    }
+    if (Number.isFinite(minP) && Number.isFinite(maxP)) {
+      slRaw = ctx.series.priceToCoordinate(minP);
+      tpRaw = ctx.series.priceToCoordinate(maxP);
+    }
+  }
   const path = drawing.path
     ? drawing.path
         .map((pt) => pointToScreen(ctx, pt))

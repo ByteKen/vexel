@@ -1,4 +1,5 @@
 import type { OrderSide, SymbolCode, Timeframe } from '@/lib/market/market.types';
+import type { FibConfig } from './fib.types';
 
 export type DrawingKind =
   | 'trendline'
@@ -10,13 +11,46 @@ export type DrawingKind =
   | 'cross-line'
   | 'parallel-channel'
   | 'arrow'
+  | 'arrow-marker'
+  | 'arrow-mark-up'
+  | 'arrow-mark-down'
   | 'fib'
+  | 'fib-extension'
+  | 'fib-channel'
+  | 'fib-time-zone'
+  | 'fib-speed-fan'
+  | 'fib-trend-time'
+  | 'fib-circles'
+  | 'fib-spiral'
+  | 'fib-arcs'
+  | 'fib-wedge'
+  | 'pitchfan'
+  | 'gann-box'
+  | 'gann-square-fixed'
+  | 'gann-square'
+  | 'gann-fan'
   | 'rectangle'
+  | 'rotated-rectangle'
+  | 'path'
+  | 'circle'
+  | 'ellipse'
+  | 'polyline'
+  | 'triangle'
+  | 'arc'
+  | 'curve'
+  | 'double-curve'
   | 'order-block'
   | 'fvg'
   | 'long-position'
   | 'short-position'
   | 'position-rr'
+  | 'forecast'
+  | 'bars-pattern'
+  | 'ghost-feed'
+  | 'sector'
+  | 'anchored-vwap'
+  | 'frvp'
+  | 'anchored-vp'
   | 'price-range'
   | 'date-range'
   | 'date-price-range'
@@ -30,7 +64,7 @@ export type LineStrokeStyle = 'solid' | 'dashed' | 'dotted';
 
 export type BoxHandleId = 'tl' | 'tr' | 'bl' | 'br' | 'top' | 'bottom' | 'left' | 'right';
 
-export type HandleId = 'body' | 'p1' | 'p2' | 'sl' | 'tp' | BoxHandleId;
+export type HandleId = 'body' | 'p1' | 'p2' | 'sl' | 'tp' | BoxHandleId | `pt:${number}`;
 
 export interface ChartPoint {
   time: number; // UTC unix seconds (supports projected future timestamps)
@@ -40,6 +74,13 @@ export interface ChartPoint {
 export interface ScreenPoint {
   x: number;
   y: number;
+}
+
+export interface PatternBar {
+  o: number; // normalized 0..1 within captured [minLow, maxHigh]
+  h: number;
+  l: number;
+  c: number;
 }
 
 export interface DrawingItem {
@@ -52,6 +93,10 @@ export interface DrawingItem {
   slPrice?: number;
   tpPrice?: number;
   path?: ChartPoint[];
+  closed?: boolean;
+  patternBars?: PatternBar[];
+  fibConfig?: FibConfig;
+  visibleTimeframes?: Timeframe[];
   color: string;
   opacity: number;
   lineWidth: number;
@@ -76,6 +121,8 @@ export interface TradeHistoryRecord {
   note?: string;
 }
 
+export type JournalOutcome = 'OPEN' | 'WIN' | 'LOSS' | 'BE' | 'MISSED';
+
 export interface JournalEntry {
   id: string;
   symbol: SymbolCode;
@@ -86,6 +133,10 @@ export interface JournalEntry {
   note: string;
   pinnedDrawings: number;
   createdAtUtc: string;
+  title?: string;
+  outcome?: JournalOutcome;
+  screenshotDataUrl?: string;
+  updatedAtUtc?: string;
 }
 
 export interface GhostOrderLine {

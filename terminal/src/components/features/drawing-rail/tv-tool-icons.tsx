@@ -1,3 +1,5 @@
+import { renderFibGannIcon } from './tv-fib-icons';
+import { renderForecastVolumeIcon } from './tv-forecast-icons';
 import type { DrawingToolId } from '@/lib/market/market.types';
 
 interface IconProps {
@@ -22,6 +24,8 @@ function Svg({ className = 'h-[16px] w-[16px]', children }: IconProps & { childr
 }
 
 export function TvToolIcon({ id, className }: { id: DrawingToolId; className?: string }) {
+  const custom = renderFibGannIcon(id, className) ?? renderForecastVolumeIcon(id, className);
+  if (custom) return <>{custom}</>;
   switch (id) {
     case 'crosshair':
       return <Svg className={className}><path d="M10 2.5v4.5M10 13v4.5M2.5 10H7M13 10h4.5" /><circle cx="10" cy="10" r="1" fill="currentColor" stroke="none" /></Svg>;
@@ -42,11 +46,33 @@ export function TvToolIcon({ id, className }: { id: DrawingToolId; className?: s
     case 'parallel-channel':
       return <Svg className={className}><line x1="3" y1="11.5" x2="14" y2="3.5" /><line x1="6" y1="16.5" x2="17" y2="8.5" /><line x1="4.5" y1="14" x2="15.5" y2="6" strokeDasharray="2 2" strokeOpacity="0.6" /><circle cx="14" cy="3.5" r="1.2" /><circle cx="6" cy="16.5" r="1.2" /></Svg>;
     case 'arrow':
-      return <Svg className={className}><line x1="4" y1="16" x2="15.5" y2="4.5" /><path d="M10.5 4.5h5v5" /></Svg>;
-    case 'fib':
-      return <Svg className={className}><line x1="3" y1="4.5" x2="14.5" y2="4.5" /><circle cx="16" cy="4.5" r="1.3" /><line x1="3" y1="8.2" x2="17" y2="8.2" strokeOpacity="0.7" /><line x1="3" y1="11.8" x2="17" y2="11.8" strokeOpacity="0.7" /><line x1="5.5" y1="15.5" x2="17" y2="15.5" /><circle cx="4" cy="15.5" r="1.3" /></Svg>;
+      return <Svg className={className}><line x1="4.5" y1="15.5" x2="15" y2="5" /><path d="M10.5 5h4.5v4.5" /><circle cx="4" cy="16" r="1.2" /><circle cx="15.5" cy="4.5" r="1.1" fill="currentColor" stroke="none" /></Svg>;
+    case 'arrow-marker':
+      return <Svg className={className}><path d="M4 16l8.5-8.5-1.6-1.6L16 4l-1.9 5.1-1.6-1.6L4 16z" /></Svg>;
+    case 'arrow-mark-up':
+      return <Svg className={className}><path d="M10 3.5l5.5 6H12v7H8v-7H4.5l5.5-6z" /></Svg>;
+    case 'arrow-mark-down':
+      return <Svg className={className}><path d="M10 16.5l-5.5-6H8v-7h4v7h3.5l-5.5 6z" /></Svg>;
     case 'rectangle':
-      return <Svg className={className}><rect x="3.5" y="5.5" width="13" height="9" rx="0.8" /><circle cx="3.5" cy="5.5" r="1.2" fill="var(--bg-surface)" /><circle cx="16.5" cy="14.5" r="1.2" fill="var(--bg-surface)" /></Svg>;
+      return <Svg className={className}><rect x="4" y="5.5" width="12" height="9" rx="0.6" /><circle cx="4" cy="5.5" r="1.2" fill="var(--bg-surface)" /><circle cx="16" cy="5.5" r="1.2" fill="var(--bg-surface)" /><circle cx="4" cy="14.5" r="1.2" fill="var(--bg-surface)" /><circle cx="16" cy="14.5" r="1.2" fill="var(--bg-surface)" /></Svg>;
+    case 'rotated-rectangle':
+      return <Svg className={className}><polygon points="4.5,11.5 11.5,4.5 15.5,8.5 8.5,15.5" /><circle cx="4.5" cy="11.5" r="1.15" fill="var(--bg-surface)" /><circle cx="11.5" cy="4.5" r="1.15" fill="var(--bg-surface)" /><circle cx="15.5" cy="8.5" r="1.15" fill="var(--bg-surface)" /></Svg>;
+    case 'path':
+      return <Svg className={className}><polyline points="3,14 7,9 11,13 16,6" /><path d="M13 6h3v3" /><circle cx="7" cy="9" r="1.1" fill="var(--bg-surface)" /><circle cx="11" cy="13" r="1.1" fill="var(--bg-surface)" /></Svg>;
+    case 'circle':
+      return <Svg className={className}><circle cx="10" cy="10" r="6" /><circle cx="10" cy="10" r="1.1" fill="currentColor" stroke="none" /><circle cx="16" cy="10" r="1.15" fill="var(--bg-surface)" /></Svg>;
+    case 'ellipse':
+      return <Svg className={className}><ellipse cx="10" cy="10" rx="6.5" ry="4.2" /><circle cx="3.5" cy="10" r="1.1" fill="var(--bg-surface)" /><circle cx="16.5" cy="10" r="1.1" fill="var(--bg-surface)" /><circle cx="10" cy="5.8" r="1.1" fill="var(--bg-surface)" /></Svg>;
+    case 'polyline':
+      return <Svg className={className}><polyline points="4,15 4,9.5 9.5,9.5 9.5,4.5 15.5,4.5 15.5,12" /><circle cx="4" cy="15" r="1.1" fill="var(--bg-surface)" /><circle cx="9.5" cy="9.5" r="1.1" fill="var(--bg-surface)" /><circle cx="15.5" cy="4.5" r="1.1" fill="var(--bg-surface)" /></Svg>;
+    case 'triangle':
+      return <Svg className={className}><polygon points="4.5,15.5 4.5,5 15.5,15.5" /><circle cx="4.5" cy="5" r="1.15" fill="var(--bg-surface)" /><circle cx="4.5" cy="15.5" r="1.15" fill="var(--bg-surface)" /><circle cx="15.5" cy="15.5" r="1.15" fill="var(--bg-surface)" /></Svg>;
+    case 'arc':
+      return <Svg className={className}><path d="M4.5 14.5 Q14 15 15.5 5" /><line x1="4.5" y1="14.5" x2="15.5" y2="5" strokeOpacity="0.45" /><circle cx="4.5" cy="14.5" r="1.1" fill="var(--bg-surface)" /><circle cx="15.5" cy="5" r="1.1" fill="var(--bg-surface)" /><circle cx="12.2" cy="12.2" r="1.1" fill="var(--bg-surface)" /></Svg>;
+    case 'curve':
+      return <Svg className={className}><path d="M4 15.5 Q5.5 5 16 5.5" /><circle cx="4" cy="15.5" r="1.1" fill="var(--bg-surface)" /><circle cx="16" cy="5.5" r="1.1" fill="var(--bg-surface)" /><circle cx="7.8" cy="7.8" r="1.1" fill="var(--bg-surface)" /></Svg>;
+    case 'double-curve':
+      return <Svg className={className}><path d="M4 15 C4 7, 16 13, 16 5" /><circle cx="4" cy="15" r="1.1" fill="var(--bg-surface)" /><circle cx="16" cy="5" r="1.1" fill="var(--bg-surface)" /><circle cx="7" cy="9.5" r="1" fill="var(--bg-surface)" /><circle cx="13" cy="10.5" r="1" fill="var(--bg-surface)" /></Svg>;
     case 'order-block':
       return <Svg className={className}><rect x="3.5" y="5" width="13" height="10" rx="0.8" fill="currentColor" fillOpacity="0.16" /><line x1="3.5" y1="10" x2="16.5" y2="10" strokeDasharray="2 2" /></Svg>;
     case 'fvg':
@@ -72,6 +98,8 @@ export function TvToolIcon({ id, className }: { id: DrawingToolId; className?: s
       return <Svg className={className}><rect x="5" y="3.5" width="11.5" height="8" rx="1.4" /><path d="M8.5 11.5L4 16.5l1.5-5" /></Svg>;
     case 'measure':
       return <Svg className={className}><path d="M4.2 12.8l8.6-8.6 3 3-8.6 8.6-3-3z" /><path d="M8.5 8.5l1.3 1.3M10.8 6.2l1.3 1.3M6.2 10.8l1.3 1.3" /></Svg>;
+    default:
+      return null;
   }
 }
 

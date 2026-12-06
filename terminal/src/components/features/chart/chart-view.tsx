@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ALL_TOOL_ITEMS } from '@/constants/drawing-tools';
 import { getSymbolSpec } from '@/constants/symbols';
-import { agentClient } from '@/lib/bridge/agent-client';
+import { agentClient, toOverlayStructure } from '@/lib/bridge/agent-client';
 import { registerChartSnapshotter, renderChartPng } from '@/lib/bridge/chart-snapshot-utils';
+import { isDrawingVisibleOnTimeframe } from '@/lib/drawings/fib-presets';
 import { calculatePositionPnl, formatPrice, formatSignedMoney } from '@/lib/risk/risk-utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
+import { useChartAppearanceStore } from '@/stores/chart-appearance-state';
 import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
@@ -14,9 +16,12 @@ import { ChartContextMenu } from './chart-context-menu';
 import { ChartNewsMarkers } from './chart-news-markers';
 import { ChartOhlcHeader } from './chart-ohlc-header';
 import { DrawingToolbarView } from './drawing-toolbar-view';
+import { FibSettingsModal } from './fib-settings/fib-settings-modal';
+import { armedToolHint } from './multi-point-draft-utils';
 import { usePositionBarStore } from './position-bar-state';
 import { PositionChartBarView } from './position-chart-bar-view';
 import { QuickDrawBarView } from './quick-draw-bar-view';
+import { useChartAppearanceSync } from './use-chart-appearance-sync';
 import { useChartEngine } from './use-chart-engine';
 import { useChartPriceLines } from './use-chart-price-lines';
 import { useChartViewportSync } from './use-chart-viewport-sync';
@@ -48,6 +53,7 @@ export function ChartView() {
   useBrokerSymbolsStore((s) => s.version);
   const agentContext = useAgentStore((s) => s.context);
   const proposedGhost = useAgentStore((s) => s.proposedGhost);
+  const appearance = useChartAppearanceStore((s) => s.appearance);
   const stayInDrawingMode = useDrawingPrefsStore((s) => s.stayInDrawingMode);
 
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -57,7 +63,7 @@ export function ChartView() {
   const [contextMenu, setContextMenu] = useState<ChartContextMenuState | null>(null);
   const spec = getSymbolSpec(symbol);
 
-  const symbolDrawings = useMemo(() => allDrawings.filter((d) => d.symbol === symbol), [allDrawings, symbol]);
+  const symbolDrawings = useMemo(() => allDrawings.filter((d) => d.symbol === symbol && isDrawingVisibleOnTimeframe(d, timeframe)), [allDrawings, symbol, timeframe]);
   const selectedDrawing = useMemo(() => symbolDrawings.find((d) => d.id === selectedId) ?? null, [symbolDrawings, selectedId]);
   const selectedPosition = useMemo(() => positions.find((p) => p.symbol === symbol && p.id === selectedPosId) ?? null, [positions, symbol, selectedPosId]);
   const symbolGhosts = useMemo(() => ghostOrders.filter((g) => g.symbol === symbol), [ghostOrders, symbol]);
@@ -70,7 +76,7 @@ export function ChartView() {
     primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, ghostOrders: symbolGhosts });
   }, [primitive, symbolDrawings, drawingsVisible, selectedId, symbolGhosts]);
 
-  const { cursorStyle, slTpDrag, consumeRightClickCancel } = useDrawingInteractions({
+  const { slTpDrag, consumeRightClickCancel } = useDrawingInteractions({
     containerRef, chart, series: candleSeries, primitive, spec,
   });
 
@@ -101,7 +107,8 @@ export function ChartView() {
     };
   }, [chart, symbol, timeframe, hasBars]);
 
-  const activeStructure = agentContext?.symbol === symbol ? (agentContext.structure ?? null) : null;
+  const activeStructure = agentContext?.symbol === symbol ? toOverlayStructure(agentContext) : null;
+  useChartAppearanceSync(chart, candleSeries, timeframe);
   usePriceAxisUx({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, pipSize: spec.pipSize, precision: spec.precision });
   useChartViewportSync({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars, panMode: chartPanMode, resetSeq: resetChartViewSeq });
   useChartPriceLines({ series: candleSeries, symbol, positions, showAgentOverlay: agentOverlayOn, showGhostSetup: ghostSetupVisible, structure: activeStructure, proposedGhost });
@@ -109,24 +116,37 @@ export function ChartView() {
   const dragPnl = slTpDrag ? calculatePositionPnl({ side: slTpDrag.side, lots: slTpDrag.lots, entry: slTpDrag.entry }, slTpDrag.price, spec) : 0;
   const dragPips = slTpDrag ? Math.abs(slTpDrag.price - slTpDrag.entry) / spec.pipSize : 0;
 
+  const canvasBg =
+    appearance.bgType === 'solid'
+      ? appearance.bgTop
+      : `linear-gradient(180deg, ${appearance.bgTop} 0%, ${appearance.bgBottom} 100%)`;
+
   return (
-    <div ref={wrapperRef} className="chart-canvas-bg relative h-full w-full overflow-hidden">
+    <div
+      ref={wrapperRef}
+      style={{ background: canvasBg }}
+      className="chart-canvas-bg relative h-full w-full overflow-hidden"
+    >
       {/* Subtle TradingView-style center watermark */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
-      >
-        <span className="font-sans text-[58px] font-semibold tracking-[0.03em] text-[color:var(--watermark-color)]">
-          {symbol}, {timeframe.replace('m', '')}
-        </span>
-      </div>
+      {appearance.showWatermark && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
+        >
+          <span
+            style={{ color: appearance.watermarkColor }}
+            className="font-sans text-[58px] font-semibold tracking-[0.03em]"
+          >
+            {symbol}, {timeframe.replace('m', '')}
+          </span>
+        </div>
+      )}
 
       {/* lightweight-charts GPU canvas + ISeriesPrimitive drawing plane */}
       <div
         ref={containerRef}
         onContextMenu={handleContextMenu}
         className="relative z-10 h-full w-full"
-        style={{ cursor: cursorStyle }}
       />
 
       {/* TradingView-style economic news pins anchored above the time axis */}
@@ -204,9 +224,7 @@ export function ChartView() {
         <div className="pointer-events-none glass-pill absolute bottom-9 left-3 z-20 flex items-center gap-1.5 rounded-[4px] border border-line-focus px-2.5 py-1 text-[10px] text-ink">
           <span className="h-1.5 w-1.5 rounded-full bg-white" />
           <span className="font-medium">{ALL_TOOL_ITEMS[activeTool]?.label ?? activeTool}</span>
-          <span className="text-ink-muted">
-            · {activeTool === 'brush' || activeTool === 'highlighter' ? 'Pen mode · stays active' : stayInDrawingMode && activeTool !== 'measure' ? 'Stay in drawing mode' : 'Single-shot'} · Shift magnet · Right-click / Esc exit
-          </span>
+          <span className="text-ink-muted">· {armedToolHint(activeTool, stayInDrawingMode)}</span>
         </div>
       )}
 
@@ -221,6 +239,7 @@ export function ChartView() {
           />
         )}
       </AnimatePresence>
+      <FibSettingsModal />
     </div>
   );
 }

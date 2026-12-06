@@ -1,7 +1,6 @@
 import { computeBoxHandlePoints } from '@/lib/drawings/box-handle-utils';
 import { clipHorizontalRange, clipVerticalRange, isPointVisible } from '@/lib/drawings/drawing-clip-utils';
-import { computeFibLevels, computeMeasureMetrics } from '@/lib/drawings/drawing-geometry-utils';
-import { formatPrice } from '@/lib/risk/risk-utils';
+import { computeMeasureMetrics } from '@/lib/drawings/drawing-geometry-utils';
 import type { DrawingItem, LineStrokeStyle, ScreenPoint } from '@/lib/drawings/drawing.types';
 import type { SymbolSpec } from '@/lib/market/market.types';
 
@@ -87,59 +86,6 @@ export function drawBadge(
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 5, y + 0.5);
   ctx.restore();
-}
-
-export function renderFibDrawing(
-  ctx: CanvasRenderingContext2D,
-  d: DrawingItem,
-  p1: ScreenPoint,
-  p2: ScreenPoint,
-  canvasWidth: number,
-  canvasHeight: number,
-  precision: number,
-  priceToY: (price: number) => number | null,
-  showHandles: boolean,
-): void {
-  if (!d.p2) return;
-  const visX = clipHorizontalRange(p1.x, p2.x, canvasWidth, {
-    minWidth: 16,
-    extendRight: d.extendRight,
-    pad: 4,
-  });
-  if (!visX) return;
-  const levels = computeFibLevels(d.p1.price, d.p2.price);
-
-  const y618 = priceToY(levels[4].price);
-  const y786 = priceToY(levels[5].price);
-  if (y618 !== null && y786 !== null) {
-    const band = clipVerticalRange(y618, y786, canvasHeight, 0, 4);
-    if (band) {
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
-      ctx.fillRect(visX.left, band.top, visX.width, band.height);
-    }
-  }
-
-  ctx.font = '500 9.5px "JetBrains Mono", monospace';
-  const labelX = Math.max(4, visX.left + 4);
-  for (const lvl of levels) {
-    const ly = priceToY(lvl.price);
-    if (ly === null || ly < -16 || ly > canvasHeight + 16) continue;
-    const isKey = lvl.ratio === 0.5 || lvl.ratio === 0.618;
-    ctx.strokeStyle = hexToRgba(d.color, isKey ? 0.78 : 0.35);
-    ctx.lineWidth = isKey ? 1.2 : 1;
-    ctx.setLineDash(lvl.ratio === 0 || lvl.ratio === 1 ? [] : [4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(visX.left, Math.round(ly) + 0.5);
-    ctx.lineTo(visX.right, Math.round(ly) + 0.5);
-    ctx.stroke();
-
-    ctx.fillStyle = hexToRgba(d.color, isKey ? 0.92 : 0.6);
-    ctx.fillText(`${lvl.ratio.toFixed(3)} (${formatPrice(lvl.price, precision)})`, labelX, ly - 3);
-  }
-  if (showHandles) {
-    if (isPointVisible(p1, canvasWidth, canvasHeight)) drawHandle(ctx, p1.x, p1.y, d.color);
-    if (isPointVisible(p2, canvasWidth, canvasHeight)) drawHandle(ctx, p2.x, p2.y, d.color);
-  }
 }
 
 export function renderMeasureDrawing(

@@ -1,5 +1,9 @@
 import { hitTestBoxDrawing, isBoxDrawingKind } from './box-handle-utils';
 import { FIB_RATIOS } from './drawing.types';
+import { hitTestFibOrGann } from './fib-geometry-utils';
+import { isFibOrGannKind } from './fib-presets';
+import { hitTestForecastOrVolume, isForecastOrVolumeKind } from './forecast-volume-utils';
+import { hitTestArrowOrShape, isArrowOrShapeKind } from './shape-geometry-utils';
 import type { Bar, SymbolSpec } from '@/lib/market/market.types';
 import type { ChartPoint, DrawingItem, HandleId, ScreenPoint } from './drawing.types';
 
@@ -129,6 +133,9 @@ export function hitTestDrawing(
     for (let i = 1; i < coords.path.length; i++) min = Math.min(min, distanceToSegment(cursor, coords.path[i - 1], coords.path[i]));
     return min <= (k === 'highlighter' ? 11 : LINE_HIT_PX) ? { drawingId: drawing.id, handle: 'body', distance: min } : null;
   }
+  if (isArrowOrShapeKind(k)) return hitTestArrowOrShape(cursor, drawing, coords, HANDLE_HIT_PX, LINE_HIT_PX);
+  if (isFibOrGannKind(k)) return hitTestFibOrGann(cursor, drawing, coords, HANDLE_HIT_PX, LINE_HIT_PX);
+  if (isForecastOrVolumeKind(k)) return hitTestForecastOrVolume(cursor, drawing, coords, HANDLE_HIT_PX, LINE_HIT_PX);
   if (!p2) return null;
 
   if (isBoxDrawingKind(k)) {
@@ -180,12 +187,8 @@ export function hitTestDrawing(
 
   const rawMinX = Math.min(p1.x, p2.x);
   const rawMaxX = drawing.extendRight ? Math.max(p1.x, p2.x, canvasWidth) : Math.max(p1.x, p2.x);
-  const halfMin = rawMaxX - rawMinX < 6 ? 3 : 0;
-  const minX = rawMinX - halfMin;
-  const maxX = rawMaxX + halfMin;
-  const minY = Math.min(p1.y, p2.y);
-  const maxY = Math.max(p1.y, p2.y);
-  return cursor.x >= minX - 3 && cursor.x <= maxX + 3 && cursor.y >= minY - 3 && cursor.y <= maxY + 3
+  const pad = rawMaxX - rawMinX < 6 ? 6 : 3;
+  return cursor.x >= rawMinX - pad && cursor.x <= rawMaxX + pad && cursor.y >= Math.min(p1.y, p2.y) - 3 && cursor.y <= Math.max(p1.y, p2.y) + 3
     ? { drawingId: drawing.id, handle: 'body', distance: 5 } : null;
 }
 

@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { LineStyle } from 'lightweight-charts';
 import { CHART_THEME } from '@/constants/chart-theme';
+import { conditionShortLabel } from '@/lib/alerts/alert-utils';
+import { useAlertStore } from '@/stores/alert-state';
 import { usePositionBarStore } from './position-bar-state';
 import type { IPriceLine, ISeriesApi } from 'lightweight-charts';
 import type { DerivedStructureDto, GhostSetupProposal } from '@/lib/bridge/agent-client';
@@ -28,6 +30,7 @@ export function useChartPriceLines({
   const selectedPosId = usePositionBarStore((s) => s.selectedId);
   const draftSl = usePositionBarStore((s) => s.draftSl);
   const draftTp = usePositionBarStore((s) => s.draftTp);
+  const alerts = useAlertStore((s) => s.alerts);
 
   useEffect(() => {
     if (!series) return;
@@ -128,7 +131,7 @@ export function useChartPriceLines({
       }
     }
 
-    if (showAgentOverlay && showGhostSetup && proposedGhost && proposedGhost.symbol === symbol) {
+    if (showGhostSetup && proposedGhost && proposedGhost.symbol === symbol) {
       lines.push(
         series.createPriceLine({
           price: proposedGhost.entry,
@@ -157,6 +160,22 @@ export function useChartPriceLines({
       );
     }
 
+    for (const al of alerts) {
+      if (!al.enabled || al.symbol.toUpperCase() !== symbol.toUpperCase() || al.targetPrice <= 0) continue;
+      lines.push(
+        series.createPriceLine({
+          price: al.targetPrice,
+          color: 'rgba(229, 184, 75, 0.72)',
+          axisLabelColor: '#3a2d0d',
+          axisLabelTextColor: '#f4cf6a',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: al.name ? `ALERT · ${al.name}` : `ALERT ${conditionShortLabel(al.condition)}`,
+        }),
+      );
+    }
+
     return () => {
       for (const line of lines) {
         try {
@@ -166,5 +185,5 @@ export function useChartPriceLines({
         }
       }
     };
-  }, [series, symbol, positions, selectedPosId, draftSl, draftTp, showAgentOverlay, showGhostSetup, structure, proposedGhost]);
+  }, [series, symbol, positions, alerts, selectedPosId, draftSl, draftTp, showAgentOverlay, showGhostSetup, structure, proposedGhost]);
 }

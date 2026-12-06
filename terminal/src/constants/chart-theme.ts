@@ -9,6 +9,7 @@ import type { ChartOptions, DeepPartial, TickMarkType, Time } from 'lightweight-
 export interface ChartTimeFormatContext {
   brokerOffsetSec: number | null;
   isDailyOrHigher: boolean;
+  tzOverride?: number | 'broker' | null;
 }
 
 function toEpochSec(time: Time): number | null {
@@ -28,7 +29,7 @@ export function buildTimeFormatOptions(
         const sec = toEpochSec(time);
         if (sec === null) return '';
         const ctx = getCtx();
-        return formatCrosshairTime12h(sec, ctx.brokerOffsetSec, ctx.isDailyOrHigher);
+        return formatCrosshairTime12h(sec, ctx.brokerOffsetSec, ctx.isDailyOrHigher, ctx.tzOverride ?? null);
       },
     },
     timeScale: {
@@ -36,7 +37,7 @@ export function buildTimeFormatOptions(
         const sec = toEpochSec(time);
         if (sec === null) return '';
         const ctx = getCtx();
-        return formatTickMark12h(sec, Number(tickMarkType), ctx.brokerOffsetSec, ctx.isDailyOrHigher);
+        return formatTickMark12h(sec, Number(tickMarkType), ctx.brokerOffsetSec, ctx.isDailyOrHigher, ctx.tzOverride ?? null);
       },
     },
   };
@@ -76,6 +77,12 @@ export const CHART_THEME = {
   takeProfit: '#089981',
   stopLoss: '#f23645',
 } as const;
+
+export function toLightweightLineStyle(style: 'solid' | 'dashed' | 'dotted'): LineStyle {
+  if (style === 'solid') return LineStyle.Solid;
+  if (style === 'dotted') return LineStyle.Dotted;
+  return LineStyle.Dashed;
+}
 
 export function buildChartOptions(
   width: number,

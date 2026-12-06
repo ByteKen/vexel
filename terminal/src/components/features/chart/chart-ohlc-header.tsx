@@ -3,6 +3,7 @@ import { SymbolIcon } from '@/components/shared/symbol-icon';
 import { getSymbolSpec } from '@/constants/symbols';
 import { tickBus } from '@/lib/market/tick-bus';
 import { formatPrice, formatSignedPct } from '@/lib/risk/risk-utils';
+import { useChartAppearanceStore } from '@/stores/chart-appearance-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 
 export interface HoveredBarSnapshot {
@@ -24,6 +25,7 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
   const showEma = useWorkspaceStore((s) => s.showEma);
   const showVwap = useWorkspaceStore((s) => s.showVwap);
   const connected = useWorkspaceStore((s) => s.bridge.connected);
+  const appearance = useChartAppearanceStore((s) => s.appearance);
 
   const openRef = useRef<HTMLSpanElement>(null);
   const highRef = useRef<HTMLSpanElement>(null);
@@ -39,7 +41,7 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
 
   const writeOhlc = (bar: HoveredBarSnapshot) => {
     const bull = bar.close >= bar.open;
-    const tone = bull ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)';
+    const tone = bull ? appearance.bullBody : appearance.bearBody;
     const diff = bar.close - bar.open;
     const pct = bar.open > 0 ? (diff / bar.open) * 100 : 0;
 
@@ -85,7 +87,15 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
       if (emaRef.current) emaRef.current.textContent = formatPrice(quote.ema21, spec.precision);
       if (vwapRef.current) vwapRef.current.textContent = formatPrice(quote.vwap, spec.precision);
     });
-  }, [symbol, spec.precision]);
+  }, [
+    symbol,
+    spec.precision,
+    appearance.bullBody,
+    appearance.bearBody,
+    appearance.showOhlc,
+    appearance.showOhlcVolume,
+    appearance.showIndicatorValues,
+  ]);
 
   return (
     <div className="pointer-events-none flex w-full flex-col gap-0.5 px-3 pt-2">
@@ -101,19 +111,27 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
           {connected ? 'MT5 Raw' : 'MT5 Offline'}
         </span>
 
-        <div className="flex items-center gap-1.5 font-num text-[11px] text-ink-secondary">
-          <OhlcCell label="O" refObj={openRef} />
-          <OhlcCell label="H" refObj={highRef} />
-          <OhlcCell label="L" refObj={lowRef} />
-          <OhlcCell label="C" refObj={closeRef} />
-          <span ref={deltaRef} className="text-bull-bright" />
-          <span className="text-ink-muted">
-            Vol <span ref={volRef} className="text-ink-secondary" />
-          </span>
-        </div>
+        {(appearance.showOhlc || appearance.showOhlcVolume) && (
+          <div className="flex items-center gap-1.5 font-num text-[11px] text-ink-secondary">
+            {appearance.showOhlc && (
+              <>
+                <OhlcCell label="O" refObj={openRef} />
+                <OhlcCell label="H" refObj={highRef} />
+                <OhlcCell label="L" refObj={lowRef} />
+                <OhlcCell label="C" refObj={closeRef} />
+                <span ref={deltaRef} className="text-bull-bright" />
+              </>
+            )}
+            {appearance.showOhlcVolume && (
+              <span className="text-ink-muted">
+                Vol <span ref={volRef} className="text-ink-secondary" />
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      {(showEma || showVwap) && (
+      {appearance.showIndicatorValues && (showEma || showVwap) && (
         <div className="flex items-center gap-3 font-num text-[10.5px]">
           {showEma && (
             <span className="text-ink-muted">

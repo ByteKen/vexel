@@ -186,6 +186,7 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
       renderDrawingItem(ctx, this.state.draft, projected, {
         selected: true,
         hovered: false,
+        isDraft: true,
         spec: this.state.spec,
         stepSec: this.state.stepSec,
         bars,

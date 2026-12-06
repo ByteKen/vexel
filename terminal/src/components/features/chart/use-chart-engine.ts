@@ -7,6 +7,7 @@ import { futureBarCount, getBrokerOffsetSec, subscribeBrokerOffset } from '@/lib
 import { barTimeMatchesTimeframe, timeframeSeconds } from '@/lib/market/market-series-utils';
 import { tickBus } from '@/lib/market/tick-bus';
 import { loadChartViewport } from '@/lib/persistence/chart-state-storage';
+import { resolveTimezoneOffsetMin, useChartAppearanceStore } from '@/stores/chart-appearance-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import {
   advanceFutureWhitespaceTail, createFutureWhitespaceSeries,
@@ -57,6 +58,7 @@ export function useChartEngine({
   const getTimeCtx = () => ({
     brokerOffsetSec: getBrokerOffsetSec(),
     isDailyOrHigher: timeframeSeconds(activeKeyRef.current.timeframe) >= 86_400,
+    tzOverride: resolveTimezoneOffsetMin(useChartAppearanceStore.getState().appearance.timezone),
   });
 
   useEffect(() => {
