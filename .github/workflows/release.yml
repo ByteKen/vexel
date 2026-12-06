@@ -143,6 +143,7 @@ jobs:
             --id "${{ matrix.id }}" \
             --version "$VER" \
             --bundle-dir "engine/target/${{ matrix.rust_target }}/release/bundle" \
+            --release-dir "engine/target/${{ matrix.rust_target }}/release" \
             --out-dir staged-assets
 
       - name: Upload platform artifacts
@@ -210,13 +211,29 @@ jobs:
           path: release-assets/*
           retention-days: 14
 
-      - name: Publish draft GitHub Release
+      - name: Create or update GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: ${{ github.ref_name }}
-          draft: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: false
-          body_path: release-notes.md
-          files: release-assets/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          ASSETS=(release-assets/*)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Updating existing release $TAG (title, notes, and synced assets)..."
+            gh release edit "$TAG" --title "$TAG" --notes-file release-notes.md
+            EXISTING="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+            while IFS= read -r old; do
+              if [ -n "$old" ] && [ ! -f "release-assets/$old" ]; then
+                echo "Deleting stale asset: $old"
+                gh release delete-asset "$TAG" "$old" --yes
+              fi
+            done <<< "$EXISTING"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            FLAGS=(--title "$TAG" --notes-file release-notes.md --draft)
+            if [[ "$TAG" == *-* ]]; then FLAGS+=(--prerelease); fi
+            echo "Creating draft release $TAG..."
+            gh release create "$TAG" "${ASSETS[@]}" "${FLAGS[@]}"
+          fi

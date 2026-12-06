@@ -66,6 +66,8 @@ for (const filePath of walkFiles(opts.inDir).sort()) {
     }
     continue;
   }
+  // Signatures are already embedded inside latest.json; keep standalone .sig files off the release page.
+  if (name.endsWith('.sig')) continue;
   fs.copyFileSync(filePath, path.join(opts.outDir, name));
 }
 

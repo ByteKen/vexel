@@ -73,6 +73,7 @@ describe('release changelog and staging scripts', () => {
       fs.writeFileSync(path.join(winBundle, 'nsis', 'Vexel_0.2.0_x64-setup.exe.sig'), 'SIG_WIN');
       fs.writeFileSync(path.join(winBundle, 'msi', 'Vexel_0.2.0_x64_en-US.msi'), 'win-msi');
       fs.writeFileSync(path.join(winBundle, 'msi', 'Vexel_0.2.0_x64_en-US.msi.sig'), 'SIG_MSI');
+      fs.writeFileSync(path.join(winBundle, 'vexel.exe'), 'raw-win-bin');
       fs.writeFileSync(path.join(macBundle, 'dmg', 'Vexel_0.2.0_aarch64.dmg'), 'mac-dmg');
       fs.writeFileSync(path.join(macBundle, 'macos', 'Vexel.app.tar.gz'), 'mac-tar');
       fs.writeFileSync(path.join(macBundle, 'macos', 'Vexel.app.tar.gz.sig'), 'SIG_MAC_ARM');
@@ -82,9 +83,11 @@ describe('release changelog and staging scripts', () => {
       fs.writeFileSync(path.join(linBundle, 'appimage', 'Vexel_0.2.0_amd64.AppImage'), 'lin-app');
       fs.writeFileSync(path.join(linBundle, 'appimage', 'Vexel_0.2.0_amd64.AppImage.sig'), 'SIG_LIN_X64');
       fs.writeFileSync(path.join(linBundle, 'deb', 'Vexel_0.2.0_amd64.deb'), 'lin-deb');
+      fs.writeFileSync(path.join(linBundle, 'vexel'), 'raw-lin-bin');
       fs.writeFileSync(path.join(linArmBundle, 'appimage', 'Vexel_0.2.0_aarch64.AppImage'), 'lin-arm');
       fs.writeFileSync(path.join(linArmBundle, 'appimage', 'Vexel_0.2.0_aarch64.AppImage.sig'), 'SIG_LIN_ARM');
       fs.writeFileSync(path.join(linArmBundle, 'deb', 'Vexel_0.2.0_arm64.deb'), 'lin-arm-deb');
+      fs.writeFileSync(path.join(linArmBundle, 'vexel'), 'raw-lin-arm-bin');
 
       const dlDir = path.join(tmp, 'downloaded');
       for (const [id, dir] of [
@@ -96,7 +99,7 @@ describe('release changelog and staging scripts', () => {
       ]) {
         execFileSync(process.execPath, [
           'scripts/stage-platform-assets.mjs',
-          '--id', id, '--version', '0.2.0', '--bundle-dir', dir,
+          '--id', id, '--version', '0.2.0', '--bundle-dir', dir, '--release-dir', dir,
           '--out-dir', path.join(dlDir, `vexel-${id}`),
         ]);
       }
@@ -113,15 +116,15 @@ describe('release changelog and staging scripts', () => {
       const files = fs.readdirSync(outDir).sort();
       for (const expected of [
         'SHA256SUMS.txt', 'VexelBridge.ex5', 'latest.json',
-        'vexel-0.2.0_Linux_arm64.AppImage', 'vexel-0.2.0_Linux_arm64.deb',
-        'vexel-0.2.0_Linux_x86_64.AppImage', 'vexel-0.2.0_Linux_x86_64.deb',
+        'vexel-0.2.0_Linux_arm64.AppImage', 'vexel-0.2.0_Linux_arm64.deb', 'vexel-0.2.0_Linux_arm64.tar.gz',
+        'vexel-0.2.0_Linux_x86_64.AppImage', 'vexel-0.2.0_Linux_x86_64.deb', 'vexel-0.2.0_Linux_x86_64.tar.gz',
         'vexel-0.2.0_MacOS_arm64.app.tar.gz', 'vexel-0.2.0_MacOS_arm64.dmg',
         'vexel-0.2.0_MacOS_x64.app.tar.gz', 'vexel-0.2.0_MacOS_x64.dmg',
-        'vexel-0.2.0_Windows_x64.exe', 'vexel-0.2.0_Windows_x64.msi',
+        'vexel-0.2.0_Windows_x64.exe', 'vexel-0.2.0_Windows_x64.msi', 'vexel-0.2.0_Windows_x64.zip',
       ]) {
         assert.ok(files.includes(expected), `missing ${expected}`);
       }
-      assert.ok(!files.some((f) => f.startsWith('platform-meta-')));
+      assert.ok(!files.some((f) => f.startsWith('platform-meta-') || f.endsWith('.sig')));
 
       const latest = JSON.parse(fs.readFileSync(path.join(outDir, 'latest.json'), 'utf8'));
       assert.equal(latest.version, '0.2.0');

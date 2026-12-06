@@ -44,12 +44,12 @@ VEXEL is a free, open-source darkroom charting and trading terminal for **MetaTr
 
 Download the latest installer from [Releases](https://github.com/ByteKen/vexel/releases) *(free open-source builds — no paid Apple/Windows signing certificates)*:
 
-- **Windows:** `vexel-<ver>_Windows_x64.exe` (recommended) or `.msi` — if SmartScreen appears, click *More info → Run anyway*.
-- **macOS:** `vexel-<ver>_MacOS_arm64.dmg` (Apple Silicon) or `vexel-<ver>_MacOS_x64.dmg` (Intel). Drag **Vexel.app** to `/Applications`, then clear the macOS quarantine flag once:
+- **Windows:** `vexel-<ver>_Windows_x64.exe` (installer, recommended), `.msi`, or portable `.zip` — if SmartScreen appears, click *More info → Run anyway*.
+- **macOS:** `vexel-<ver>_MacOS_arm64.dmg` (Apple Silicon) or `vexel-<ver>_MacOS_x64.dmg` (Intel), or portable `.app.tar.gz`. Drag **Vexel.app** to `/Applications`, then clear the macOS quarantine flag once:
   ```bash
   xattr -cr /Applications/Vexel.app
   ```
-- **Linux:** `vexel-<ver>_Linux_x86_64.AppImage` / `.deb` (or `arm64`). For AppImage:
+- **Linux:** `vexel-<ver>_Linux_x86_64.AppImage` (all-in-one portable), `.deb`, or lightweight `.tar.gz` *(also available for `arm64`)*. For AppImage:
   ```bash
   chmod +x vexel-*_Linux_*.AppImage && ./vexel-*_Linux_*.AppImage
   ```
