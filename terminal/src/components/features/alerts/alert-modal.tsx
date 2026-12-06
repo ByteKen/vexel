@@ -101,7 +101,7 @@ export function AlertModal() {
     setTesting(true); setTestNotice(null);
     const labelPrice = validPrice ? formatPrice(parsedPrice, modal.precision) : priceStr;
     try {
-      const t = name.trim() ? `VEXEL · ${name.trim()}` : `VEXEL · ${modal.symbol} ${conditionLabel(condition)}`;
+      const t = name.trim() ? `Vexel · ${name.trim()}` : `Vexel · ${modal.symbol} ${conditionLabel(condition)}`;
       await sendTestNotification(t, `${modal.symbol} test alert at ${labelPrice}${message.trim() ? ` — ${message.trim()}` : ''}`, sound);
       setTestNotice('Desktop alert sent');
     } catch { setTestNotice('OS blocked'); }

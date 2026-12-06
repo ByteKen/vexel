@@ -105,8 +105,8 @@ export function WindowControls() {
       </button>
       <button
         type="button"
-        aria-label="Close VEXEL"
-        title="Close VEXEL"
+        aria-label="Close Vexel"
+        title="Close Vexel"
         onClick={() => invokeWin('close')}
         className="flex h-full w-[42px] items-center justify-center text-ink-secondary transition-colors hover:bg-[#f23645] hover:text-white cursor-pointer"
       >
@@ -138,7 +138,7 @@ export function MacTrafficLights() {
     <div data-no-drag="true" className="group mr-1.5 flex shrink-0 items-center gap-[7px]">
       <button
         type="button"
-        aria-label="Close VEXEL"
+        aria-label="Close Vexel"
         title="Close"
         onClick={() => invokeWin('close')}
         className="flex h-[12px] w-[12px] items-center justify-center rounded-full bg-[#ff5f57]/90 text-[8px] font-bold leading-none text-black/0 transition-colors hover:bg-[#ff5f57] group-hover:text-black/75 cursor-pointer"

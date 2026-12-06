@@ -86,7 +86,7 @@ export const DEFAULT_CHART_APPEARANCE: ChartAppearanceConfig = {
 export const CHART_APPEARANCE_PRESETS: ChartAppearancePreset[] = [
   {
     id: 'vexel-darkroom',
-    label: 'VEXEL Darkroom',
+    label: 'Vexel Darkroom',
     patch: { ...DEFAULT_CHART_APPEARANCE },
   },
   {

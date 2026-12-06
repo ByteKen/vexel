@@ -25,7 +25,7 @@ pub fn send_notification(title: &str, body: &str, _silent: bool) -> Result<(), A
     let clean_title = title.trim();
     let clean_body = if body.trim().is_empty() { "Alert triggered" } else { body.trim() };
     let _ = std::process::Command::new("notify-send")
-        .args(["--app-name=VEXEL", "--urgency=normal", "--", clean_title, clean_body])
+        .args(["--app-name=Vexel", "--urgency=normal", "--", clean_title, clean_body])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

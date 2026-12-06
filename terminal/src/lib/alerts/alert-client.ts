@@ -101,7 +101,7 @@ export const alertClient = {
 
   async testDesktop(title?: string, body?: string, sound = true): Promise<void> {
     if (!isTauriRuntime()) {
-      await sendBrowserNotification(title ?? 'VEXEL · Test Price Alert', body ?? 'Desktop alert preview');
+      await sendBrowserNotification(title ?? 'Vexel · Test Price Alert', body ?? 'Desktop alert preview');
       return;
     }
     await tauriInvoke('test_desktop_alert', { title, body, sound });

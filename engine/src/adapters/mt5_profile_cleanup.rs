@@ -85,7 +85,7 @@ fn write_utf16le_bom(path: &Path, text: &str) {
     let _ = std::fs::write(path, bytes);
 }
 
-/// Removes blank VEXEL `[StartUp]` bridge charts from the active MT5 chart profile
+/// Removes blank Vexel `[StartUp]` bridge charts from the active MT5 chart profile
 /// so repeated launches do not accumulate duplicate `EURUSD,M15` windows.
 pub fn prune_startup_bridge_charts(data_dir: &Path, symbol: &str, period_minutes: u32) -> usize {
     let Some(profile_dir) = resolve_active_profile_dir(data_dir) else { return 0; };

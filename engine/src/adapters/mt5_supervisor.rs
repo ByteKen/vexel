@@ -189,7 +189,7 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
             Ok(mut g) => {
                 g.state = SupervisorState::Connected;
                 g.last_error = None;
-                // Re-adopt an already SW_HIDE MT5 spawned by an earlier VEXEL session when our EA connects
+                // Re-adopt an already SW_HIDE MT5 spawned by an earlier Vexel session when our EA connects
                 if !g.launched_by_vexel {
                     if let Some(hidden_pid) = find_hidden_mt5_pid() {
                         self.bind_managed_pid(hidden_pid);

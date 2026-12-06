@@ -65,7 +65,7 @@ describe('alert-utils', () => {
   it('formats crisp notification title and body with optional custom message', () => {
     const a = makeAlert({ message: 'NY open sweep' });
     const out = formatAlertSummary(a, 51861.25);
-    expect(out.title).toBe('VEXEL · US30 Crossing up');
+    expect(out.title).toBe('Vexel · US30 Crossing up');
     expect(out.body).toContain('51,860.40');
     expect(out.body).toContain('51,861.25');
     expect(out.body).toContain('NY open sweep');

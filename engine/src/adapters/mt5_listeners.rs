@@ -189,7 +189,7 @@ mod tests {
                         price: 3736.5,
                         sl: 3730.0,
                         tp: 3750.0,
-                        comment: "VEXEL".into(),
+                        comment: "Vexel".into(),
                     },
                     Duration::from_secs(2),
                 )

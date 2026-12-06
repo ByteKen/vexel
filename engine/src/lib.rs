@@ -65,7 +65,7 @@ pub fn run() {
             let repo: Arc<dyn WorkspaceRepositoryPort> = Arc::new(
                 SqliteWorkspaceRepo::open(&app_dir.join("vexel.db"))
                     .or_else(|_| SqliteWorkspaceRepo::open_in_memory())
-                    .expect("failed to initialize VEXEL SQLite database"),
+                    .expect("failed to initialize Vexel SQLite database"),
             );
 
             let supervisor = Arc::new(WindowsMt5Supervisor::with_state_dir(app_dir.clone()));
@@ -231,7 +231,7 @@ pub fn run() {
             emit_test_trigger,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building VEXEL desktop shell")
+        .expect("error while building Vexel desktop shell")
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
                 if let Some(state) = app_handle.try_state::<AppState>() {

@@ -87,7 +87,7 @@ mod imp {
         nid.hIcon = icon;
         nid.hBalloonIcon = icon;
         nid.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-        write_utf16_fixed(&mut nid.szTip, "VEXEL — Price Alert");
+        write_utf16_fixed(&mut nid.szTip, "Vexel — Price Alert");
         write_utf16_fixed(&mut nid.szInfoTitle, payload.title.trim());
         let body = if payload.body.trim().is_empty() { "Alert triggered" } else { payload.body.trim() };
         write_utf16_fixed(&mut nid.szInfo, body);

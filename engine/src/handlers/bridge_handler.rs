@@ -237,7 +237,7 @@ pub async fn fetch_economic_calendar(
         Ok(events) => Ok(store_calendar_cache(week_key, events)),
         Err(err) => {
             let msg = if err.code == "CALENDAR_TIMEOUT" {
-                format!("VexelBridge EA v{BUNDLED_EA_VERSION} did not respond in time. Restart VEXEL if an older EA is still attached.")
+                format!("VexelBridge EA v{BUNDLED_EA_VERSION} did not respond in time. Restart Vexel if an older EA is still attached.")
             } else {
                 err.message.clone()
             };

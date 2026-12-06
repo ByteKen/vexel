@@ -42,7 +42,7 @@ export function AboutTabView() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[14px] font-semibold tracking-[0.14em] text-ink">VEXEL</span>
+                <span className="text-[14px] font-semibold tracking-[0.02em] text-ink">Vexel</span>
                 <span className="rounded-[3px] border border-line bg-surface px-1.5 py-0.5 font-num text-[10px] font-medium text-ink-secondary">
                   v{appVersion}
                 </span>
@@ -180,7 +180,7 @@ export function AboutTabView() {
       </div>
 
       <p className="px-1 text-[9.5px] leading-relaxed text-ink-muted">
-        Charting powered by TradingView Lightweight Charts™ (Copyright © 2023 TradingView, Inc., Apache-2.0). VEXEL is an independent open-source project and is not affiliated with or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. Trading involves substantial risk of loss; software is provided &ldquo;AS IS&rdquo; without warranty.
+        Charting powered by TradingView Lightweight Charts™ (Copyright © 2023 TradingView, Inc., Apache-2.0). Vexel is an independent open-source project and is not affiliated with or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. Trading involves substantial risk of loss; software is provided &ldquo;AS IS&rdquo; without warranty.
       </p>
     </div>
   );

@@ -94,7 +94,7 @@ pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), Ap
     if srv.is_empty() || usr.is_empty() {
         return Err(ApiError::new("CRED_INVALID_KEY", "Server and MT5 login ID are required."));
     }
-    let label = format!("VEXEL MT5 ({usr} @ {srv})");
+    let label = format!("Vexel MT5 ({usr} @ {srv})");
     let mut child = Command::new("secret-tool")
         .args(["store", "--label", &label, "service", "vexel-mt5", "server", srv, "login", usr])
         .stdin(Stdio::piped())

@@ -134,9 +134,9 @@ pub fn passes_frequency_gate(alert: &PriceAlert, bar_time: i64, now_ms: i64) -> 
 pub fn format_alert_notification(alert: &PriceAlert, triggered_price: f64) -> (String, String) {
     let prec = usize::from(alert.precision.min(6));
     let title = if !alert.name.trim().is_empty() {
-        format!("VEXEL · {}", alert.name.trim())
+        format!("Vexel · {}", alert.name.trim())
     } else {
-        format!("VEXEL · {} {}", alert.symbol, alert.condition.label())
+        format!("Vexel · {} {}", alert.symbol, alert.condition.label())
     };
     let summary = format!(
         "{} {} {:.prec$} (now {:.prec$})",
@@ -205,7 +205,7 @@ mod tests {
 
         a.message = "London sweep".into();
         let (title, body) = format_alert_notification(&a, 3800.45);
-        assert_eq!(title, "VEXEL · GOLD Crossing up");
+        assert_eq!(title, "Vexel · GOLD Crossing up");
         assert!(body.contains("3800.00"));
         assert!(body.contains("3800.45"));
         assert!(body.contains("London sweep"));

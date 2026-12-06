@@ -108,9 +108,9 @@ pub fn test_desktop_alert(
     body: Option<String>,
     sound: Option<bool>,
 ) -> Result<(), ApiError> {
-    let t = title.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "VEXEL · Test Price Alert".into());
+    let t = title.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Vexel · Test Price Alert".into());
     let b = body
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "Desktop notifications are active — alerts will fire even when VEXEL is minimized or in the tray.".into());
+        .unwrap_or_else(|| "Desktop notifications are active — alerts will fire even when Vexel is minimized or in the tray.".into());
     show_desktop_notification(t, b, !sound.unwrap_or(true), Some(make_restore_callback(&app)))
 }

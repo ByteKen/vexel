@@ -29,13 +29,13 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "capture_chart_snapshot",
-            "description": "Read-only: captures a PNG screenshot of the annotated live VEXEL chart canvas (candles + indicators + user drawings).",
+            "description": "Read-only: captures a PNG screenshot of the annotated live Vexel chart canvas (candles + indicators + user drawings).",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "inputSchema": { "type": "object", "properties": { "symbol": { "type": "string" } } }
         },
         {
             "name": "propose_ghost_setup",
-            "description": "Non-executing: plots a dashed Ghost Setup on the VEXEL chart for manual human review and ticket pre-fill. NEVER executes a live MT5 order. Pass cited_ids / entry_ref_id / sl_ref_id / tp_ref_id to ground every level to v2 context IDs.",
+            "description": "Non-executing: plots a dashed Ghost Setup on the Vexel chart for manual human review and ticket pre-fill. NEVER executes a live MT5 order. Pass cited_ids / entry_ref_id / sl_ref_id / tp_ref_id to ground every level to v2 context IDs.",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "inputSchema": {
                 "type": "object", "required": ["symbol", "side", "entry", "sl", "tp"],

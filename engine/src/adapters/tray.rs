@@ -4,17 +4,17 @@ use tauri::{App, Manager};
 use crate::handlers::terminal_handler::AppState;
 
 pub fn setup_system_tray(app: &App) -> tauri::Result<()> {
-    let open_item = MenuItem::with_id(app, "open_vexel", "Open VEXEL", true, None::<&str>)?;
+    let open_item = MenuItem::with_id(app, "open_vexel", "Open Vexel", true, None::<&str>)?;
     let show_mt5 = MenuItem::with_id(app, "show_mt5", "Show MT5 Window", true, None::<&str>)?;
     let hide_mt5 = MenuItem::with_id(app, "min_mt5", "Hide MT5 Window", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit VEXEL", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Vexel", true, None::<&str>)?;
 
     let menu = Menu::with_items(app, &[&open_item, &show_mt5, &hide_mt5, &sep, &quit_item])?;
 
     let mut builder = TrayIconBuilder::with_id("vexel-tray")
         .menu(&menu)
-        .tooltip("VEXEL — MT5 Darkroom Terminal")
+        .tooltip("Vexel — MT5 Darkroom Terminal")
         .on_menu_event(|app_handle, event| match event.id().as_ref() {
             "open_vexel" => {
                 if let Some(win) = app_handle.get_webview_window("main") {

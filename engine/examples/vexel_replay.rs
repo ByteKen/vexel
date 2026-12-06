@@ -45,7 +45,7 @@ fn main() {
         return;
     }
 
-    println!("VEXEL Context Engine A/B Replay ({} scenarios)", scenarios.len());
+    println!("Vexel Context Engine A/B Replay ({} scenarios)", scenarios.len());
     println!("-----------------------------------------------------------------------");
     println!("{:<32} | {:>14} | {:>14}", "Metric", "v1", "v2");
     println!("-----------------------------------------------------------------------");

@@ -27,7 +27,7 @@ export function captureActiveChartPng(): CapturedChartPng | null {
 
 /**
  * Composites lightweight-charts v5 GPU screenshot (candles + indicators + ISeriesPrimitive drawings)
- * over the exact VEXEL monochrome vertical gradient (#202020 -> #121212) and subtle watermark.
+ * over the exact Vexel monochrome vertical gradient (#202020 -> #121212) and subtle watermark.
  */
 export function renderChartPng(
   chart: IChartApi,
@@ -79,7 +79,7 @@ export function renderChartPng(
     ctx.font = '600 11px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`VEXEL · ${symbol} · ${timeframe} · MT5`, 18, 21);
+    ctx.fillText(`Vexel · ${symbol} · ${timeframe} · MT5`, 18, 21);
     ctx.restore();
 
     return { symbol, timeframe, width: w, height: h, dataUrl: out.toDataURL('image/png') };

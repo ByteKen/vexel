@@ -120,7 +120,7 @@ export async function renderJournalCardPng(entry: JournalEntry): Promise<string>
 
   ctx.fillStyle = '#f0f0f0';
   ctx.font = '600 15px "JetBrains Mono", monospace';
-  ctx.fillText(`VEXEL // JOURNAL   ·   ${entry.symbol}   ${entry.timeframe}`, PAD, 39);
+  ctx.fillText(`Vexel // JOURNAL   ·   ${entry.symbol}   ${entry.timeframe}`, PAD, 39);
 
   const outcome = entry.outcome ?? 'OPEN';
   const badges: Array<{ label: string; bg: string; fg: string }> = [
@@ -187,7 +187,7 @@ export async function renderJournalCardPng(entry: JournalEntry): Promise<string>
 
   ctx.fillStyle = '#5c5c5c';
   ctx.font = '400 11px "JetBrains Mono", monospace';
-  ctx.fillText('LOCAL-FIRST SNAPSHOT · VEXEL MT5 DARKROOM TERMINAL', PAD, H - 16);
+  ctx.fillText('LOCAL-FIRST SNAPSHOT · Vexel MT5 TERMINAL', PAD, H - 16);
   return canvas.toDataURL('image/png');
 }
 

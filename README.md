@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="./engine/icons/128x128.png" alt="VEXEL logo" width="96" />
-  <h1>VEXEL</h1>
+  <img src="./engine/icons/128x128.png" alt="Vexel logo" width="96" />
+  <h1>Vexel</h1>
 </div>
 <p align="center">
   <a href="https://github.com/ByteKen/vexel/releases">Releases</a> ·
@@ -19,10 +19,10 @@
 
 ## About
 
-VEXEL is a free, open-source charting and trading app for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a clean, distraction-free dark workspace connected straight to your own MT5 terminal — fast, minimal, and private.
+Vexel is a free, open-source charting and trading app for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a clean, distraction-free dark workspace connected straight to your own MT5 terminal — fast, minimal, and private.
 
 > [!NOTE]
-> **Your data stays on your computer.** No accounts, no subscriptions, and no tracking. Broker passwords are saved in your operating system's built-in password vault, and your drawings, trade history, and journal stay local. VEXEL only goes online to load fonts (Google Fonts) and check GitHub for updates.
+> **Your data stays on your computer.** No accounts, no subscriptions, and no tracking. Broker passwords are saved in your operating system's built-in password vault, and your drawings, trade history, and journal stay local. Vexel only goes online to load fonts (Google Fonts) and check GitHub for updates.
 
 ## Features
 
@@ -41,7 +41,7 @@ VEXEL is a free, open-source charting and trading app for **MetaTrader 5** on **
 ## Get started
 
 <a id="downloads--unsigned-first-launch"></a>
-### 1. Download VEXEL
+### 1. Download Vexel
 
 Grab the file for your computer from [Releases](https://github.com/ByteKen/vexel/releases):
 
@@ -59,16 +59,16 @@ Grab the file for your computer from [Releases](https://github.com/ByteKen/vexel
 
 ### 2. Connect MetaTrader 5
 
-1. Make sure [MetaTrader 5](https://www.metatrader5.com/) is installed *(VEXEL does not include MT5)*.
-2. Open **VEXEL** — it automatically finds your MT5 folder and installs the bridge plugin (`VexelBridge.ex5`). If your folder isn't listed, click **Browse Folder…**.
+1. Make sure [MetaTrader 5](https://www.metatrader5.com/) is installed *(Vexel does not include MT5)*.
+2. Open **Vexel** — it automatically finds your MT5 folder and installs the bridge plugin (`VexelBridge.ex5`). If your folder isn't listed, click **Browse Folder…**.
 3. Enter your MT5 login, password, and broker server, then click **Connect**. In MT5, make sure **Algo Trading** is turned on *(on Windows, also enable **Allow DLL imports**)*.
 
 <details>
 <summary>Using macOS, Linux, or a remote VPS?</summary>
 
-- **Running MT5 on Mac/Linux:** Install MT5 through Wine (official macOS `MetaTrader 5.app`, CrossOver, Whisky, Bottles, or `~/.wine`). VEXEL will scan your Wine folder automatically.
+- **Running MT5 on Mac/Linux:** Install MT5 through Wine (official macOS `MetaTrader 5.app`, CrossOver, Whisky, Bottles, or `~/.wine`). Vexel will scan your Wine folder automatically.
 - **Allow local connection in MT5:** Go to *Tools → Options → Expert Advisors*, enable **Algo Trading**, and add `127.0.0.1` to allowed URLs (stays strictly on your computer via port `7410`).
-- **Remote Windows PC / VPS:** Forward port `7410` over SSH to connect VEXEL to an MT5 terminal on another machine.
+- **Remote Windows PC / VPS:** Forward port `7410` over SSH to connect Vexel to an MT5 terminal on another machine.
 - **Optional Linux packages:** `libsecret-tools` (save passwords in keyring), `libnotify-bin` (desktop alerts), and `zenity` or `kdialog` (folder picker).
 
 </details>
@@ -121,7 +121,7 @@ vexel/
 
 ## Disclaimer
 
-VEXEL is an **independent open-source project** and is not affiliated with, sponsored by, or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. *MetaTrader 5* and *MQL5* are trademarks of MetaQuotes Ltd.; *TradingView* and *Lightweight Charts* are trademarks of TradingView, Inc.
+Vexel is an **independent open-source project** and is not affiliated with, sponsored by, or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. *MetaTrader 5* and *MQL5* are trademarks of MetaQuotes Ltd.; *TradingView* and *Lightweight Charts* are trademarks of TradingView, Inc.
 
 **Trading involves substantial risk of loss.** This software is provided *"AS IS"* without warranty of any kind and does not constitute financial or investment advice. Always test on a **demo account** first and confirm that local bridge EAs are permitted by your broker or prop firm.
 

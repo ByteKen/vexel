@@ -83,7 +83,7 @@ pub fn has_mt5_window_for_pid(pid: u32) -> bool {
     pid > 0 && collect_mt5_windows(Some(pid)).iter().any(|&(_, win_pid)| win_pid == pid)
 }
 
-/// Returns the PID of an `SW_HIDE`-hidden MT5 window (`IsWindowVisible == 0`), which only VEXEL
+/// Returns the PID of an `SW_HIDE`-hidden MT5 window (`IsWindowVisible == 0`), which only Vexel
 /// creates — allowing re-adoption if a previous hidden MT5 survived an unclean dev/crash restart.
 #[cfg(windows)]
 pub fn find_hidden_mt5_pid() -> Option<u32> {

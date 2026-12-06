@@ -106,7 +106,7 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
         </div>
 
         <ShellToggleRow
-          label="Auto-Boot MT5 When VEXEL Opens"
+          label="Auto-Boot MT5 When Vexel Opens"
           detail="Silently boots your last MT5 account hidden in the background"
           checked={autoBootMt5}
           onChange={() => {
@@ -118,18 +118,18 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
         />
         <ShellToggleRow
           label="Close Button Minimizes to System Tray"
-          detail="Clicking X hides VEXEL & keeps MT5/MCP alive (quit from tray icon)"
+          detail="Clicking X hides Vexel & keeps MT5/MCP alive (quit from tray icon)"
           checked={closeToTray}
           onChange={() => {
             const next = !closeToTray;
             setCloseToTray(next);
             saveCloseToTray(next);
             void mt5Client.setCloseToTray(next).catch(() => {});
-            onFlash(next ? 'Close to tray enabled' : 'Close button will quit VEXEL');
+            onFlash(next ? 'Close to tray enabled' : 'Close button will quit Vexel');
           }}
         />
         <ShellToggleRow
-          label="Launch VEXEL on System Startup"
+          label="Launch Vexel on System Startup"
           detail={autostartDetail}
           checked={autostart}
           onChange={() => void handleAutostart()}

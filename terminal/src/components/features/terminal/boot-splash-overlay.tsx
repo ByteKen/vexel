@@ -111,7 +111,7 @@ export function BootSplashOverlay() {
                   <div className="flex items-baseline gap-2.5">
                     <div className="flex items-center gap-2.5">
                       <VexelMark className="h-6 w-6" />
-                      <span className="font-num text-[22px] font-semibold tracking-[0.28em] text-ink">VEXEL</span>
+                      <span className="font-num text-[22px] font-semibold tracking-[0.06em] text-ink">Vexel</span>
                     </div>
                     <span className="font-num text-[9.5px] tracking-[0.08em] text-ink-muted">v{appVersion}</span>
                   </div>

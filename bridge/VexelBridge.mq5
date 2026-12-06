@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //|                                                  VexelBridge.mq5 |
-//|                     VEXEL — Low-Latency MT5 Darkroom Bridge EA   |
+//|                     Vexel — Low-Latency MT5 Bridge EA            |
 //|         Copyright 2026 ByteKen — SPDX-License-Identifier: Apache-2.0
 //|         Protocol: vexel.bridge.v1 (newline-delimited JSON)       |
 //|         Zero external #include dependencies (native OrderSend)   |
@@ -9,7 +9,7 @@
 #property copyright "Copyright 2026 ByteKen (Apache-2.0)"
 #property link      "https://github.com/ByteKen/vexel"
 #property version   "1.45"
-#property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for VEXEL over Named Pipe or Local TCP."
+#property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for Vexel over Named Pipe or Local TCP."
 
 enum ENUM_VEXEL_TRANSPORT {
    TRANSPORT_AUTO       = 0, // Auto (Named Pipe first, fallback to Local TCP 127.0.0.1:7410)
@@ -513,7 +513,7 @@ string DealReasonLabel(const long reason) {
    if(reason == DEAL_REASON_SO)     return "Stop out";
    if(reason == DEAL_REASON_MOBILE) return "MT5 mobile";
    if(reason == DEAL_REASON_WEB)    return "MT5 web";
-   if(reason == DEAL_REASON_EXPERT) return "VEXEL / EA";
+   if(reason == DEAL_REASON_EXPERT) return "Vexel / EA";
    return "MT5 close";
 }
 
@@ -703,7 +703,7 @@ bool TryConnect() {
          int tcpErr = ::GetLastError();
          SocketClose(sock);
          if(logDiag) {
-            Print("[VexelBridge] Waiting for VEXEL desktop app (pipeErr=", pipeErr, ", tcpErr=", tcpErr, ")");
+            Print("[VexelBridge] Waiting for Vexel desktop app (pipeErr=", pipeErr, ", tcpErr=", tcpErr, ")");
          }
       }
    } else if(logDiag) {

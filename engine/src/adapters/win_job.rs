@@ -27,7 +27,7 @@ pub fn clear_pid_marker(path: &Path) {
 
 /// Windows Job Object configured with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`.
 /// Ensures any assigned MT5 `terminal64.exe` (and its child/LiveUpdate processes)
-/// is terminated by the Windows kernel even if VEXEL crashes, receives Ctrl+C,
+/// is terminated by the Windows kernel even if Vexel crashes, receives Ctrl+C,
 /// or is killed from Task Manager.
 pub struct ManagedProcessJob {
     #[cfg(windows)]

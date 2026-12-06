@@ -92,7 +92,7 @@ impl SnapshotStore {
                         return self.latest_for_symbol(Some(req_sym)).ok_or_else(|| {
                             ApiError::new(
                                 "SNAPSHOT_SYMBOL_MISMATCH",
-                                format!("Active chart is {}, not {req_sym}. Switch VEXEL to {req_sym} or capture it first.", meta.symbol),
+                                format!("Active chart is {}, not {req_sym}. Switch Vexel to {req_sym} or capture it first.", meta.symbol),
                             )
                         });
                     }
@@ -103,7 +103,7 @@ impl SnapshotStore {
                 if let Ok(mut m) = self.pending.lock() { m.remove(req_id); }
                 self.latest_for_symbol(wanted).ok_or_else(|| {
                     let msg = match wanted {
-                        Some(s) => format!("No chart snapshot available for {s} yet (open {s} in VEXEL and capture PNG first)."),
+                        Some(s) => format!("No chart snapshot available for {s} yet (open {s} in Vexel and capture PNG first)."),
                         None => "No chart snapshot available yet (open the Terminal chart view first).".into(),
                     };
                     ApiError::new("SNAPSHOT_UNAVAILABLE", msg)

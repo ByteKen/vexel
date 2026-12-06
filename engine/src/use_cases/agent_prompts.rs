@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 pub const MCP_SERVER_INSTRUCTIONS: &str = "\
-VEXEL Read-Only Market Context & Non-Executing Ghost Setup Server.\n\
+Vexel Read-Only Market Context & Non-Executing Ghost Setup Server.\n\
 Always follow the 2-Stage Reasoning Contract:\n\
 - Stage 1 (Analyst): Call `get_market_context` (schema_version='v2') + `get_pinned_drawings`. \
 Ground every entry/SL/TP to an explicit ID from `structure`, `pois`, `sessions`, `htfSummary`, or `pinnedDrawings`. \
@@ -30,7 +30,7 @@ pub fn mcp_prompt_definitions() -> Value {
         },
         {
             "name": "vexel_two_stage_analysis",
-            "description": "Full VEXEL v2 2-stage trading analysis loop (Analyst + conditional Adversarial Risk Critic + grounded ghost proposal).",
+            "description": "Full Vexel v2 2-stage trading analysis loop (Analyst + conditional Adversarial Risk Critic + grounded ghost proposal).",
             "arguments": [
                 { "name": "symbol", "description": "Optional symbol code (e.g. GOLD, EURUSD, NAS100)", "required": false },
                 { "name": "timeframe", "description": "Optional execution timeframe (e.g. 5m, 15m)", "required": false }
@@ -84,13 +84,13 @@ pub fn get_mcp_prompt(name: &str, symbol: Option<&str>, timeframe: Option<&str>)
             }]
         })),
         "vexel_two_stage_analysis" => Some(json!({
-            "description": "Full 2-Stage VEXEL v2 Analysis Loop",
+            "description": "Full 2-Stage Vexel v2 Analysis Loop",
             "messages": [{
                 "role": "user",
                 "content": {
                     "type": "text",
                     "text": format!(
-"Execute the VEXEL v2 2-Stage Loop for {sym} ({tf}):\n\
+"Execute the Vexel v2 2-Stage Loop for {sym} ({tf}):\n\
 STAGE 1 (Analyst): Fetch `get_market_context(schema_version=\"v2\")` and `get_pinned_drawings`. \
 Build a grounded HTF->LTF narrative citing exact IDs (`fvg_*`, `ob_*`, `liq_*`, `sw_*`, `bos_*`, `choch_*`, `pdh`/`pdl`/session levels, or pinned drawing IDs). \
 Pick `PROPOSE_SETUP`, `WAIT_FOR_TRIGGER`, or `NO_SETUP`. Do not hard-block macro catalysts (NFP/CPI/FOMC) — frame them with `eventContext`.\n\

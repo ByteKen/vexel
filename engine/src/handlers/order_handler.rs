@@ -36,7 +36,7 @@ pub async fn submit_broker_order(
         price: intent.entry,
         sl: intent.stop_loss,
         tp: intent.take_profit,
-        comment: "VEXEL".into(),
+        comment: "Vexel".into(),
     };
 
     match state.bridge.send_order_and_wait(req_id, msg, Duration::from_secs(5)).await? {

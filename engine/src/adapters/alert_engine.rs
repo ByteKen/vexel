@@ -16,7 +16,7 @@ struct EngineInner {
 }
 
 /// Thread-safe price alert store and live tick evaluator persisted to `alerts.json`.
-/// Runs directly in the Rust engine so alerts fire even when VEXEL is minimized or hidden to tray.
+/// Runs directly in the Rust engine so alerts fire even when Vexel is minimized or hidden to tray.
 pub struct AlertEngine {
     path: PathBuf,
     inner: Mutex<EngineInner>,

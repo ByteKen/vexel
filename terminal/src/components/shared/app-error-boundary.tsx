@@ -20,7 +20,7 @@ export class AppErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[VEXEL] Uncaught UI error:', error, info.componentStack);
+    console.error('[Vexel] Uncaught UI error:', error, info.componentStack);
   }
 
   private handleReload = () => {
