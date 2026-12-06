@@ -8,7 +8,7 @@ import {
   checkRiskGuards,
   formatSignedMoney,
   roundLots,
-} from './risk-utils';
+} from '@/lib/risk/risk-utils';
 
 describe('risk-utils', () => {
   it('computes pip distance cleanly for gold and fx', () => {

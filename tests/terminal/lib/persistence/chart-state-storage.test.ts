@@ -4,8 +4,8 @@ import {
   isPriceRangePlausible,
   sanitizeWorkspacePrefs,
   upsertViewportMap,
-} from './chart-state-storage';
-import type { ChartViewportState } from './chart-state-storage';
+} from '@/lib/persistence/chart-state-storage';
+import type { ChartViewportState } from '@/lib/persistence/chart-state-storage';
 import type { Bar } from '@/lib/market/market.types';
 
 const makeBars = (low: number, high: number): Bar[] => [

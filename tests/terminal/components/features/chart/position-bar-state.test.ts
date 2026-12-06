@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getSymbolSpec } from '@/constants/symbols';
-import { computeSpawnPrice, validateDraftProtection } from './position-bar-state';
+import { computeSpawnPrice, validateDraftProtection } from '@/components/features/chart/position-bar-state';
 
 describe('position-bar-state', () => {
   it('spawns visible SL below and TP above for LONG (and mirrored for SHORT)', () => {

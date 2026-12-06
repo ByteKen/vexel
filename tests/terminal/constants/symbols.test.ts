@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSymbolSpec, stripBrokerSuffix } from './symbols';
+import { getSymbolSpec, stripBrokerSuffix } from '@/constants/symbols';
 import { useWatchlistStore } from '@/stores/watchlist-state';
 
 describe('symbols & watchlist', () => {

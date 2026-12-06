@@ -4,8 +4,8 @@ import {
   pickBootAccount,
   removeSavedAccountList,
   upsertSavedAccountList,
-} from './mt5-accounts-storage';
-import type { SavedMt5Account } from './mt5-accounts-storage';
+} from '@/lib/persistence/mt5-accounts-storage';
+import type { SavedMt5Account } from '@/lib/persistence/mt5-accounts-storage';
 import type { Mt5TerminalInfo } from '@/lib/market/market.types';
 
 const TERMINAL: Mt5TerminalInfo = {
@@ -13,7 +13,7 @@ const TERMINAL: Mt5TerminalInfo = {
   dataDir: 'C:\\Users\\demo\\AppData\\Roaming\\MetaQuotes\\Terminal\\ABC',
   eaInstalled: true,
   detected: true,
-  savedLogin: '99509660',
+  savedLogin: '10000001',
   savedServer: 'XMGlobal-MT5 5',
 };
 
@@ -40,7 +40,7 @@ describe('mt5-accounts-storage', () => {
 
   it('picks most recent saved account first and falls back to MT5 common.ini session', () => {
     const fromIni = pickBootAccount([], [TERMINAL]);
-    expect(fromIni?.login).toBe('99509660');
+    expect(fromIni?.login).toBe('10000001');
     expect(fromIni?.server).toBe('XMGlobal-MT5 5');
 
     const saved = upsertSavedAccountList([], {
@@ -53,7 +53,7 @@ describe('mt5-accounts-storage', () => {
   });
 
   it('parses login number from bridge accountLabel', () => {
-    expect(parseLoginFromLabel('MT5 #99509660')).toBe('99509660');
+    expect(parseLoginFromLabel('MT5 #10000001')).toBe('10000001');
     expect(parseLoginFromLabel('Not connected')).toBe('');
   });
 });

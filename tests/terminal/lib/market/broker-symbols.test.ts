@@ -6,7 +6,7 @@ import {
   inferCategoryFromPath,
   migrateSymbolListToRaw,
   resolveAliasToRaw,
-} from './broker-symbols';
+} from '@/lib/market/broker-symbols';
 import type { BrokerSymbolInfo } from '@/lib/bridge/mt5-mappers';
 
 const XM_GOLD: BrokerSymbolInfo = {

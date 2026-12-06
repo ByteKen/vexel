@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampUiScale, formatUiScalePct, stepUiScale, UI_SCALE_DEFAULT, UI_SCALE_MAX, UI_SCALE_MIN } from './ui-scale-storage';
+import { clampUiScale, formatUiScalePct, stepUiScale, UI_SCALE_DEFAULT, UI_SCALE_MAX, UI_SCALE_MIN } from '@/lib/persistence/ui-scale-storage';
 
 describe('ui-scale-storage', () => {
   it('clamps non-finite and out-of-range scales safely', () => {

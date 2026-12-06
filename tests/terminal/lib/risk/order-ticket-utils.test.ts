@@ -4,7 +4,7 @@ import {
   inferPendingDirectionHint,
   resolveOrderLevels,
   validateOrderSide,
-} from './order-ticket-utils';
+} from '@/lib/risk/order-ticket-utils';
 
 describe('order-ticket-utils', () => {
   const gold = SYMBOLS.XAUUSD;

@@ -6,7 +6,7 @@ import {
   isEconCacheFresh,
   normalizeImpact,
   symbolCurrencies,
-} from './economic-calendar-utils';
+} from '@/lib/history/economic-calendar-utils';
 import type { EconomicCalendarEvent } from '@/lib/bridge/mt5-mappers';
 
 describe('economic-calendar-utils', () => {

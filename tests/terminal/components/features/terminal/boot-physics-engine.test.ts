@@ -5,7 +5,7 @@ import {
   injectLiquidityShock,
   stepBootPhysics,
   triggerStageImpulse,
-} from './boot-physics-engine';
+} from '@/components/features/terminal/boot-physics-engine';
 
 describe('boot-physics-engine', () => {
   it('stays numerically stable under huge frame drops and converges cleanly on ready', () => {

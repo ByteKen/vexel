@@ -11,7 +11,7 @@ import {
   getBrokerOffsetSec,
   recordBrokerTickTime,
   snapEventToBarSlot,
-} from './chart-time-utils';
+} from '@/lib/market/chart-time-utils';
 
 describe('chart-time-utils', () => {
   it('formats 24-hour times as 12-hour AM/PM labels', () => {

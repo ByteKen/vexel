@@ -7,7 +7,7 @@ import {
   isEaVersionOutdated,
   parseTradeDate,
   summarizeTrades,
-} from './performance-calendar-utils';
+} from '@/lib/history/performance-calendar-utils';
 import type { TradeHistoryRecord } from '@/lib/drawings/drawing.types';
 
 const makeTrade = (id: string, closedAtUtc: string, realizedPnl: number, symbol = 'XAUUSD'): TradeHistoryRecord => ({

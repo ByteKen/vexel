@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clusterVisibleNews, filterRelevantChartNews } from './chart-news-utils';
+import { clusterVisibleNews, filterRelevantChartNews } from '@/components/features/chart/chart-news-utils';
 import type { EconomicCalendarEvent } from '@/lib/bridge/mt5-mappers';
 
 const SAMPLE: EconomicCalendarEvent[] = [

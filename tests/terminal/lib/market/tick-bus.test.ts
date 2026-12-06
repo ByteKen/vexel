@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TickBus } from './tick-bus';
-import type { Quote } from './market.types';
+import { TickBus } from '@/lib/market/tick-bus';
+import type { Quote } from '@/lib/market/market.types';
 
 function makeQuote(symbol: Quote['symbol'], mid: number): Quote {
   return {

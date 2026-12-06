@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyBoxHandleResize } from './box-handle-utils';
+import { applyBoxHandleResize } from '@/lib/drawings/box-handle-utils';
 import {
   computeFibLevels,
   computeMeasureMetrics,
@@ -7,9 +7,9 @@ import {
   hitTestDrawing,
   serializePinnedDrawingsForAgent,
   snapPriceToOhlc,
-} from './drawing-geometry-utils';
-import { evaluatePositionTrail } from './position-trail-utils';
-import type { DrawingItem } from './drawing.types';
+} from '@/lib/drawings/drawing-geometry-utils';
+import { evaluatePositionTrail } from '@/lib/drawings/position-trail-utils';
+import type { DrawingItem } from '@/lib/drawings/drawing.types';
 
 function makeDrawing(overrides: Partial<DrawingItem>): DrawingItem {
   return {

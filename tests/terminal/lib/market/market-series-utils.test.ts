@@ -9,8 +9,8 @@ import {
   resolveBarCountdownText,
   timeframeSeconds,
   upsertLiveBar,
-} from './market-series-utils';
-import type { Bar } from './market.types';
+} from '@/lib/market/market-series-utils';
+import type { Bar } from '@/lib/market/market.types';
 
 describe('market-series-utils', () => {
   it('maps supported timeframes to unix seconds', () => {

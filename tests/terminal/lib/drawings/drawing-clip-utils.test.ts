@@ -6,8 +6,8 @@ import {
   clipVerticalRange,
   logicalToScreenX,
   timeToLogicalIndex,
-} from './drawing-clip-utils';
-import { evaluatePositionTrail } from './position-trail-utils';
+} from '@/lib/drawings/drawing-clip-utils';
+import { evaluatePositionTrail } from '@/lib/drawings/position-trail-utils';
 import type { Bar } from '@/lib/market/market.types';
 
 function bar(time: number, o = 100, h = 105, l = 95, c = 102): Bar {

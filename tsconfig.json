@@ -20,5 +20,5 @@
       "@/*": ["terminal/src/*"]
     }
   },
-  "include": ["terminal/src"]
+  "include": ["terminal/src", "tests/terminal"]
 }
