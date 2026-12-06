@@ -53,6 +53,7 @@
     "resources": {
       "../LICENSE": "LICENSE",
       "../NOTICE": "NOTICE",
+      "../bridge/LICENSE": "bridge/LICENSE",
       "../bridge/VexelBridge.ex5": "bridge/VexelBridge.ex5",
       "../bridge/VexelBridge.mq5": "bridge/VexelBridge.mq5"
     }

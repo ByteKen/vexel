@@ -55,7 +55,7 @@ function populatePortableDir(stageDir, binSrc, binName) {
   const dstBin = path.join(stageDir, binName);
   fs.copyFileSync(binSrc, dstBin);
   if (process.platform !== 'win32') fs.chmodSync(dstBin, 0o755);
-  for (const ea of ['VexelBridge.ex5', 'VexelBridge.mq5']) {
+  for (const ea of ['LICENSE', 'VexelBridge.ex5', 'VexelBridge.mq5']) {
     const src = path.resolve('bridge', ea);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(stageDir, 'bridge', ea));
   }

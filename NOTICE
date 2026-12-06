@@ -1,11 +1,12 @@
-VEXEL
+Vexel
 Copyright (c) 2026 ByteKen.
 Licensed under the GNU General Public License, Version 3 (GPL-3.0-only; see LICENSE).
 Corresponding source code is available at https://github.com/ByteKen/vexel.
 
 The standalone MetaTrader 5 bridge Expert Advisor (bridge/VexelBridge.mq5 and
 compiled bridge/VexelBridge.ex5) is licensed separately under the Apache License,
-Version 2.0 (see bridge/LICENSE).
+Version 2.0 (see bridge/LICENSE) for clean compatibility with user-installed
+MetaTrader 5 runtimes.
 
 This NOTICE file preserves third-party legal notices and author attributions
 pursuant to GPL-3.0 Section 7(b) and Apache-2.0 Section 4(d) (full Apache-2.0
@@ -14,12 +15,12 @@ license text is included in bridge/LICENSE).
 Trademarks and brand assets
 ---------------------------
 
-Pursuant to Section 7(e) of the GNU General Public License, Version 3, the VEXEL name,
-wordmark, and application icons (engine/icons/) are reserved by the project
-author and are not licensed for rebranding, misrepresentation, or implying
-official endorsement of modified forks or derivative products, except as
-required for reasonable and customary use in describing the origin of the Work
-and reproducing the contents of this NOTICE file.
+Pursuant to Section 7(e) of the GNU General Public License, Version 3, no rights
+are granted under trademark law for the Vexel name, wordmark, or application
+icons (engine/icons/). They may not be used for rebranding, misrepresentation,
+or implying official endorsement of modified forks or derivative products,
+except as required for reasonable and customary use in describing the origin of
+the work and reproducing this NOTICE file.
 
 Third-party software
 --------------------
@@ -70,21 +71,21 @@ resolved versions):
     (including GTK, GLib, and WebKitGTK under LGPL-2.1 / respective upstream
     licenses) from the Ubuntu build environment via Tauri's linuxdeploy tooling.
 
-External software, fonts, and runtime feeds (not distributed with VEXEL)
+External software, fonts, and runtime feeds (not distributed with Vexel)
 ------------------------------------------------------------------------
 
-- MetaTrader 5, MetaEditor64, and Wine are NOT part of VEXEL and are never
+- MetaTrader 5, MetaEditor64, and Wine are NOT part of Vexel and are never
   distributed with this repository or its release installers. Users install and
   run their own local copy of MetaTrader 5 (and Wine / CrossOver / Whisky /
   Bottles on macOS or Linux) under each vendor's separate license terms.
   MetaTrader 5 and MQL5 are trademarks of MetaQuotes Ltd. TradingView and
-  Lightweight Charts are trademarks of TradingView, Inc. VEXEL is an independent
+  Lightweight Charts are trademarks of TradingView, Inc. Vexel is an independent
   project and is not affiliated with or endorsed by MetaQuotes Ltd.,
   TradingView, Inc., or any broker.
 
   The bundled bridge Expert Advisor (bridge/VexelBridge.mq5 and its compiled
   bridge/VexelBridge.ex5) is original MQL5 source code with zero external
-  #include dependencies. It communicates with the local VEXEL desktop process
+  #include dependencies. It communicates with the local Vexel desktop process
   over a Windows Named Pipe (importing standard Windows kernel32.dll APIs) or
   an optional local TCP socket (127.0.0.1:7410).
 
@@ -95,16 +96,16 @@ External software, fonts, and runtime feeds (not distributed with VEXEL)
   JetBrains s.r.o.). If offline font files are bundled in future releases,
   their full OFL-1.1 license texts must be shipped alongside this NOTICE file.
 
-- Weekly economic calendar data is NOT part of VEXEL and is never distributed,
+- Weekly economic calendar data is NOT part of Vexel and is never distributed,
   proxied, or mirrored with it. Events are queried locally from the user's
   connected MetaTrader 5 terminal via MQL5's built-in Calendar API.
 
-- Local MCP & AI clients: VEXEL includes a local, read-only Streamable HTTP
+- Local MCP & AI clients: Vexel includes a local, read-only Streamable HTTP
   MCP server (http://127.0.0.1:7420/mcp) and WebSocket stream (127.0.0.1:7421).
   No AI models, model weights, or third-party AI SDKs are bundled or
-  distributed with VEXEL.
+  distributed with Vexel.
 
-- Outbound network requests: VEXEL collects no analytics or telemetry. The only
+- Outbound network requests: Vexel collects no analytics or telemetry. The only
   external network requests made directly by the desktop app are loading the
   Inter and JetBrains Mono stylesheets/fonts from Google Fonts and checking
   GitHub Releases (github.com/ByteKen/vexel) for signed application updates.
