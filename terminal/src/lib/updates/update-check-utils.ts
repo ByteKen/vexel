@@ -1,5 +1,5 @@
 export const VEXEL_GITHUB_REPO = 'ByteKen/vexel';
-export const VEXEL_FALLBACK_VERSION = '0.1.0';
+export const VEXEL_FALLBACK_VERSION = '0.1.1';
 
 export type UpdateCheckOutcome =
   | { status: 'up-to-date'; current: string; latest: string; checkedAt: string }

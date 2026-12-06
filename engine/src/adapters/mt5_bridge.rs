@@ -82,7 +82,7 @@ impl Mt5BridgeServer {
         if let Ok(mut g) = self.state.lock() {
             g.connected = true; g.transport = transport.to_string(); g.outbound_tx = Some(tx); g.last_rx = Some(Instant::now());
         }
-        let _ = self.send_raw(&EaOutboundMsg::Welcome { protocol: BRIDGE_PROTOCOL_VERSION.into(), server_version: "0.1.0".into() });
+        let _ = self.send_raw(&EaOutboundMsg::Welcome { protocol: BRIDGE_PROTOCOL_VERSION.into(), server_version: env!("CARGO_PKG_VERSION").into() });
     }
 
     pub fn detach_session(&self) {

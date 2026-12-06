@@ -11,18 +11,18 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.1.0-2962ff?style=flat-square" alt="Version v0.1.0" />
-  <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-141414?style=flat-square" alt="Platform Windows macOS Linux" />
-  <img src="https://img.shields.io/badge/license-GPL--3.0-089981?style=flat-square" alt="GPL-3.0 License" />
-  <img src="https://img.shields.io/badge/stack-Tauri%20%C2%B7%20Rust%20%C2%B7%20React%20%C2%B7%20MQL5-090909?style=flat-square" alt="Tauri Rust React MQL5" />
+  <img src="https://img.shields.io/badge/version-v0.1.1-2962ff?style=flat-square" alt="Version v0.1.1" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2962ff?style=flat-square" alt="Platform Windows macOS Linux" />
+  <img src="https://img.shields.io/badge/license-GPL--3.0-2962ff?style=flat-square" alt="GPL-3.0 License" />
+  <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
 </p>
 
 ## About
 
-VEXEL is a free, open-source darkroom charting and trading terminal for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a modern TradingView-style interface connected directly to your own MT5 terminal — fast, minimal, and completely local.
+VEXEL is a free, open-source darkroom charting and trading terminal for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a modern darkroom charting interface connected directly to your own MT5 terminal — fast, minimal, and local-first.
 
 > [!NOTE]
-> **100% private and local-first.** No cloud accounts, no subscriptions, and no telemetry. Broker passwords stay encrypted in your system vault (Windows Credential Manager, macOS Keychain, or Linux Secret Service), and all drawings, history, and journal entries stay on your device.
+> **Private and local-first.** No cloud accounts, no subscriptions, and no telemetry. Broker passwords stay encrypted in your system vault (Windows Credential Manager, macOS Keychain, or Linux Secret Service), and all drawings, history, and journal entries stay on your device. The only outbound requests made by VEXEL are loading web fonts from Google Fonts and checking GitHub Releases for signed updates.
 
 ## Features
 
@@ -30,7 +30,7 @@ VEXEL is a free, open-source darkroom charting and trading terminal for **MetaTr
 - **Clean Darkroom Charts:** Distraction-free monochrome candlestick charts (`1m`–`1W`) with live bar countdowns, scroll-back history, EMA 21, session VWAP, volume sub-pane, and customizable chart colors
 - **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, customizable Fibonacci and Gann tools with reusable templates, anchored VWAP, volume profiles, forecasting tools, and range measurers
 - **Direct MT5 Execution:** Place market, limit, and stop orders with manual lots or `%` risk sizing, optional SL/TP defaults, built-in risk guards, and clickable chart position lines with one-click close, break-even, and draggable stops
-- **Desktop Price Alerts:** TradingView-style crossing and threshold alerts with sound and native desktop notifications that still pop up when VEXEL is minimized to the tray
+- **Desktop Price Alerts:** Crossing and threshold alerts with sound and native desktop notifications that still pop up when VEXEL is minimized to the tray
 - **Trade Journal & Calendar:** Log trades with setup tags, grades, outcomes, and automatic chart PNG snapshots (with your drawings included), linked to a monthly P&L calendar and exportable as PNG cards
 - **Pre-Trade Checklist:** Built-in customizable checklist right beside the order ticket to keep your routine consistent
 - **Economic News Calendar:** Live weekly high/medium/low-impact events pulled straight from your connected MetaTrader 5 terminal, with optional chart pins
@@ -110,7 +110,7 @@ vexel/
 
 ## Disclaimer
 
-VEXEL is an **independent open-source project** and is not affiliated with, sponsored by, or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. *MetaTrader 5* and *MQL5* are trademarks of MetaQuotes Ltd.
+VEXEL is an **independent open-source project** and is not affiliated with, sponsored by, or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. *MetaTrader 5* and *MQL5* are trademarks of MetaQuotes Ltd.; *TradingView* and *Lightweight Charts* are trademarks of TradingView, Inc.
 
 **Trading involves substantial risk of loss.** This software is provided *"AS IS"* without warranty of any kind and does not constitute financial or investment advice. Always test on a **demo account** first and confirm that local bridge EAs are permitted by your broker or prop firm.
 
