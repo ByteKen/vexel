@@ -1,6 +1,7 @@
-import { Activity, BarChart3, Command, Search, Settings } from 'lucide-react';
+import { Activity, BarChart3, Command, Search } from 'lucide-react';
 import { motion } from 'motion/react';
-import { handleTitlebarMouseDown, WindowControls } from '@/components/shared/window-controls';
+import { AlertsHeaderButton } from '@/components/features/alerts/alerts-header-button';
+import { handleTitlebarMouseDown, MacTrafficLights, WindowControls } from '@/components/shared/window-controls';
 import { StatusDot } from '@/components/ui/status-dot';
 import { VexelMark } from '@/components/ui/vexel-mark';
 import { TIMEFRAMES } from '@/constants/symbols';
@@ -19,7 +20,6 @@ export function TerminalHeader() {
   const bridge = useWorkspaceStore((s) => s.bridge);
   const setSymbol = useWorkspaceStore((s) => s.setSymbol);
   const setTimeframe = useWorkspaceStore((s) => s.setTimeframe);
-  const setView = useWorkspaceStore((s) => s.setView);
   const toggleEma = useWorkspaceStore((s) => s.toggleEma);
   const toggleVwap = useWorkspaceStore((s) => s.toggleVwap);
   const toggleVolume = useWorkspaceStore((s) => s.toggleVolume);
@@ -32,6 +32,7 @@ export function TerminalHeader() {
       className="flex h-[44px] w-full shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-surface pl-3 pr-0 text-[12px]"
     >
       <div className="flex min-w-0 items-center gap-1.5">
+        <MacTrafficLights />
         <div className="flex shrink-0 items-center gap-1.5 pr-1">
           <VexelMark className="h-[17px] w-[17px]" />
           <span className="text-[13px] font-semibold tracking-[0.14em] text-ink whitespace-nowrap">
@@ -119,6 +120,7 @@ export function TerminalHeader() {
       </div>
 
       <div className="flex h-full shrink-0 items-center gap-1.5">
+        <AlertsHeaderButton />
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
@@ -131,62 +133,63 @@ export function TerminalHeader() {
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setConnectModalOpen(true)}
-          title={
-            bridge.supervisorError ??
-            (bridge.connected
-              ? `Connected to ${bridge.accountLabel} (${bridge.serverName}) — Click to switch account`
-              : 'Configure managed MT5 account & multi-account switcher')
-          }
-          className={cn(
-            'flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2.5 font-num text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer',
-            bridge.supervisorState === 'ERROR'
-              ? 'border-bear/70 bg-bear/14 text-bear-bright'
-              : 'border-line bg-elevated text-ink hover:border-line-focus hover:bg-hover',
-          )}
-        >
-          <StatusDot
-            tone={
-              bridge.supervisorState === 'ERROR'
-                ? 'bear'
-                : bridge.connected
-                  ? 'bull'
-                  : 'warn'
-            }
-            pulse={bridge.connected || bridge.supervisorState === 'WAITING_HANDSHAKE' || bridge.supervisorState === 'UPDATING'}
-          />
-          <span>
-            {bridge.connected
-              ? 'MT5 LIVE'
-              : bridge.supervisorState === 'ERROR'
-                ? 'MT5 AUTH ERR'
-                : bridge.supervisorState === 'UPDATING'
-                  ? 'MT5 UPDATING'
-                  : bridge.supervisorState === 'WAITING_HANDSHAKE'
-                    ? 'MT5 BOOTING'
-                    : bridge.supervisorState === 'RECONNECTING'
-                      ? 'MT5 RETRY'
-                      : 'CONNECT MT5'}
-          </span>
-          {bridge.connected && (
-            <>
-              <span className="text-ink-muted">·</span>
-              <span className="text-ink-secondary">{bridge.rttMs.toFixed(1)}ms</span>
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setView('bridge-studio')}
-          title="Settings & MT5 Bridge Studio"
-          aria-label="Open Settings & Bridge Studio"
-          className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated text-ink-secondary transition-colors hover:border-line-focus hover:text-accent-bright cursor-pointer"
-        >
-          <Settings className="h-4 w-4" />
-        </button>
+        {(() => {
+          const brokerOffline = bridge.connected && Boolean(bridge.supervisorError?.startsWith('Broker offline:'));
+          return (
+            <button
+              type="button"
+              onClick={() => setConnectModalOpen(true)}
+              title={
+                bridge.supervisorError ??
+                (bridge.connected
+                  ? `Connected to ${bridge.accountLabel} (${bridge.serverName}) — Click to switch account`
+                  : 'Configure managed MT5 account & multi-account switcher')
+              }
+              className={cn(
+                'flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2.5 font-num text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer',
+                bridge.supervisorState === 'ERROR'
+                  ? 'border-bear/70 bg-bear/14 text-bear-bright'
+                  : brokerOffline
+                    ? 'border-amber-500/60 bg-amber-500/12 text-amber-300'
+                    : 'border-line bg-elevated text-ink hover:border-line-focus hover:bg-hover',
+              )}
+            >
+              <StatusDot
+                tone={
+                  bridge.supervisorState === 'ERROR'
+                    ? 'bear'
+                    : brokerOffline
+                      ? 'warn'
+                      : bridge.connected
+                        ? 'bull'
+                        : 'warn'
+                }
+                pulse={(bridge.connected && !brokerOffline) || bridge.supervisorState === 'WAITING_HANDSHAKE' || bridge.supervisorState === 'UPDATING'}
+              />
+              <span>
+                {brokerOffline
+                  ? 'BROKER OFFLINE'
+                  : bridge.connected
+                    ? 'MT5 LIVE'
+                    : bridge.supervisorState === 'ERROR'
+                      ? 'MT5 AUTH ERR'
+                      : bridge.supervisorState === 'UPDATING'
+                        ? 'MT5 UPDATING'
+                        : bridge.supervisorState === 'WAITING_HANDSHAKE'
+                          ? 'MT5 BOOTING'
+                          : bridge.supervisorState === 'RECONNECTING'
+                            ? 'MT5 RETRY'
+                            : 'CONNECT MT5'}
+              </span>
+              {bridge.connected && !brokerOffline && (
+                <>
+                  <span className="text-ink-muted">·</span>
+                  <span className="text-ink-secondary">{bridge.rttMs.toFixed(1)}ms</span>
+                </>
+              )}
+            </button>
+          );
+        })()}
 
         <WindowControls />
       </div>

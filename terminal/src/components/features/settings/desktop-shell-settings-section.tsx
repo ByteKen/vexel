@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Monitor } from 'lucide-react';
-import { isTauriRuntime, mt5Client } from '@/lib/bridge/mt5-client';
+import { extractErrorMessage, isTauriRuntime, mt5Client } from '@/lib/bridge/mt5-client';
+import { detectDesktopOs } from '@/lib/platform';
+import { useWorkspaceStore } from '@/stores/workspace-state';
 import {
   loadAutoBootMt5,
   loadCloseToTray,
@@ -38,11 +40,22 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
     setAutostart(next);
     try {
       await mt5Client.setAutostart(next);
-      onFlash(next ? 'Windows startup enabled' : 'Windows startup disabled');
-    } catch {
+      const cur = useWorkspaceStore.getState().mt5Profile;
+      useWorkspaceStore.getState().saveMt5Profile({ ...cur, autoStartOnBoot: next });
+      onFlash(next ? 'System startup enabled' : 'System startup disabled');
+    } catch (err) {
       setAutostart(!next);
+      onFlash(extractErrorMessage(err));
     }
   };
+
+  const os = detectDesktopOs();
+  const autostartDetail =
+    os === 'macos'
+      ? 'Starts silently in menu bar via LaunchAgents plist (release builds)'
+      : os === 'linux'
+        ? 'Starts silently in tray via XDG autostart entry (release builds)'
+        : 'Starts silently in system tray via HKCU Run registry (release builds)';
 
   const handleScale = (preset: number) => {
     const applied = applyUiScale(preset, 'user');
@@ -53,21 +66,21 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
   const isCustomScale = !UI_SCALE_PRESETS.some((p) => Math.round(p * 100) === Math.round(uiScale * 100));
 
   return (
-    <section className="rounded-[6px] border border-line bg-surface">
+    <section className="rounded-[6px] border border-line bg-surface-deep">
       <div className="flex items-center gap-1.5 border-b border-line px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
         <Monitor className="h-3.5 w-3.5 text-ink" />
-        Windows Desktop Shell · Monochrome Darkroom
+        Desktop Shell
       </div>
       <div className="divide-y divide-line-muted">
         <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
           <div className="min-w-0">
-            <div className="text-[11.5px] font-medium text-ink">Interface Scale (WebView Zoom)</div>
+            <div className="text-[11.5px] font-medium text-ink">Interface Scale</div>
             <div className="text-[10px] text-ink-muted">
-              Crisp GPU scaling across UI &amp; chart. Shortcut: <span className="font-num text-ink-secondary">Ctrl + / - / 0</span>
+              Shortcut: <span className="font-num text-ink-secondary">Ctrl + / - / 0</span>
               {!isTauriRuntime() ? ' (browser zoom active outside desktop app)' : ''}
             </div>
           </div>
-          <div className="flex items-center gap-1 rounded-[4px] border border-line bg-surface-deep p-0.5 font-num text-[10.5px]">
+          <div className="flex items-center gap-0.5 rounded-[4px] border border-line bg-surface p-0.5 font-num text-[10px]">
             {UI_SCALE_PRESETS.map((preset) => {
               const active = Math.round(uiScale * 100) === Math.round(preset * 100);
               return (
@@ -94,7 +107,7 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
 
         <ShellToggleRow
           label="Auto-Boot MT5 When VEXEL Opens"
-          detail="Shows startup splash and silently boots your last MT5 account hidden (no taskbar icon)"
+          detail="Silently boots your last MT5 account hidden in the background"
           checked={autoBootMt5}
           onChange={() => {
             const next = !autoBootMt5;
@@ -105,7 +118,7 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
         />
         <ShellToggleRow
           label="Close Button Minimizes to System Tray"
-          detail="Clicking X hides VEXEL & keeps MT5/MCP running (use tray icon → Quit VEXEL to exit)"
+          detail="Clicking X hides VEXEL & keeps MT5/MCP alive (quit from tray icon)"
           checked={closeToTray}
           onChange={() => {
             const next = !closeToTray;
@@ -116,22 +129,11 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
           }}
         />
         <ShellToggleRow
-          label="Launch VEXEL on Windows Startup"
-          detail="Starts silently in background via HKCU Run registry key"
+          label="Launch VEXEL on System Startup"
+          detail={autostartDetail}
           checked={autostart}
           onChange={() => void handleAutostart()}
         />
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[10.5px]">
-          <div>
-            <div className="font-medium text-ink">Managed MT5 Lifecycle</div>
-            <div className="text-[10px] text-ink-muted">
-              MT5 launched by VEXEL runs hidden (SW_HIDE), bound to a Windows Job Object, and closes when VEXEL exits.
-            </div>
-          </div>
-          <span className="shrink-0 rounded-[3px] border border-line bg-surface-deep px-2 py-0.5 font-num text-[9px] text-bull-bright">
-            ACTIVE
-          </span>
-        </div>
       </div>
     </section>
   );
@@ -143,10 +145,10 @@ function ShellToggleRow({
   label: string; detail: string; checked: boolean; onChange: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
       <div className="min-w-0">
-        <div className="text-[11px] font-medium text-ink">{label}</div>
-        <div className="truncate text-[9.5px] text-ink-muted">{detail}</div>
+        <div className="text-[11.5px] font-medium text-ink">{label}</div>
+        <div className="truncate text-[10px] text-ink-muted">{detail}</div>
       </div>
       <button
         type="button"

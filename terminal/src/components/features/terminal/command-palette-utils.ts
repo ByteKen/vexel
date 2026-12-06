@@ -46,15 +46,15 @@ export function categoryToPaletteTab(cat: string): Exclude<PaletteTab, 'ALL' | '
 
 export function buildActionItems(handlers: {
   openAgent: () => void;
-  openBridge: () => void;
+  openSettings: () => void;
   openConnect: () => void;
   toggleEma: () => void;
   toggleVwap: () => void;
   selectTimeframe: (tf: Timeframe) => void;
 }): CommandItem[] {
   return [
+    { id: 'act-settings', tab: 'ACTIONS', label: 'Open Workspace Settings', hint: 'CTRL+,', run: handlers.openSettings },
     { id: 'act-agent', tab: 'ACTIONS', label: 'Open AI Market Analyst Drawer', hint: 'AGENT', run: handlers.openAgent },
-    { id: 'act-bridge', tab: 'ACTIONS', label: 'Open MT5 Bridge & Agent Data Studio', hint: 'STUDIO', run: handlers.openBridge },
     { id: 'act-mt5', tab: 'ACTIONS', label: 'Connect MetaTrader 5 Account', hint: 'MT5', run: handlers.openConnect },
     { id: 'act-ema', tab: 'ACTIONS', label: 'Toggle EMA 21', hint: 'OVERLAY', run: handlers.toggleEma },
     { id: 'act-vwap', tab: 'ACTIONS', label: 'Toggle Session VWAP', hint: 'OVERLAY', run: handlers.toggleVwap },

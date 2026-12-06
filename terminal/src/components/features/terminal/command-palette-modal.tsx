@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Check, Loader2, Network, Plug, Plus, Search, Sparkles } from 'lucide-react';
+import { Activity, Check, Loader2, Plug, Plus, Search, Settings, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SymbolIcon } from '@/components/shared/symbol-icon';
 import { mt5Client } from '@/lib/bridge/mt5-client';
@@ -21,7 +21,7 @@ export function CommandPaletteModal() {
   const setOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const setSymbol = useWorkspaceStore((s) => s.setSymbol);
   const setTimeframe = useWorkspaceStore((s) => s.setTimeframe);
-  const setView = useWorkspaceStore((s) => s.setView);
+  const openSettingsModal = useWorkspaceStore((s) => s.openSettingsModal);
   const setRightDockTab = useWorkspaceStore((s) => s.setRightDockTab);
   const setConnectModalOpen = useWorkspaceStore((s) => s.setConnectModalOpen);
   const toggleEma = useWorkspaceStore((s) => s.toggleEma);
@@ -85,23 +85,22 @@ export function CommandPaletteModal() {
       query,
       onSelect: (code, info) => {
         if (info) registerDiscovered([info]);
-        setView('terminal');
         setSymbol(code);
         close();
       },
     });
     const actions = buildActionItems({
-      openAgent: () => { setView('terminal'); setRightDockTab('agent'); close(); },
-      openBridge: () => { setView('bridge-studio'); close(); },
+      openAgent: () => { setRightDockTab('agent'); close(); },
+      openSettings: () => { close(); openSettingsModal('appearance'); },
       openConnect: () => { close(); setConnectModalOpen(true); },
       toggleEma: () => { toggleEma(); close(); },
       toggleVwap: () => { toggleVwap(); close(); },
-      selectTimeframe: (tf) => { setView('terminal'); setTimeframe(tf); close(); },
+      selectTimeframe: (tf) => { setTimeframe(tf); close(); },
     });
     return [...symbols, ...actions];
   }, [
     hasLiveCatalog, watchlist, brokerSymbols, remoteResults, query, registerDiscovered,
-    setOpen, setSymbol, setTimeframe, setView, setRightDockTab, setConnectModalOpen, toggleEma, toggleVwap,
+    setOpen, setSymbol, setTimeframe, openSettingsModal, setRightDockTab, setConnectModalOpen, toggleEma, toggleVwap,
   ]);
 
   const filtered = useMemo(
@@ -116,13 +115,12 @@ export function CommandPaletteModal() {
         brokerAliases,
         onAddCustom: (code) => {
           addSymbol(code);
-          setView('terminal');
           setSymbol(code);
           setOpen(false);
           setQuery('');
         },
       }),
-    [items, query, tab, watchSet, hasLiveCatalog, remoteResults, brokerAliases, addSymbol, setView, setSymbol, setOpen],
+    [items, query, tab, watchSet, hasLiveCatalog, remoteResults, brokerAliases, addSymbol, setSymbol, setOpen],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -241,7 +239,7 @@ export function CommandPaletteModal() {
 
 function ActionIcon({ id }: { id: string }) {
   if (id === 'act-agent') return <Sparkles className="h-3.5 w-3.5 shrink-0 text-white" />;
-  if (id === 'act-bridge') return <Network className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />;
+  if (id === 'act-settings') return <Settings className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />;
   if (id === 'act-mt5') return <Plug className="h-3.5 w-3.5 shrink-0 text-bull-bright" />;
   return <Activity className="h-3.5 w-3.5 shrink-0 text-ink-muted" />;
 }

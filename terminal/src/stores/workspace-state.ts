@@ -10,12 +10,13 @@ import { tickBus } from '@/lib/market/tick-bus';
 import { loadWorkspacePrefs } from '@/lib/persistence/chart-state-storage';
 import { workspaceStorage } from '@/lib/persistence/workspace-storage';
 import { checkRiskGuards } from '@/lib/risk/risk-utils';
+import { checkPreTradeChecklistGuard, resetChecklistAfterOrder } from './trade-checklist-state';
 import { applyClosePosition, computeTodayRealizedPnl, mergeMt5Deals, utcClock, utcIsoTimestamp } from './workspace-actions-utils';
 import type { GhostOrderLine, JournalEntry, TradeHistoryRecord } from '@/lib/drawings/drawing.types';
 import type {
   AgentContextChip, BlotterTab, BridgeLogEntry, BridgeStatus, ChartPanMode, DrawingToolId,
   Mt5AccountProfile, PendingOrder, Position, RightDockTab, RiskGuardConfig,
-  SymbolCode, Timeframe, WorkspaceView,
+  SettingsModalTab, SymbolCode, Timeframe,
 } from '@/lib/market/market.types';
 import type { OrderOpenParams, TicketPreset } from './workspace-actions-utils';
 
@@ -24,11 +25,11 @@ export type { OrderOpenParams, TicketPreset } from './workspace-actions-utils';
 const SAVED_PREFS = loadWorkspacePrefs();
 
 interface WorkspaceStore {
-  view: WorkspaceView; symbol: SymbolCode; timeframe: Timeframe; rightDockTab: RightDockTab;
+  symbol: SymbolCode; timeframe: Timeframe; rightDockTab: RightDockTab;
   blotterTab: BlotterTab; blotterOpen: boolean; blotterHeight: number; activeTool: DrawingToolId;
   magnetSnap: boolean; drawingsLocked: boolean; drawingsVisible: boolean; chartPanMode: ChartPanMode; resetChartViewSeq: number;
   showEma: boolean; showVwap: boolean; showVolume: boolean; agentOverlayOn: boolean; ghostSetupVisible: boolean;
-  connectModalOpen: boolean; commandPaletteOpen: boolean; historyModalOpen: boolean; ticketPreset: TicketPreset | null;
+  connectModalOpen: boolean; commandPaletteOpen: boolean; historyModalOpen: boolean; settingsModalOpen: boolean; settingsModalTab: SettingsModalTab; ticketPreset: TicketPreset | null;
   balance: number; equity: number | null; realizedDayPnl: number; maxDailyDrawdownPct: number;
   riskGuards: RiskGuardConfig; guardError: string | null; orderNotice: string | null;
   positions: Position[]; pendingOrders: PendingOrder[]; ghostOrders: GhostOrderLine[];
@@ -36,14 +37,14 @@ interface WorkspaceStore {
   bridge: BridgeStatus; contextChips: AgentContextChip[]; mt5Profile: Mt5AccountProfile;
 
   hydrateRecords: (history?: TradeHistoryRecord[], journal?: JournalEntry[]) => void;
-  setView: (view: WorkspaceView) => void; setSymbol: (symbol: SymbolCode) => void; setTimeframe: (tf: Timeframe) => void;
+  setSymbol: (symbol: SymbolCode) => void; setTimeframe: (tf: Timeframe) => void;
   setRightDockTab: (tab: RightDockTab) => void; setBlotterTab: (tab: BlotterTab) => void;
   toggleBlotter: () => void; setBlotterHeight: (height: number) => void; setActiveTool: (tool: DrawingToolId) => void;
   toggleMagnet: () => void; toggleDrawingsLocked: () => void; toggleDrawingsVisible: () => void;
   toggleEma: () => void; toggleVwap: () => void; toggleVolume: () => void;
   toggleAgentOverlay: () => void; toggleGhostSetup: () => void;
   setChartPanMode: (mode: ChartPanMode) => void; toggleChartPanMode: () => void; requestChartViewReset: () => void;
-  setConnectModalOpen: (open: boolean) => void; setCommandPaletteOpen: (open: boolean) => void; setHistoryModalOpen: (open: boolean) => void;
+  setConnectModalOpen: (open: boolean) => void; setCommandPaletteOpen: (open: boolean) => void; setHistoryModalOpen: (open: boolean) => void; openSettingsModal: (tab?: SettingsModalTab) => void; closeSettingsModal: () => void;
   loadTicketPreset: (preset: TicketPreset) => void; clearTicketPreset: () => void; clearGuardError: () => void; clearOrderNotice: () => void;
   toggleContextChip: (id: string) => void; saveMt5Profile: (profile: Mt5AccountProfile) => void;
   updateRiskGuards: (guards: RiskGuardConfig) => void; setBridgeTelemetry: (status: BridgeStatus) => void;
@@ -62,14 +63,14 @@ interface WorkspaceStore {
 }
 
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
-  view: 'terminal', symbol: SAVED_PREFS.symbol ?? 'XAUUSD', timeframe: SAVED_PREFS.timeframe ?? '15m',
+  symbol: SAVED_PREFS.symbol ?? 'XAUUSD', timeframe: SAVED_PREFS.timeframe ?? '15m',
   rightDockTab: SAVED_PREFS.rightDockTab ?? 'trade', blotterTab: SAVED_PREFS.blotterTab ?? 'positions',
   blotterOpen: SAVED_PREFS.blotterOpen ?? true, blotterHeight: SAVED_PREFS.blotterHeight ?? 158, activeTool: 'crosshair',
   magnetSnap: SAVED_PREFS.magnetSnap ?? true, drawingsLocked: SAVED_PREFS.drawingsLocked ?? false,
   drawingsVisible: SAVED_PREFS.drawingsVisible ?? true, chartPanMode: SAVED_PREFS.chartPanMode ?? 'fixed', resetChartViewSeq: 0,
   showEma: SAVED_PREFS.showEma ?? true, showVwap: SAVED_PREFS.showVwap ?? false, showVolume: SAVED_PREFS.showVolume ?? true,
-  agentOverlayOn: SAVED_PREFS.agentOverlayOn ?? false, ghostSetupVisible: SAVED_PREFS.ghostSetupVisible ?? true,
-  connectModalOpen: false, commandPaletteOpen: false, historyModalOpen: false, ticketPreset: null,
+  agentOverlayOn: false, ghostSetupVisible: SAVED_PREFS.ghostSetupVisible ?? true,
+  connectModalOpen: false, commandPaletteOpen: false, historyModalOpen: false, settingsModalOpen: false, settingsModalTab: 'appearance', ticketPreset: null,
   balance: 0, equity: null, realizedDayPnl: 0, maxDailyDrawdownPct: 3.0,
   riskGuards: INITIAL_RISK_GUARDS, guardError: null, orderNotice: null,
   positions: INITIAL_POSITIONS, pendingOrders: INITIAL_PENDING_ORDERS, ghostOrders: [],
@@ -85,10 +86,9 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
         journal: (journal ?? []).filter((j) => !j.id.startsWith('jrn-seed-')),
       };
     }),
-  setView: (view) => set({ view }),
   setSymbol: (symbol) => set({ symbol }),
   setTimeframe: (timeframe) => set({ timeframe }),
-  setRightDockTab: (rightDockTab) => set((s) => ({ rightDockTab, agentOverlayOn: rightDockTab === 'agent' ? true : s.agentOverlayOn })),
+  setRightDockTab: (rightDockTab) => set({ rightDockTab }),
   setBlotterTab: (blotterTab) => set({ blotterTab, blotterOpen: true }),
   toggleBlotter: () => set((s) => ({ blotterOpen: !s.blotterOpen })),
   setBlotterHeight: (h) => set({ blotterHeight: Math.min(620, Math.max(108, h)) }),
@@ -107,6 +107,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   setConnectModalOpen: (connectModalOpen) => set({ connectModalOpen }),
   setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
   setHistoryModalOpen: (historyModalOpen) => set({ historyModalOpen }),
+  openSettingsModal: (tab) => set((s) => ({ settingsModalOpen: true, settingsModalTab: tab ?? s.settingsModalTab })),
+  closeSettingsModal: () => set({ settingsModalOpen: false }),
   loadTicketPreset: (ticketPreset) => set({ ticketPreset, symbol: ticketPreset.symbol, rightDockTab: 'trade' }),
   clearTicketPreset: () => set({ ticketPreset: null }),
   clearGuardError: () => set({ guardError: null }),
@@ -148,14 +150,12 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     const s = get();
     if (!mt5Client.isNative() || !s.bridge.connected) {
       const msg = 'Connect MetaTrader 5 before placing orders.';
-      set({ guardError: msg });
-      s.appendBridgeLog('WARN', msg);
-      return;
+      set({ guardError: msg }); s.appendBridgeLog('WARN', msg); return;
     }
     const spec = getSymbolSpec(params.symbol);
     const spread = tickBus.getLatest(params.symbol)?.spreadPips ?? 0;
     const ddPct = s.realizedDayPnl < 0 && s.balance > 0 ? Math.abs(s.realizedDayPnl / s.balance) * 100 : 0;
-    const blocked = checkRiskGuards(params.lots, spread, ddPct, s.riskGuards);
+    const blocked = checkPreTradeChecklistGuard() ?? checkRiskGuards(params.lots, spread, ddPct, s.riskGuards);
     if (blocked) { set({ guardError: blocked }); s.appendBridgeLog('WARN', `Risk guard blocked order: ${blocked}`); return; }
 
     const orderType = params.orderType ?? 'MARKET';
@@ -168,6 +168,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       symbol: params.symbol, side: params.side, orderType, lots: params.lots,
       entry: params.entry, stopLoss: params.sl ?? 0, takeProfit: params.tp ?? 0, spreadPips: spread, dailyDdUsedPct: ddPct,
     }).then((filled) => {
+      resetChecklistAfterOrder();
       if (orderType === 'LIMIT' || orderType === 'STOP') {
         const pending: PendingOrder = {
           id: filled.id, symbol: filled.symbol, side: filled.side, orderType, lots: filled.lots,

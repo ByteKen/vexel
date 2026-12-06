@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setNativeWindowMode } from '@/components/shared/window-controls';
 import { extractErrorMessage, isTauriRuntime, mt5Client } from '@/lib/bridge/mt5-client';
 import {
   loadAutoBootMt5,
@@ -7,6 +8,8 @@ import {
   pickBootAccount,
   recordSavedMt5Account,
 } from '@/lib/persistence/mt5-accounts-storage';
+import { defaultMt5Transport, mt5ScanNotice } from '@/lib/platform';
+import { useUpdateStore } from '@/stores/update-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { Mt5AccountProfile, Mt5TerminalInfo } from '@/lib/market/market.types';
 import type { BootPhysicsStage } from './boot-physics-engine';
@@ -36,6 +39,7 @@ export function useBootSplash() {
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [locatedTerminals, setLocatedTerminals] = useState<Mt5TerminalInfo[]>([]);
   const startedRef = useRef(false);
+  const windowExpandedRef = useRef(false);
   const previewTimersRef = useRef<number[]>([]);
 
   const clearPreviewTimers = useCallback(() => {
@@ -44,14 +48,11 @@ export function useBootSplash() {
   }, []);
 
   const dismiss = useCallback(() => {
-    clearPreviewTimers();
-    setPreviewMode(false);
-    setVisible(false);
+    clearPreviewTimers(); setPreviewMode(false); setVisible(false);
   }, [clearPreviewTimers]);
 
   const bootProfile = useCallback(async (target: Mt5AccountProfile) => {
-    setBootError(null);
-    setSlowBoot(false);
+    setBootError(null); setSlowBoot(false);
     setTargetLabel(`#${target.login} · ${target.server}`);
     setStage('launching');
     appendLog('INFO', `Auto-booting MT5 #${target.login} (${target.server}) hidden in background…`);
@@ -95,56 +96,47 @@ export function useBootSplash() {
     setElapsedSec(0); setStage('detecting');
     try {
       const tel = await mt5Client.getTelemetry();
-      if (tel?.connected) { setVisible(false); return; }
+      const staleEa = Boolean(tel?.connected && tel.bundledEaVersion && tel.eaVersion !== tel.bundledEaVersion);
+      if (tel?.connected && !staleEa) { setVisible(false); return; }
       const terminals = await mt5Client.detectTerminals();
       if (terminals.length === 0) {
+        if (tel?.connected) { setVisible(false); return; }
         setStage('locate');
-        setScanNotice('Checked Program Files, MetaQuotes AppData, and Windows Registry — point VEXEL to your MT5 folder below.');
+        setScanNotice(mt5ScanNotice());
         return;
       }
       const target = pickBootAccount(loadSavedMt5Accounts(), terminals);
       if (!target) {
         const first = terminals[0];
+        if (!first.eaInstalled) await mt5Client.installEa(first.executablePath).catch(() => {});
         const cur = useWorkspaceStore.getState().mt5Profile;
-        saveMt5Profile({ ...cur, terminalPath: first.executablePath, isolatedPortable: Boolean(first.isPortable) });
-        setVisible(false);
-        setConnectModalOpen(true);
-        return;
+        saveMt5Profile({ ...cur, terminalPath: first.executablePath, isolatedPortable: Boolean(first.isPortable), transport: defaultMt5Transport() });
+        setVisible(false); setConnectModalOpen(true); return;
       }
+      if (staleEa) appendLog('INFO', `Upgrading VexelBridge EA v${tel?.eaVersion ?? '?'} → v${tel?.bundledEaVersion}…`);
       await bootProfile(target);
-    } catch (err) {
-      setBootError(extractErrorMessage(err));
-      setStage('error');
-    }
-  }, [bootProfile, saveMt5Profile, setConnectModalOpen]);
+    } catch (err) { setBootError(extractErrorMessage(err)); setStage('error'); }
+  }, [appendLog, bootProfile, saveMt5Profile, setConnectModalOpen]);
 
   const scanManualFolder = useCallback(async (rawPath: string) => {
     const trimmed = rawPath.trim();
     if (!trimmed) return;
     setManualPath(trimmed);
-    if (!isTauriRuntime()) {
-      setScanNotice('Folder scan runs in the Windows desktop app.');
-      return;
-    }
+    if (!isTauriRuntime()) { setScanNotice('Folder scan runs in the desktop app.'); return; }
     setScanningFolder(true); setScanNotice(null);
     try {
       const found = await mt5Client.scanMt5Folder(trimmed, true);
       setLocatedTerminals(found);
-      if (found.length === 0) {
-        setScanNotice(`No terminal64.exe found inside "${trimmed}" (scanned 3 levels deep).`);
-      } else {
-        setScanNotice(`Found ${found.length} MetaTrader 5 installation${found.length === 1 ? '' : 's'} — folder saved for future launches.`);
-      }
+      setScanNotice(found.length === 0
+        ? `No terminal64.exe found inside "${trimmed}" (scanned 3 levels deep).`
+        : `Found ${found.length} MetaTrader 5 installation${found.length === 1 ? '' : 's'} — folder saved for future launches.`);
     } catch (err) {
-      setLocatedTerminals([]);
-      setScanNotice(extractErrorMessage(err));
-    } finally {
-      setScanningFolder(false);
-    }
+      setLocatedTerminals([]); setScanNotice(extractErrorMessage(err));
+    } finally { setScanningFolder(false); }
   }, []);
 
   const browseMt5Folder = useCallback(async () => {
-    if (!isTauriRuntime()) { setScanNotice('Native Windows folder picker runs inside the desktop app.'); return; }
+    if (!isTauriRuntime()) { setScanNotice('Native folder picker runs inside the desktop app.'); return; }
     setScanningFolder(true);
     try {
       const picked = await mt5Client.pickMt5Folder();
@@ -172,8 +164,8 @@ export function useBootSplash() {
         setStage('error');
       }
     } else {
-      dismiss();
-      setConnectModalOpen(true);
+      if (!term.eaInstalled) await mt5Client.installEa(term.executablePath).catch(() => {});
+      dismiss(); setConnectModalOpen(true);
     }
   }, [bootProfile, dismiss, previewMode, saveMt5Profile, setConnectModalOpen]);
 
@@ -184,10 +176,30 @@ export function useBootSplash() {
   }, [visible, previewMode, startAutoBoot]);
 
   useEffect(() => {
+    useUpdateStore.getState().setSplashActive(visible && !previewMode);
+  }, [visible, previewMode]);
+
+  useEffect(() => {
+    if (!isTauriRuntime() || previewMode || windowExpandedRef.current) return;
+    if (!visible) {
+      windowExpandedRef.current = true;
+      void setNativeWindowMode('terminal');
+    } else if (stage === 'locate') {
+      void setNativeWindowMode('splash_locate');
+    }
+  }, [visible, previewMode, stage]);
+
+  useEffect(() => {
     if (!visible || previewMode) return;
     if (bridge.connected) {
       setStage('ready');
-      const timer = window.setTimeout(() => setVisible(false), 520);
+      const timer = window.setTimeout(() => {
+        if (!windowExpandedRef.current) {
+          windowExpandedRef.current = true;
+          void setNativeWindowMode('terminal');
+        }
+        setVisible(false);
+      }, 520);
       return () => window.clearTimeout(timer);
     }
     if (bridge.supervisorState === 'ERROR' && bridge.supervisorError) {
@@ -221,7 +233,7 @@ export function useBootSplash() {
     clearPreviewTimers();
     setStage(next);
     if (next === 'locate' && locatedTerminals.length === 0) {
-      setScanNotice('Checked Program Files, MetaQuotes AppData, and Windows Registry — pick any MT5 folder to scan.');
+      setScanNotice(mt5ScanNotice());
     }
   }, [clearPreviewTimers, locatedTerminals.length]);
 
@@ -231,7 +243,6 @@ export function useBootSplash() {
     isUpdating: !previewMode && bridge.supervisorState === 'UPDATING',
     startAutoBoot, runPreviewSequence, selectPreviewStage, dismiss,
     browseMt5Folder, scanManualFolder, selectLocatedTerminal,
-    openSwitchAccount: () => { dismiss(); setConnectModalOpen(true); },
     showMt5Window: () => { void mt5Client.showMt5Window(); },
   };
 }

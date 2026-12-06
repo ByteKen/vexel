@@ -1,4 +1,4 @@
-import { ArrowRightLeft, ExternalLink, EyeOff, Power, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, ExternalLink, EyeOff, Pencil, Play, Power, Trash2 } from 'lucide-react';
 import { StatusDot } from '@/components/ui/status-dot';
 import { formatMoney } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
@@ -16,6 +16,7 @@ interface SavedAccountsListProps {
   onHideMt5: () => void;
   onDisconnect: () => void;
   onSwitchAccount: (account: SavedMt5Account) => void;
+  onEditAccount: (account: SavedMt5Account) => void;
   onRemoveAccount: (account: SavedMt5Account) => void;
 }
 
@@ -30,12 +31,15 @@ export function SavedAccountsList({
   onHideMt5,
   onDisconnect,
   onSwitchAccount,
+  onEditAccount,
   onRemoveAccount,
 }: SavedAccountsListProps) {
   const isSameAsLive = (a: SavedMt5Account) =>
     bridge.connected &&
     a.login === activeLogin &&
     a.server.toLowerCase() === bridge.serverName.toLowerCase();
+  const hasInactive = accounts.some((a) => !isSameAsLive(a));
+  const hintLabel = !hasInactive ? null : bridge.connected ? '1-click switch' : '1-click connect';
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -80,7 +84,7 @@ export function SavedAccountsList({
               onClick={onHideMt5}
               className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-surface px-2 text-[9.5px] text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
             >
-              <EyeOff className="h-2.5 w-2.5" /> Hide from taskbar
+              <EyeOff className="h-2.5 w-2.5" /> Hide MT5
             </button>
           </div>
         </div>
@@ -90,17 +94,18 @@ export function SavedAccountsList({
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
             <span>Saved Accounts ({accounts.length})</span>
-            <span className="font-normal normal-case tracking-normal">1-click switch</span>
+            {hintLabel && <span className="font-normal normal-case tracking-normal">{hintLabel}</span>}
           </div>
-          <div className="max-h-[156px] divide-y divide-line-muted overflow-y-auto rounded-[5px] border border-line bg-surface-deep">
-            {accounts.map((acct) => {
+          <div className="max-h-[196px] divide-y divide-line-muted overflow-y-auto rounded-[5px] border border-line bg-surface-deep">
+            {accounts.map((acct, index) => {
               const live = isSameAsLive(acct);
               const isSwitching = switchingKey === acct.key;
+              const isPrimaryReconnect = !bridge.connected && index === 0;
               return (
                 <div
                   key={acct.key}
                   className={cn(
-                    'group flex items-center justify-between gap-2 px-2.5 py-2 text-[10.5px]',
+                    'group flex items-center justify-between gap-2 px-3 py-2.5 text-[10.5px] transition-colors',
                     live ? 'bg-white/[0.04]' : 'hover:bg-hover/60',
                   )}
                 >
@@ -111,7 +116,7 @@ export function SavedAccountsList({
                       <div className="truncate font-sans text-[9.5px] text-ink-muted">{acct.server}</div>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     {live ? (
                       <span className="rounded-[3px] border border-bull/40 bg-bull/14 px-1.5 py-0.5 font-num text-[8.5px] font-semibold text-bull-bright">
                         ACTIVE
@@ -122,10 +127,31 @@ export function SavedAccountsList({
                           type="button"
                           disabled={busy}
                           onClick={() => onSwitchAccount(acct)}
-                          className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-elevated px-2 text-[9.5px] font-medium text-ink transition-colors hover:border-white/50 hover:bg-white hover:text-black disabled:opacity-40 cursor-pointer"
+                          className={cn(
+                            'inline-flex h-[26px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[10px] font-semibold transition-colors disabled:opacity-40 cursor-pointer',
+                            isPrimaryReconnect
+                              ? 'border-white bg-white text-black hover:bg-neutral-200'
+                              : 'border-line bg-elevated font-medium text-ink hover:border-white/50 hover:bg-white hover:text-black',
+                          )}
                         >
-                          <ArrowRightLeft className="h-2.5 w-2.5" />
-                          {isSwitching ? 'Switching…' : bridge.connected ? 'Switch' : 'Connect'}
+                          {bridge.connected ? (
+                            <ArrowRightLeft className="h-2.5 w-2.5" />
+                          ) : (
+                            <Play className="h-2.5 w-2.5 fill-current" />
+                          )}
+                          {isSwitching
+                            ? (bridge.connected ? 'Switching…' : 'Connecting…')
+                            : (bridge.connected ? 'Switch' : 'Connect')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`Edit account ${acct.login}`}
+                          title="Edit password or connection settings"
+                          onClick={() => onEditAccount(acct)}
+                          className="flex h-[26px] w-[24px] items-center justify-center rounded-[3px] text-ink-muted opacity-55 transition-opacity hover:text-ink group-hover:opacity-100 cursor-pointer"
+                        >
+                          <Pencil className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
@@ -133,7 +159,7 @@ export function SavedAccountsList({
                           aria-label={`Remove account ${acct.login}`}
                           title="Forget account & delete vaulted password"
                           onClick={() => onRemoveAccount(acct)}
-                          className="flex h-[22px] w-[22px] items-center justify-center rounded-[3px] text-ink-muted opacity-60 transition-opacity hover:text-bear-bright group-hover:opacity-100 cursor-pointer"
+                          className="flex h-[26px] w-[24px] items-center justify-center rounded-[3px] text-ink-muted opacity-55 transition-opacity hover:text-bear-bright group-hover:opacity-100 cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>

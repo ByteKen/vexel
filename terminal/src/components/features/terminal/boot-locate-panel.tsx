@@ -1,4 +1,5 @@
 import { ArrowRight, Check, FolderSearch, Loader2, Play, Search } from 'lucide-react';
+import { mt5PathPlaceholder } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import type { Mt5TerminalInfo } from '@/lib/market/market.types';
 
@@ -54,7 +55,7 @@ export function BootLocatePanel({
           type="text"
           value={manualPath}
           onChange={(e) => onManualPathChange(e.target.value)}
-          placeholder="Or paste folder path, e.g. D:\Trading\MetaTrader 5"
+          placeholder={mt5PathPlaceholder()}
           aria-label="MetaTrader 5 folder path"
           className="h-[32px] min-w-[200px] flex-1 rounded-[4px] border border-line bg-surface-deep px-2.5 font-num text-[11px] text-ink placeholder:font-sans placeholder:text-ink-muted outline-none focus:border-line-focus"
         />

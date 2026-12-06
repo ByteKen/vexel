@@ -39,34 +39,33 @@ export function BrokerServerCombobox({
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [open]);
 
-  // Show all options when opening an already-selected value; filter actively while typing
+  // Show all detected options when opening an already-selected value; filter actively while typing
   const filterText = open && query === value ? '' : query;
-  const { detected, directory } = useMemo(
+  const detected = useMemo(
     () => buildServerSuggestions(detectedServers, filterText),
     [detectedServers, filterText],
   );
-  const flat = useMemo(() => [...detected, ...directory], [detected, directory]);
   const isDetectedValue = useMemo(
     () => detectedServers.some((s) => s.toLowerCase() === value.trim().toLowerCase()),
     [detectedServers, value],
   );
 
   const trimmedQuery = query.trim();
-  const hasExactMatch = flat.some((o) => o.server.toLowerCase() === trimmedQuery.toLowerCase());
+  const hasExactMatch = detected.some((o) => o.server.toLowerCase() === trimmedQuery.toLowerCase());
   const selectServer = (server: string) => { onChange(server); setQuery(server); setOpen(false); };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) { setOpen(true); setActiveIdx(0); return; }
-      setActiveIdx((i) => (flat.length === 0 ? 0 : (i + 1) % flat.length));
+      setActiveIdx((i) => (detected.length === 0 ? 0 : (i + 1) % detected.length));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) { setOpen(true); return; }
-      setActiveIdx((i) => (flat.length === 0 ? 0 : (i - 1 + flat.length) % flat.length));
+      setActiveIdx((i) => (detected.length === 0 ? 0 : (i - 1 + detected.length) % detected.length));
     } else if (e.key === 'Enter' && open) {
       e.preventDefault();
-      const picked = flat[activeIdx];
+      const picked = detected[activeIdx];
       if (picked) selectServer(picked.server);
       else if (trimmedQuery) selectServer(trimmedQuery);
     } else if (e.key === 'Escape' && open) {
@@ -93,7 +92,7 @@ export function BrokerServerCombobox({
           role="combobox"
           aria-expanded={open}
           aria-autocomplete="list"
-          placeholder="Search broker or server (e.g. XM, FTMO, IC Markets)…"
+          placeholder="Select MT5 server or type exact server name…"
           value={query}
           onFocus={() => { setOpen(true); setActiveIdx(0); }}
           onChange={(e) => { setQuery(e.target.value); onChange(e.target.value); setOpen(true); setActiveIdx(0); }}
@@ -128,18 +127,24 @@ export function BrokerServerCombobox({
               </button>
             )}
 
-            {detected.length > 0 && (
+            {detected.length > 0 ? (
               <ServerGroup
-                title="Detected from your MT5" items={detected} offset={0} value={value} activeIdx={activeIdx}
+                title="Detected from your MT5" items={detected} value={value} activeIdx={activeIdx}
                 onHover={setActiveIdx} onPick={selectServer} onRefresh={onRefresh} refreshLabel="Rescan" refreshing={refreshing}
               />
-            )}
-            {directory.length > 0 && (
-              <ServerGroup
-                title="Popular Brokers" items={directory} offset={detected.length} value={value} activeIdx={activeIdx}
-                onHover={setActiveIdx} onPick={selectServer}
-                onRefresh={detected.length === 0 ? onRefresh : undefined} refreshLabel="Scan MT5" refreshing={refreshing}
-              />
+            ) : (
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[10px] text-ink-muted">
+                <span>
+                  {detectedServers.length === 0
+                    ? 'No servers found in your MT5 yet — add your broker in MT5 or type the exact name.'
+                    : 'No detected MT5 servers match that filter.'}
+                </span>
+                {onRefresh && (
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); onRefresh(); }} className="inline-flex shrink-0 items-center gap-1 text-[9px] text-ink-secondary hover:text-ink cursor-pointer">
+                    <RefreshCw className={`h-2.5 w-2.5 ${refreshing ? 'animate-spin' : ''}`} /> Rescan
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -158,9 +163,9 @@ export function BrokerServerCombobox({
 }
 
 function ServerGroup({
-  title, items, offset, value, activeIdx, onHover, onPick, onRefresh, refreshLabel, refreshing,
+  title, items, value, activeIdx, onHover, onPick, onRefresh, refreshLabel, refreshing,
 }: {
-  title: string; items: BrokerServerOption[]; offset: number; value: string; activeIdx: number;
+  title: string; items: BrokerServerOption[]; value: string; activeIdx: number;
   onHover: (idx: number) => void; onPick: (server: string) => void;
   onRefresh?: () => void; refreshLabel: string; refreshing: boolean;
 }) {
@@ -174,19 +179,18 @@ function ServerGroup({
           </button>
         )}
       </div>
-      {items.map((opt, i) => {
-        const idx = offset + i;
+      {items.map((opt, idx) => {
         const selected = opt.server.toLowerCase() === value.trim().toLowerCase();
         return (
           <button
-            key={`${title}-${opt.server}`} type="button" role="option" aria-selected={selected}
+            key={opt.server} type="button" role="option" aria-selected={selected}
             onMouseEnter={() => onHover(idx)} onMouseDown={(e) => { e.preventDefault(); onPick(opt.server); }}
             className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
               idx === activeIdx ? 'bg-hover text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink'
             }`}
           >
             <span className="flex min-w-0 items-center gap-1.5">
-              {opt.detected && <StatusDot tone="bull" />}
+              <StatusDot tone="bull" />
               <span className="truncate font-num text-[11px] text-ink">{opt.server}</span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5 text-[9.5px] text-ink-muted">

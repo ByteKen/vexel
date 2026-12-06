@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Eye, EyeOff, FolderSearch, Lock } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, FolderSearch, Lock } from 'lucide-react';
+import { credentialVaultName } from '@/lib/platform';
 import { BrokerServerCombobox } from './broker-server-combobox';
 import { Mt5AdvancedSection } from './mt5-advanced-section';
 import type { Mt5AccountProfile, Mt5TerminalInfo } from '@/lib/market/market.types';
@@ -13,6 +14,7 @@ interface Mt5AccountFormViewProps {
   scanning: boolean;
   busy: boolean;
   submitLabel: string;
+  canGoBack?: boolean;
   loginInputRef: React.RefObject<HTMLInputElement | null>;
   serverInputRef: React.RefObject<HTMLInputElement | null>;
   onPatch: (patch: Partial<Mt5AccountProfile>) => void;
@@ -33,6 +35,7 @@ export function Mt5AccountFormView({
   scanning,
   busy,
   submitLabel,
+  canGoBack = false,
   loginInputRef,
   serverInputRef,
   onPatch,
@@ -45,9 +48,10 @@ export function Mt5AccountFormView({
 }: Mt5AccountFormViewProps) {
   const [showPwd, setShowPwd] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const vaultName = credentialVaultName();
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-3 border-t border-line-muted pt-3 first:border-t-0 first:pt-0">
+    <form onSubmit={onSubmit} className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2.5">
         <label className="flex flex-col gap-1">
           <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Login ID</span>
@@ -55,7 +59,7 @@ export function Mt5AccountFormView({
             ref={loginInputRef}
             type="text"
             inputMode="numeric"
-            placeholder="e.g. 99509660"
+            placeholder="e.g. 10000001"
             value={form.login}
             onChange={(e) => onPatch({ login: e.target.value })}
             className="h-[34px] rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11.5px] text-ink placeholder:font-sans placeholder:text-[11px] placeholder:text-ink-muted outline-none focus:border-line-focus"
@@ -116,9 +120,9 @@ export function Mt5AccountFormView({
         onBrowseFolder={onBrowseFolder}
       />
 
-      <div className="mt-0.5 flex items-center justify-between gap-2">
+      <div className="mt-0.5 flex items-center justify-between gap-2 border-t border-line-muted pt-3">
         <span
-          title="Passwords are encrypted in Windows Credential Manager. Temp INI is stripped after login."
+          title={`Passwords are encrypted in ${vaultName}. Temp INI is shredded after login.`}
           className="inline-flex items-center gap-1 text-[9.5px] text-ink-muted"
         >
           <Lock className="h-3 w-3" /> Vault encrypted
@@ -127,9 +131,9 @@ export function Mt5AccountFormView({
           <button
             type="button"
             onClick={onCancel}
-            className="h-[32px] rounded-[4px] border border-line bg-elevated px-3 text-[11px] font-medium text-ink-secondary hover:text-ink cursor-pointer"
+            className="inline-flex h-[32px] items-center gap-1 rounded-[4px] border border-line bg-elevated px-3 text-[11px] font-medium text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
           >
-            Cancel
+            {canGoBack ? <><ArrowLeft className="h-3 w-3" /> Back</> : 'Cancel'}
           </button>
           <button
             type="submit"

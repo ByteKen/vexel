@@ -5,8 +5,10 @@ import { ChartView } from '@/components/features/chart/chart-view';
 import { DrawingRailView } from '@/components/features/drawing-rail/drawing-rail-view';
 import { TradeDockView } from '@/components/features/trade-dock/trade-dock-view';
 import { PanelResizer } from '@/components/ui/panel-resizer';
+import { getSymbolSpec } from '@/constants/symbols';
 import { tickBus } from '@/lib/market/tick-bus';
 import { loadTicketLots } from '@/lib/risk/ticket-storage';
+import { useAlertStore } from '@/stores/alert-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { TerminalHeader } from './terminal-header';
@@ -34,9 +36,21 @@ export function TerminalScreen() {
         return;
       }
 
+      if ((event.metaKey || event.ctrlKey) && event.key === ',') {
+        event.preventDefault();
+        const store = useWorkspaceStore.getState();
+        if (store.settingsModalOpen) store.closeSettingsModal();
+        else store.openSettingsModal();
+        return;
+      }
+
       if (event.key === 'Escape') {
         const store = useWorkspaceStore.getState();
-        if (store.commandPaletteOpen) store.setCommandPaletteOpen(false);
+        const alerts = useAlertStore.getState();
+        if (alerts.modal) alerts.closeModal();
+        else if (alerts.panelOpen) alerts.setPanelOpen(false);
+        else if (store.commandPaletteOpen) store.setCommandPaletteOpen(false);
+        else if (store.settingsModalOpen) store.closeSettingsModal();
         else if (store.historyModalOpen) store.setHistoryModalOpen(false);
         else if (store.connectModalOpen) store.setConnectModalOpen(false);
         else if (store.activeTool !== 'crosshair') store.setActiveTool('crosshair');
@@ -108,6 +122,15 @@ export function TerminalScreen() {
       }
 
       if (event.altKey) {
+        const lower = event.key.toLowerCase();
+        if (lower === 'a') {
+          event.preventDefault();
+          const sym = useWorkspaceStore.getState().symbol;
+          const spec = getSymbolSpec(sym);
+          const live = tickBus.getLatest(sym)?.bid ?? 0;
+          useAlertStore.getState().openCreateAlert(sym, live, spec.precision, live > 0 ? live : null);
+          return;
+        }
         const keyMap: Record<string, DrawingToolId> = {
           t: 'trendline',
           h: 'horizontal',

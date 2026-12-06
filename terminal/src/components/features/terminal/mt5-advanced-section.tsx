@@ -1,5 +1,6 @@
 import { ChevronRight, FolderSearch } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { isWindowsDesktop } from '@/lib/platform';
 import type { Mt5AccountProfile, Mt5TerminalInfo, TransportKind } from '@/lib/market/market.types';
 
 const TRANSPORTS: { id: TransportKind; label: string }[] = [
@@ -24,6 +25,9 @@ export function Mt5AdvancedSection({
   onPatch,
   onBrowseFolder,
 }: Mt5AdvancedSectionProps) {
+  const isWin = isWindowsDesktop();
+  const effectiveTransport: TransportKind = isWin ? form.transport : 'LOCAL_TCP';
+
   return (
     <div className="rounded-[4px] border border-line bg-surface-deep">
       <button
@@ -36,8 +40,7 @@ export function Mt5AdvancedSection({
           Advanced
         </span>
         <span className="font-num text-[9.5px] text-ink-muted">
-          {form.transport === 'NAMED_PIPE' ? 'Named Pipe' : 'Local TCP'}
-          {form.autoStartOnBoot ? ' · Auto-start' : ''}
+          {effectiveTransport === 'NAMED_PIPE' ? 'Named Pipe' : 'Local TCP'}
           {form.isolatedPortable ? ' · Portable' : ''}
         </span>
       </button>
@@ -46,8 +49,13 @@ export function Mt5AdvancedSection({
         <div className="flex flex-col gap-2.5 border-t border-line px-2.5 py-2.5 text-[10.5px]">
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                 MT5 Terminal
+                {form.isolatedPortable && (
+                  <span className="rounded-[2px] border border-line bg-elevated px-1 py-0.2 font-num text-[8px] font-normal normal-case tracking-normal text-ink-secondary">
+                    portable
+                  </span>
+                )}
               </span>
               {onBrowseFolder && (
                 <button
@@ -82,37 +90,29 @@ export function Mt5AdvancedSection({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-ink-secondary">Bridge transport</span>
-            <SegmentedTabs
-              items={TRANSPORTS}
-              value={form.transport}
-              onChange={(transport) => onPatch({ transport })}
-              layoutGroup="mt5-transport"
-              variant="pill"
-              itemClassName="text-[10px] px-2"
-            />
+            <div className="min-w-0">
+              <div className="text-[10px] text-ink-secondary">Bridge transport</div>
+              <div className="text-[9px] text-ink-muted">
+                {effectiveTransport === 'NAMED_PIPE'
+                  ? 'Fastest local IPC (auto-falls back to TCP)'
+                  : '127.0.0.1:7410 · no DLL imports'}
+              </div>
+            </div>
+            {isWin ? (
+              <SegmentedTabs
+                items={TRANSPORTS}
+                value={form.transport}
+                onChange={(transport) => onPatch({ transport })}
+                layoutGroup="mt5-transport"
+                variant="pill"
+                itemClassName="text-[10px] px-2"
+              />
+            ) : (
+              <span className="shrink-0 rounded-[3px] border border-line bg-elevated px-2 py-0.5 font-num text-[9.5px] text-ink-secondary">
+                Local TCP
+              </span>
+            )}
           </div>
-
-          <label className="flex items-center justify-between gap-2 text-[10px] cursor-pointer">
-            <span className="text-ink-secondary">Start on Windows boot</span>
-            <input
-              type="checkbox"
-              checked={form.autoStartOnBoot}
-              onChange={(e) => onPatch({ autoStartOnBoot: e.target.checked })}
-              className="h-3.5 w-3.5 accent-white"
-            />
-          </label>
-          <label className="flex items-center justify-between gap-2 text-[10px] cursor-pointer">
-            <span className="text-ink-secondary">
-              Isolate in <code className="font-num text-[9.5px]">/portable</code> worker
-            </span>
-            <input
-              type="checkbox"
-              checked={form.isolatedPortable}
-              onChange={(e) => onPatch({ isolatedPortable: e.target.checked })}
-              className="h-3.5 w-3.5 accent-white"
-            />
-          </label>
         </div>
       )}
     </div>

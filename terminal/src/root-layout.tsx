@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AlertModal } from '@/components/features/alerts/alert-modal';
+import { AlertToastStack } from '@/components/features/alerts/alert-toast-stack';
 import { HistoryCalendarModal } from '@/components/features/blotter/history-calendar-modal';
-import { BridgeStudioScreen } from '@/components/features/bridge-studio/bridge-studio-screen';
+import { JournalModal } from '@/components/features/journal/journal-modal';
+import { SettingsModal } from '@/components/features/settings/settings-modal';
 import { BootSplashOverlay } from '@/components/features/terminal/boot-splash-overlay';
 import { CommandPaletteModal } from '@/components/features/terminal/command-palette-modal';
 import { ConnectMt5Modal } from '@/components/features/terminal/connect-mt5-modal';
 import { TerminalScreen } from '@/components/features/terminal/terminal-screen';
+import { UpdateChangelogModal } from '@/components/features/terminal/update-changelog-modal';
 import { useAgentBridge } from '@/hooks/use-agent-bridge';
+import { useAlertEngine } from '@/hooks/use-alert-engine';
 import { useMarketStream } from '@/hooks/use-market-stream';
 import { isTauriRuntime, mt5Client } from '@/lib/bridge/mt5-client';
 import { saveWorkspacePrefs } from '@/lib/persistence/chart-state-storage';
@@ -21,18 +26,21 @@ import {
 } from '@/lib/persistence/ui-scale-storage';
 import { workspaceStorage } from '@/lib/persistence/workspace-storage';
 import { useDrawingStore } from '@/stores/drawing-state';
+import { useUpdateStore } from '@/stores/update-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 
-const VIEW_TRANSITION = { duration: 0.16, ease: [0.22, 1, 0.36, 1] as const };
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
+]);
 
 export function RootLayout() {
-  const view = useWorkspaceStore((s) => s.view);
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const [scaleToast, setScaleToast] = useState<string | null>(null);
 
   useMarketStream(symbol, timeframe);
   useAgentBridge(symbol, timeframe);
+  useAlertEngine();
 
   useEffect(() => {
     let toastTimer: number | null = null;
@@ -54,16 +62,27 @@ export function RootLayout() {
         e.preventDefault(); applyUiScale(UI_SCALE_DEFAULT);
       }
     };
+    const onContextMenu = (e: MouseEvent) => {
+      if (!e.defaultPrevented && !isEditableContextTarget(e.target)) {
+        e.preventDefault();
+      }
+    };
     window.addEventListener('keydown', onZoomKey);
+    window.addEventListener('contextmenu', onContextMenu);
     return () => {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       unsubScale();
       window.removeEventListener('keydown', onZoomKey);
+      window.removeEventListener('contextmenu', onContextMenu);
     };
   }, []);
 
   useEffect(() => {
     void mt5Client.setCloseToTray(loadCloseToTray()).catch(() => {});
+    const updates = useUpdateStore.getState();
+    void updates.initRuntimeVersions().then(() => {
+      if (isTauriRuntime()) void useUpdateStore.getState().checkForUpdates('boot');
+    });
     void workspaceStorage.load().then((snap) => {
       useDrawingStore.getState().hydrate(snap?.drawings);
       if (snap) {
@@ -99,35 +118,16 @@ export function RootLayout() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="h-screen w-screen overflow-hidden bg-surface text-ink">
-        <AnimatePresence mode="wait" initial={false}>
-          {view === 'terminal' ? (
-            <motion.div
-              key="terminal"
-              initial={{ opacity: 0.94 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0.94 }}
-              transition={VIEW_TRANSITION}
-              className="h-full w-full"
-            >
-              <TerminalScreen />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="bridge-studio"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 4 }}
-              transition={VIEW_TRANSITION}
-              className="h-full w-full"
-            >
-              <BridgeStudioScreen />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <TerminalScreen />
 
         <ConnectMt5Modal />
         <CommandPaletteModal />
+        <SettingsModal />
         <HistoryCalendarModal />
+        <JournalModal />
+        <AlertModal />
+        <AlertToastStack />
+        <UpdateChangelogModal />
         <BootSplashOverlay />
 
         <AnimatePresence>
@@ -146,4 +146,13 @@ export function RootLayout() {
       </div>
     </MotionConfig>
   );
+}
+
+function isEditableContextTarget(target: EventTarget | null): boolean {
+  const el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+  const editable = el?.closest('textarea, input, [contenteditable]');
+  if (!editable) return false;
+  if (editable instanceof HTMLTextAreaElement) return !editable.disabled;
+  if (editable instanceof HTMLInputElement) return !editable.disabled && !NON_TEXT_INPUT_TYPES.has(editable.type);
+  return editable instanceof HTMLElement && editable.isContentEditable;
 }
