@@ -52,7 +52,6 @@ export function BlotterView() {
   const moveToBe = useWorkspaceStore((s) => s.movePositionToBreakeven);
   const closePosition = useWorkspaceStore((s) => s.closePosition);
   const cancelPending = useWorkspaceStore((s) => s.cancelPendingOrder);
-  const addJournalEntry = useWorkspaceStore((s) => s.addJournalEntry);
   const deleteJournalEntry = useWorkspaceStore((s) => s.deleteJournalEntry);
   const pinnedCount = useDrawingStore((s) => s.drawings.filter((d) => d.pinnedToAgent).length);
   const todayHighNews = useEconomicCalendarStore((s) => s.todayHighCount);
@@ -205,7 +204,6 @@ export function BlotterView() {
               symbol={symbol}
               timeframe={timeframe}
               pinnedCount={pinnedCount}
-              onAdd={addJournalEntry}
               onDelete={deleteJournalEntry}
             />
           )}

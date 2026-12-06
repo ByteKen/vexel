@@ -111,7 +111,11 @@ export const workspaceStorage = {
 
   async saveJournalEntry(entry: JournalEntry, allJournal: JournalEntry[]): Promise<void> {
     const cur = readLocal() ?? { drawings: [], history: [], journal: [] };
-    writeLocal({ ...cur, journal: allJournal });
+    // In Tauri mode SQLite holds full PNG screenshots; strip them from localStorage mirror to avoid 5MB quota errors
+    const localJournal = isTauriRuntime()
+      ? allJournal.map((item) => (item.screenshotDataUrl ? { ...item, screenshotDataUrl: undefined } : item))
+      : allJournal;
+    writeLocal({ ...cur, journal: localJournal });
     if (isTauriRuntime()) {
       await tauriInvoke('upsert_journal_entry', { entry }).catch(() => {});
     }

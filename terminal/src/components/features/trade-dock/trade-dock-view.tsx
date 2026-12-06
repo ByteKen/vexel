@@ -6,6 +6,7 @@ import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { MiniWatchlistCard } from './mini-watchlist-card';
 import { OrderTicketCard } from './order-ticket-card';
+import { TradeChecklistCard } from './trade-checklist-card';
 import { TradeGuardsCard } from './trade-guards-card';
 import type { SegmentedTabItem } from '@/components/ui/segmented-tabs';
 import type { RightDockTab } from '@/lib/market/market.types';
@@ -50,6 +51,8 @@ export function TradeDockView() {
               <OrderTicketCard />
               <div className="mx-3 h-px shrink-0 bg-line" />
               <TradeGuardsCard />
+              <div className="mx-3 h-px shrink-0 bg-line" />
+              <TradeChecklistCard />
             </motion.div>
           )}
 

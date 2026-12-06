@@ -1,3 +1,4 @@
+import { useChartAppearanceStore } from '@/stores/chart-appearance-state';
 import type { IChartApi } from 'lightweight-charts';
 import type { SymbolCode, Timeframe } from '@/lib/market/market.types';
 
@@ -34,7 +35,9 @@ export function renderChartPng(
   timeframe: Timeframe,
 ): CapturedChartPng | null {
   try {
-    const raw = chart.takeScreenshot();
+    // addTopLayer=true includes zOrder:'top' ISeriesPrimitive layers (drawings, live price badge, volume label);
+    // includeCrosshair=false keeps the snapshot free of transient cursor lines.
+    const raw = chart.takeScreenshot(true, false);
     const w = raw.width;
     const h = raw.height;
     if (w <= 0 || h <= 0) return null;
@@ -45,19 +48,26 @@ export function renderChartPng(
     const ctx = out.getContext('2d');
     if (!ctx) return null;
 
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#202020');
-    grad.addColorStop(1, '#121212');
-    ctx.fillStyle = grad;
+    const appearance = useChartAppearanceStore.getState().appearance;
+    if (appearance.bgType === 'solid') {
+      ctx.fillStyle = appearance.bgTop;
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, appearance.bgTop);
+      grad.addColorStop(1, appearance.bgBottom);
+      ctx.fillStyle = grad;
+    }
     ctx.fillRect(0, 0, w, h);
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    ctx.font = `600 ${Math.round(Math.min(w, h) * 0.09)}px Inter, system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${symbol}, ${timeframe.replace('m', '')}`, w / 2, h / 2);
-    ctx.restore();
+    if (appearance.showWatermark) {
+      ctx.save();
+      ctx.fillStyle = appearance.watermarkColor;
+      ctx.font = `600 ${Math.round(Math.min(w, h) * 0.09)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${symbol}, ${timeframe.replace('m', '')}`, w / 2, h / 2);
+      ctx.restore();
+    }
 
     ctx.drawImage(raw, 0, 0);
 

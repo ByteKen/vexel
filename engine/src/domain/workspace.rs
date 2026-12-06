@@ -39,6 +39,14 @@ pub struct JournalEntryRecord {
     pub note: String,
     pub pinned_drawings: i64,
     pub created_at_utc: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub outcome: Option<String>,
+    #[serde(default)]
+    pub screenshot_data_url: Option<String>,
+    #[serde(default)]
+    pub updated_at_utc: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

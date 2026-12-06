@@ -35,5 +35,9 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     bias TEXT NOT NULL,
     note TEXT NOT NULL,
     pinned_drawings INTEGER NOT NULL DEFAULT 0,
-    created_at_utc TEXT NOT NULL
+    created_at_utc TEXT NOT NULL,
+    title TEXT,
+    outcome TEXT,
+    screenshot_data_url TEXT,
+    updated_at_utc TEXT
 );

@@ -1,9 +1,12 @@
 import { BookOpen, Calendar, TrendingDown, TrendingUp } from 'lucide-react';
+import { JournalOutcomeBadge } from '@/components/features/journal/journal-badges';
 import { SymbolIcon } from '@/components/shared/symbol-icon';
 import { getSymbolSpec } from '@/constants/symbols';
 import { formatCompactSignedMoney, formatTradeTimestamp } from '@/lib/history/performance-calendar-utils';
 import { formatPrice, formatRMultiple, formatSignedMoney } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
+import { useJournalModalStore } from '@/stores/journal-modal-state';
+import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { JournalEntry, TradeHistoryRecord } from '@/lib/drawings/drawing.types';
 import type { DaySummaryRef } from '@/lib/history/performance-calendar-utils';
 
@@ -169,16 +172,35 @@ export function HistoryDayDetailPanel({
                 </div>
                 <div className="space-y-1.5">
                   {dayJournal.map((j) => (
-                    <div key={j.id} className="rounded-[4px] border border-line-muted bg-surface px-2.5 py-1.5 text-[10px]">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-ink">{j.symbol}</span>
-                        <span className="rounded-[2px] border border-line bg-elevated px-1 font-num text-[8.5px] text-ink">
-                          {j.grade}
-                        </span>
-                        <span className="text-[9.5px] text-ink-muted">{j.tag}</span>
+                    <button
+                      key={j.id}
+                      type="button"
+                      onClick={() => {
+                        useWorkspaceStore.getState().setHistoryModalOpen(false);
+                        useJournalModalStore.getState().openEntry(j.id);
+                      }}
+                      className="block w-full rounded-[4px] border border-line-muted bg-surface px-2.5 py-2 text-left text-[10px] transition-colors hover:border-line-focus hover:bg-hover/40 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="font-semibold text-ink">{j.symbol}</span>
+                          <span className="rounded-[2px] border border-line bg-elevated px-1 font-num text-[8.5px] text-ink">
+                            {j.grade}
+                          </span>
+                          <span className="truncate text-[9.5px] text-ink-muted">{j.tag}</span>
+                        </div>
+                        <JournalOutcomeBadge outcome={j.outcome} />
                       </div>
-                      <p className="mt-1 text-ink-secondary">{j.note}</p>
-                    </div>
+                      {j.screenshotDataUrl && (
+                        <img
+                          src={j.screenshotDataUrl}
+                          alt={`${j.symbol} journal screenshot`}
+                          className="mt-1.5 h-[76px] w-full rounded-[3px] border border-line bg-black object-cover"
+                        />
+                      )}
+                      {j.title?.trim() && <div className="mt-1 font-medium text-ink">{j.title.trim()}</div>}
+                      <p className="mt-0.5 line-clamp-2 text-ink-secondary">{j.note}</p>
+                    </button>
                   ))}
                 </div>
               </div>
