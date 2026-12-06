@@ -12,6 +12,7 @@ export type EconWeekKey = 'this' | 'next';
 
 interface WeekBucket {
   events: EconomicCalendarEvent[];
+  source: string;
   fetchedAtMs: number;
   notice: string | null;
   error: string | null;
@@ -44,6 +45,7 @@ function seedBucket(week: EconWeekKey): WeekBucket {
   const cached = loadCachedEconCalendar(week);
   return {
     events: cached?.events ?? [],
+    source: cached?.source ?? 'MT5 Calendar',
     fetchedAtMs: cached?.fetchedAtMs ?? 0,
     notice: null,
     error: null,
@@ -105,6 +107,7 @@ export const useEconomicCalendarStore = create<EconomicCalendarStore>((set, get)
             ...s.weeks,
             [week]: {
               events: res.events,
+              source: res.source || 'MT5 Calendar',
               fetchedAtMs: res.fetchedAtMs,
               notice: res.notice,
               error: null,

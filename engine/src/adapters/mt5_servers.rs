@@ -5,7 +5,10 @@ use crate::adapters::mt5_discovery::read_mt5_text_file;
 
 const MAX_DETECTED_SERVERS: usize = 120;
 const MAX_DAT_BYTES: u64 = 16 * 1024 * 1024;
-const IGNORED_BASE_DIRS: &[&str] = &["default", "custom", "logs", "cache"];
+const IGNORED_BASE_DIRS: &[&str] = &[
+    "default", "custom", "logs", "cache", "signals", "calendar", "news", "mail",
+    "market", "community", "vps", "mql5", "temp", "tmp",
+];
 
 const SERVER_SUFFIX_HINTS: &[&str] = &[
     "demo", "live", "real", "mt5", "server", "trade", "trial", "ecn", "pro", "raw",
@@ -239,8 +242,8 @@ mod tests {
     #[test]
     fn extracts_servers_from_mt5_auth_logs() {
         let log = "\
-            0\t12:00:01\tNetwork\t'336328830': authorization on 'FTMO-Demo' failed (Invalid account)\n\
-            0\t12:01:12\tNetwork\t'99509660': authorized on 'XMGlobal-MT5 5' through Access Point\n";
+            0\t12:00:01\tNetwork\t'10000002': authorization on 'FTMO-Demo' failed (Invalid account)\n\
+            0\t12:01:12\tNetwork\t'10000001': authorized on 'XMGlobal-MT5 5' through Access Point\n";
         let found = extract_servers_from_log_text(log);
         assert_eq!(found, vec!["XMGlobal-MT5 5", "FTMO-Demo"]);
     }

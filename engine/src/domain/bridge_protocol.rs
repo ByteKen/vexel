@@ -6,8 +6,24 @@ use crate::domain::market::{
 use crate::domain::workspace::TradeHistoryRecord;
 
 pub const BRIDGE_PROTOCOL_VERSION: &str = "vexel.bridge.v1";
+pub const BUNDLED_EA_VERSION: &str = "1.45";
 pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\vexel-mt5-bridge";
 pub const DEFAULT_TCP_ADDR: &str = "127.0.0.1:7410";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EconomicCalendarEvent {
+    pub title: String,
+    pub country: String,
+    pub date: String,
+    pub impact: String,
+    #[serde(default)]
+    pub actual: String,
+    #[serde(default)]
+    pub forecast: String,
+    #[serde(default)]
+    pub previous: String,
+}
 
 /// Newline-delimited JSON messages sent from MQL5 `VexelBridge.mq5` to Rust.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -57,6 +73,11 @@ pub enum EaInboundMsg {
         symbol: String,
         timeframe: String,
         bars: Vec<Bar>,
+    },
+    CalendarRes {
+        req_id: String,
+        week: String,
+        events: Vec<EconomicCalendarEvent>,
     },
     OrderAck {
         req_id: String,
@@ -132,6 +153,12 @@ pub enum EaOutboundMsg {
         req_id: String,
         query: String,
         limit: u32,
+    },
+    CalendarReq {
+        req_id: String,
+        week: String,
+        from_time: i64,
+        to_time: i64,
     },
     Ping {
         seq: u64,

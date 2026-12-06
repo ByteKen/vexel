@@ -7,6 +7,7 @@ use crate::domain::supervisor::SupervisorState;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mt5LogSignal {
     AuthFailed(String),
+    BrokerOffline(String),
     LiveUpdate,
     EaLoaded,
     Authorized,
@@ -42,6 +43,12 @@ pub fn parse_mt5_log_line(line: &str) -> Option<Mt5LogSignal> {
     if lower.contains("authorization on") && lower.contains("failed") {
         let msg = line.split('\t').last().unwrap_or(line).trim().to_string();
         return Some(Mt5LogSignal::AuthFailed(msg));
+    }
+    if lower.contains("network")
+        && (lower.contains("no connection to ") || (lower.contains("connection to ") && lower.contains(" lost")))
+    {
+        let msg = line.split('\t').last().unwrap_or(line).trim().to_string();
+        return Some(Mt5LogSignal::BrokerOffline(msg));
     }
     if lower.contains("liveupdate") && lower.contains("start") {
         return Some(Mt5LogSignal::LiveUpdate);
@@ -90,6 +97,12 @@ pub fn apply_log_signal(
             *last_error = Some(msg.clone());
             changed.then_some(("WARN", msg))
         }
+        Mt5LogSignal::BrokerOffline(msg) => {
+            let formatted = format!("Broker offline: {msg}");
+            let changed = last_error.as_deref() != Some(formatted.as_str());
+            *last_error = Some(formatted);
+            changed.then(|| ("WARN", format!("MT5 broker network offline — {msg}")))
+        }
         Mt5LogSignal::LiveUpdate => {
             let changed = *state != SupervisorState::Updating;
             let msg = "MT5 is installing a LiveUpdate and restarting…".to_string();
@@ -98,7 +111,11 @@ pub fn apply_log_signal(
             changed.then_some(("INFO", msg))
         }
         Mt5LogSignal::Authorized => {
-            let was_blocked = matches!(*state, SupervisorState::Error | SupervisorState::Updating);
+            if *state == SupervisorState::Connected {
+                let was_offline = last_error.take().is_some();
+                return was_offline.then(|| ("INFO", "MT5 broker connection restored — live quotes resumed".into()));
+            }
+            let was_blocked = matches!(*state, SupervisorState::Error | SupervisorState::Updating) || last_error.is_some();
             *state = SupervisorState::WaitingHandshake;
             *last_error = None;
             was_blocked.then(|| ("INFO", "MT5 authorized — waiting for VexelBridge EA…".into()))
@@ -131,7 +148,7 @@ mod tests {
         let mut state = SupervisorState::WaitingHandshake;
         let mut err = None;
         let lines = [
-            "0\t10:42:00.165\tNetwork\t'336328830': authorization on XMGlobal-MT5 9 failed (Invalid account)",
+            "0\t10:42:00.165\tNetwork\t'10000002': authorization on XMGlobal-MT5 9 failed (Invalid account)",
             "0\t10:42:00.428\tExperts\texpert VexelBridge (XAUUSD,M15) loaded successfully",
         ];
         let emitted: Vec<_> = lines
@@ -158,9 +175,27 @@ mod tests {
         let dup = parse_mt5_log_line("0\t10:44:07.000\tLiveUpdate\tstart relaunch").unwrap();
         assert!(apply_log_signal(&mut state, &mut err, dup).is_none());
 
-        let ok = parse_mt5_log_line("0\t10:48:24.000\tNetwork\t'99509660': authorized on XMGlobal-MT5 5").unwrap();
+        let ok = parse_mt5_log_line("0\t10:48:24.000\tNetwork\t'10000001': authorized on XMGlobal-MT5 5").unwrap();
         assert_eq!(apply_log_signal(&mut state, &mut err, ok).unwrap().0, "INFO");
         assert_eq!(state, SupervisorState::WaitingHandshake);
+        assert!(err.is_none());
+    }
+
+    #[test]
+    fn broker_offline_while_connected_sets_warning_and_clears_on_reauth() {
+        let mut state = SupervisorState::Connected;
+        let mut err = None;
+
+        let lost = parse_mt5_log_line("IN\t2\t16:24:16.151\tNetwork\t'10000001': no connection to XMGlobal-MT5 5").unwrap();
+        let (lvl, _) = apply_log_signal(&mut state, &mut err, lost).expect("should emit warn");
+        assert_eq!(lvl, "WARN");
+        assert_eq!(state, SupervisorState::Connected);
+        assert!(err.as_deref().unwrap_or("").starts_with("Broker offline:"));
+
+        let reauth = parse_mt5_log_line("RH\t0\t16:29:27.074\tNetwork\t'10000001': authorized on XMGlobal-MT5 5").unwrap();
+        let (lvl2, _) = apply_log_signal(&mut state, &mut err, reauth).expect("should emit info");
+        assert_eq!(lvl2, "INFO");
+        assert_eq!(state, SupervisorState::Connected);
         assert!(err.is_none());
     }
 }

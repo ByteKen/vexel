@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot};
 use crate::domain::bridge_protocol::{
-    encode_frame, EaInboundMsg, EaOutboundMsg, BRIDGE_PROTOCOL_VERSION,
+    encode_frame, EaInboundMsg, EaOutboundMsg, EconomicCalendarEvent, BRIDGE_PROTOCOL_VERSION,
 };
 use crate::domain::market::{
     AccountSnapshot, ApiError, Bar, BrokerSymbolInfo, BrokerSymbolsCatalog, PendingOrder, Position,
@@ -56,6 +56,7 @@ pub struct Mt5BridgeServer {
     pending_orders: Mutex<HashMap<String, oneshot::Sender<OrderReply>>>,
     pending_history: Mutex<HashMap<String, oneshot::Sender<Vec<Bar>>>>,
     pending_symbols: Mutex<HashMap<String, oneshot::Sender<(u32, Vec<BrokerSymbolInfo>)>>>,
+    pending_calendar: Mutex<HashMap<String, oneshot::Sender<Vec<EconomicCalendarEvent>>>>,
     pending_pings: Mutex<HashMap<u64, Instant>>,
     seq: AtomicU64,
     ticks_window: AtomicU32,
@@ -93,6 +94,7 @@ impl Mt5BridgeServer {
         if let Ok(mut p) = self.pending_orders.lock() { p.clear(); }
         if let Ok(mut h) = self.pending_history.lock() { h.clear(); }
         if let Ok(mut s) = self.pending_symbols.lock() { s.clear(); }
+        if let Ok(mut c) = self.pending_calendar.lock() { c.clear(); }
         if let Ok(mut g) = self.pending_pings.lock() { g.clear(); }
         if let Ok(g) = self.on_disconnect.lock() { if let Some(cb) = g.as_ref() { cb(); } }
         self.emit("vexel://bridge-status", serde_json::json!({ "connected": false }));
@@ -106,6 +108,14 @@ impl Mt5BridgeServer {
     pub fn cached_orders(&self) -> Vec<PendingOrder> { self.state.lock().map(|g| g.last_orders.clone()).unwrap_or_default() }
     pub fn cached_deals(&self) -> Vec<TradeHistoryRecord> { self.state.lock().map(|g| g.last_deals.clone()).unwrap_or_default() }
     pub fn cached_symbols(&self) -> BrokerSymbolsCatalog { self.state.lock().map(|g| g.last_symbols.clone()).unwrap_or_default() }
+    pub fn symbol_digits(&self, symbol: &str) -> Option<u32> {
+        let g = self.state.lock().ok()?;
+        let target = symbol.trim();
+        let resolved = g.last_symbols.aliases.get(&target.to_ascii_uppercase()).map(String::as_str).unwrap_or(target);
+        g.last_symbols.symbols.iter()
+            .find(|s| s.name.eq_ignore_ascii_case(resolved) || s.name.eq_ignore_ascii_case(target))
+            .map(|s| s.digits)
+    }
 
     pub fn stats(&self) -> LiveBridgeStats {
         let g = self.state.lock().expect("bridge lock");
@@ -139,15 +149,7 @@ impl Mt5BridgeServer {
         Ok(seq)
     }
 
-    async fn await_request<T>(
-        &self,
-        bucket: &Mutex<HashMap<String, oneshot::Sender<T>>>,
-        req_id: String,
-        msg: &EaOutboundMsg,
-        timeout: Duration,
-        timeout_code: &str,
-        timeout_msg: &str,
-    ) -> Result<T, ApiError> {
+    async fn await_request<T>(&self, bucket: &Mutex<HashMap<String, oneshot::Sender<T>>>, req_id: String, msg: &EaOutboundMsg, timeout: Duration, timeout_code: &str, timeout_msg: &str) -> Result<T, ApiError> {
         let (tx, rx) = oneshot::channel();
         bucket.lock().map_err(|_| ApiError::new("BRIDGE_LOCK_ERR", "Pending map poisoned."))?.insert(req_id.clone(), tx);
         if let Err(err) = self.send_raw(msg) {
@@ -157,29 +159,27 @@ impl Mt5BridgeServer {
         match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(reply)) => Ok(reply),
             Ok(Err(_)) => Err(ApiError::new("BRIDGE_DROPPED", "MT5 bridge closed before reply.")),
-            Err(_) => {
-                if let Ok(mut m) = bucket.lock() { m.remove(&req_id); }
-                Err(ApiError::new(timeout_code, timeout_msg))
-            }
+            Err(_) => { if let Ok(mut m) = bucket.lock() { m.remove(&req_id); } Err(ApiError::new(timeout_code, timeout_msg)) }
         }
     }
 
     pub async fn send_order_and_wait(&self, req_id: String, msg: EaOutboundMsg, timeout: Duration) -> Result<OrderReply, ApiError> {
         self.await_request(&self.pending_orders, req_id, &msg, timeout, "ORDER_TIMEOUT", "MT5 bridge did not reply within timeout.").await
     }
-
     pub async fn request_history(&self, symbol: String, timeframe: String, count: u32, before_time: Option<i64>, timeout: Duration) -> Result<Vec<Bar>, ApiError> {
         let req_id = self.next_req_id("hist");
-        let msg = EaOutboundMsg::HistoryReq {
-            req_id: req_id.clone(), symbol, timeframe, count: count.clamp(1, 5_000), before_time: before_time.filter(|&t| t > 0),
-        };
+        let msg = EaOutboundMsg::HistoryReq { req_id: req_id.clone(), symbol, timeframe, count: count.clamp(1, 5_000), before_time: before_time.filter(|&t| t > 0) };
         self.await_request(&self.pending_history, req_id, &msg, timeout, "HISTORY_TIMEOUT", "MT5 bridge did not return historical bars in time.").await
     }
-
     pub async fn request_symbol_search(&self, query: String, limit: u32, timeout: Duration) -> Result<(u32, Vec<BrokerSymbolInfo>), ApiError> {
         let req_id = self.next_req_id("sym");
         let msg = EaOutboundMsg::SymbolsSearch { req_id: req_id.clone(), query, limit: limit.clamp(1, 100) };
         self.await_request(&self.pending_symbols, req_id, &msg, timeout, "SYMBOLS_TIMEOUT", "MT5 bridge did not return symbol search results in time.").await
+    }
+    pub async fn request_calendar(&self, week: &str, from_time: i64, to_time: i64, timeout: Duration) -> Result<Vec<EconomicCalendarEvent>, ApiError> {
+        let req_id = self.next_req_id("cal");
+        let msg = EaOutboundMsg::CalendarReq { req_id: req_id.clone(), week: week.to_string(), from_time, to_time };
+        self.await_request(&self.pending_calendar, req_id, &msg, timeout, "CALENDAR_TIMEOUT", "MT5 bridge did not return calendar events in time.").await
     }
 
     pub fn handle_inbound(&self, msg: EaInboundMsg) {
@@ -225,6 +225,9 @@ impl Mt5BridgeServer {
             }
             EaInboundMsg::HistoryRes { req_id, bars, .. } => {
                 if let Some(tx) = self.pending_history.lock().ok().and_then(|mut m| m.remove(&req_id)) { let _ = tx.send(bars); }
+            }
+            EaInboundMsg::CalendarRes { req_id, events, .. } => {
+                if let Some(tx) = self.pending_calendar.lock().ok().and_then(|mut m| m.remove(&req_id)) { let _ = tx.send(events); }
             }
             EaInboundMsg::OrderAck { req_id, ticket, price, lots } => {
                 if let Some(tx) = self.pending_orders.lock().ok().and_then(|mut m| m.remove(&req_id)) { let _ = tx.send(OrderReply::Ack { ticket, price, lots }); }

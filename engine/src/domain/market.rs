@@ -125,6 +125,7 @@ pub struct BridgeTelemetry {
     pub account_label: String,
     pub server_name: String,
     pub ea_version: Option<String>,
+    pub bundled_ea_version: String,
     pub supervisor_state: String,
     pub supervisor_error: Option<String>,
     pub managed_pid: Option<u32>,

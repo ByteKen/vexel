@@ -72,7 +72,7 @@ mod tests {
 
     fn sample_profile(transport: TransportKind) -> Mt5AccountProfile {
         Mt5AccountProfile {
-            login: "99509660".into(),
+            login: "10000001".into(),
             server: "XMGlobal-MT5 5".into(),
             account_type: "DEMO".into(),
             terminal_path: r"C:\Program Files\MetaTrader 5\terminal64.exe".into(),
@@ -86,7 +86,7 @@ mod tests {
     fn builds_pipe_ini_with_dll_and_startup_ea() {
         let ini = build_startup_ini(&sample_profile(TransportKind::NamedPipe), Some("s3cr3t"), "EURUSD", "M15", None)
             .expect("valid ini");
-        assert!(ini.contains("Login=99509660"));
+        assert!(ini.contains("Login=10000001"));
         assert!(ini.contains("Password=s3cr3t"));
         assert!(ini.contains("AllowDllImport=1"));
         assert!(ini.contains("AllowLiveTrading=1"));

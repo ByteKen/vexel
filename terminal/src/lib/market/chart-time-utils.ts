@@ -108,8 +108,13 @@ export function formatClock12hWithSeconds(hours24: number, minutes: number, seco
   return `${h12}:${String(mNorm).padStart(2, '0')}:${String(sNorm).padStart(2, '0')} ${period}`;
 }
 
-function readDisplayParts(chartSec: number, brokerOffsetSec: number | null, useUtcCalendar: boolean) {
-  if (useUtcCalendar || brokerOffsetSec === null) {
+function readDisplayParts(
+  chartSec: number,
+  brokerOffsetSec: number | null,
+  useUtcCalendar: boolean,
+  tzOverride: number | 'broker' | null = null,
+) {
+  if (useUtcCalendar || tzOverride === 'broker' || brokerOffsetSec === null) {
     const dt = new Date(chartSec * 1000);
     return {
       year: dt.getUTCFullYear(),
@@ -120,7 +125,19 @@ function readDisplayParts(chartSec: number, brokerOffsetSec: number | null, useU
       seconds: dt.getUTCSeconds(),
     };
   }
-  const dt = new Date((chartSec - brokerOffsetSec) * 1000);
+  const utcSec = chartSec - brokerOffsetSec;
+  if (typeof tzOverride === 'number') {
+    const dt = new Date((utcSec + tzOverride * 60) * 1000);
+    return {
+      year: dt.getUTCFullYear(),
+      month: dt.getUTCMonth(),
+      day: dt.getUTCDate(),
+      hours: dt.getUTCHours(),
+      minutes: dt.getUTCMinutes(),
+      seconds: dt.getUTCSeconds(),
+    };
+  }
+  const dt = new Date(utcSec * 1000);
   return {
     year: dt.getFullYear(),
     month: dt.getMonth(),
@@ -140,8 +157,9 @@ export function formatTickMark12h(
   tickMarkType: number,
   brokerOffsetSec: number | null,
   isDailyOrHigher: boolean,
+  tzOverride: number | 'broker' | null = null,
 ): string {
-  const p = readDisplayParts(chartSec, brokerOffsetSec, isDailyOrHigher);
+  const p = readDisplayParts(chartSec, brokerOffsetSec, isDailyOrHigher, tzOverride);
   if (tickMarkType === 0) return String(p.year);
   if (tickMarkType === 1) return MONTHS_SHORT[p.month] ?? '';
   if (tickMarkType === 2) return `${MONTHS_SHORT[p.month]} ${p.day}`;
@@ -154,8 +172,9 @@ export function formatCrosshairTime12h(
   chartSec: number,
   brokerOffsetSec: number | null,
   isDailyOrHigher: boolean,
+  tzOverride: number | 'broker' | null = null,
 ): string {
-  const p = readDisplayParts(chartSec, brokerOffsetSec, isDailyOrHigher);
+  const p = readDisplayParts(chartSec, brokerOffsetSec, isDailyOrHigher, tzOverride);
   if (isDailyOrHigher) {
     return `${MONTHS_SHORT[p.month]} ${p.day}, ${p.year}`;
   }

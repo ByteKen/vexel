@@ -82,6 +82,7 @@ export interface EconomicCalendarEvent {
   country: string;
   date: string;
   impact: EconImpact;
+  actual?: string;
   forecast: string;
   previous: string;
 }

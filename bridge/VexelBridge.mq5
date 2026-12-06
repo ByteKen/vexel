@@ -5,7 +5,7 @@
 //|         Zero external #include dependencies (native OrderSend)   |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "1.44"
+#property version   "1.45"
 #property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for VEXEL over Named Pipe or Local TCP."
 
 enum ENUM_VEXEL_TRANSPORT {
@@ -486,17 +486,18 @@ void SendPositionsSnapshot() {
    SendLine("{\"type\":\"positions_snapshot\",\"positions\":[" + rows + "]}");
 }
 
-string FormatUtcIso(const datetime brokerTime) {
-   long offsetSec = 0;
+long BrokerUtcOffsetSec() {
    long srv = (long)TimeTradeServer();
    long gmt = (long)TimeGMT();
    if(srv > 0 && gmt > 0) {
       long diff = srv - gmt;
-      if(MathAbs(diff) <= 50400) {
-         offsetSec = (long)MathRound((double)diff / 1800.0) * 1800;
-      }
+      if(MathAbs(diff) <= 50400) return (long)MathRound((double)diff / 1800.0) * 1800;
    }
-   datetime utc = (datetime)((long)brokerTime - offsetSec);
+   return 0;
+}
+
+string FormatUtcIso(const datetime brokerTime) {
+   datetime utc = (datetime)((long)brokerTime - BrokerUtcOffsetSec());
    string s = TimeToString(utc, TIME_DATE | TIME_SECONDS);
    StringReplace(s, ".", "-");
    StringReplace(s, " ", "T");
@@ -643,7 +644,7 @@ void SendHelloAndSnapshot() {
    RefreshBrokerSymbolMap();
    string tname = g_usingPipe ? "NAMED_PIPE" : "LOCAL_TCP";
    string hello = StringFormat(
-      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.44\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
+      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.45\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
       tname, AccountInfoInteger(ACCOUNT_LOGIN), JsonEscape(AccountInfoString(ACCOUNT_SERVER))
    );
    if(SendLine(hello)) {
@@ -915,6 +916,76 @@ void HandleHistoryReq(const string line) {
    SendLine(out);
 }
 
+string FormatCalNumber(const long raw, const uint digits, const ENUM_CALENDAR_EVENT_UNIT unit, const ENUM_CALENDAR_EVENT_MULTIPLIER mult) {
+   if(raw == LONG_MIN) return "";
+   double v = (double)raw / 1000000.0;
+   int d = (digits > 4) ? 4 : (int)digits;
+   string num = DoubleToString(v, d);
+   string ms = "";
+   if(mult == CALENDAR_MULTIPLIER_THOUSANDS) ms = "K";
+   else if(mult == CALENDAR_MULTIPLIER_MILLIONS) ms = "M";
+   else if(mult == CALENDAR_MULTIPLIER_BILLIONS) ms = "B";
+   else if(mult == CALENDAR_MULTIPLIER_TRILLIONS) ms = "T";
+   string us = (unit == CALENDAR_UNIT_PERCENT) ? "%" : "";
+   return num + ms + us;
+}
+
+string CalImpactLabel(const MqlCalendarEvent &ev) {
+   if(ev.type == CALENDAR_TYPE_HOLIDAY) return "Holiday";
+   if(ev.importance == CALENDAR_IMPORTANCE_HIGH) return "High";
+   if(ev.importance == CALENDAR_IMPORTANCE_MODERATE) return "Medium";
+   return "Low";
+}
+
+void HandleCalendarReq(const string line) {
+   string reqId  = ExtractJsonString(line, "req_id");
+   string week   = ExtractJsonString(line, "week");
+   long   fromTs = (long)ExtractJsonNumber(line, "from_time", 0);
+   long   toTs   = (long)ExtractJsonNumber(line, "to_time", 0);
+   long   off    = BrokerUtcOffsetSec();
+   if(fromTs <= 0) fromTs = (long)TimeGMT() - 86400;
+   if(toTs <= fromTs) toTs = fromTs + 7 * 86400;
+
+   MqlCalendarValue vals[];
+   ResetLastError();
+   int count = CalendarValueHistory(vals, (datetime)(fromTs + off), (datetime)(toTs + off));
+   if(count < 0) count = 0;
+
+   string out = "";
+   StringReserve(out, count * 160 + 160);
+   StringAdd(out, StringFormat(
+      "{\"type\":\"calendar_res\",\"req_id\":\"%s\",\"week\":\"%s\",\"events\":[",
+      JsonEscape(reqId), JsonEscape(week)
+   ));
+   int emitted = 0;
+   for(int i = 0; i < count; i++) {
+      MqlCalendarEvent ev;
+      if(!CalendarEventById(vals[i].event_id, ev)) continue;
+      MqlCalendarCountry cty;
+      string ccy = "";
+      if(CalendarCountryById(ev.country_id, cty)) ccy = cty.currency;
+      if(ccy == "") continue;
+      long prevRaw = (vals[i].revised_prev_value != LONG_MIN) ? vals[i].revised_prev_value : vals[i].prev_value;
+      string actStr  = FormatCalNumber(vals[i].actual_value, ev.digits, ev.unit, ev.multiplier);
+      string fcstStr = FormatCalNumber(vals[i].forecast_value, ev.digits, ev.unit, ev.multiplier);
+      string prevStr = FormatCalNumber(prevRaw, ev.digits, ev.unit, ev.multiplier);
+      if(emitted > 0) StringAdd(out, ",");
+      StringAdd(out, StringFormat(
+         "{\"title\":\"%s\",\"country\":\"%s\",\"date\":\"%s\",\"impact\":\"%s\",\"actual\":\"%s\",\"forecast\":\"%s\",\"previous\":\"%s\"}",
+         JsonEscape(ev.name),
+         JsonEscape(ccy),
+         JsonEscape(FormatUtcIso(vals[i].time)),
+         JsonEscape(CalImpactLabel(ev)),
+         JsonEscape(actStr),
+         JsonEscape(fcstStr),
+         JsonEscape(prevStr)
+      ));
+      emitted++;
+   }
+   StringAdd(out, "]}");
+   SendLine(out);
+}
+
 void HandleCommand(const string line) {
    string mtype = ExtractJsonString(line, "type");
    if(mtype == "ping") {
@@ -922,6 +993,8 @@ void HandleCommand(const string line) {
       SendLine(StringFormat("{\"type\":\"pong\",\"seq\":%I64d,\"ea_ts_ms\":%I64u}", seq, GetTickCount64()));
    } else if(mtype == "history_req") {
       HandleHistoryReq(line);
+   } else if(mtype == "calendar_req") {
+      HandleCalendarReq(line);
    } else if(mtype == "order_send") {
       HandleOrderSend(line);
    } else if(mtype == "order_cancel") {
@@ -991,7 +1064,7 @@ int OnInit() {
    InitDefaultSymbols();
    // Non-blocking OnInit: timer initiates connection so MT5 never cancels init
    EventSetMillisecondTimer(10);
-   Print("[VexelBridge] v1.44 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
+   Print("[VexelBridge] v1.45 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
    return(INIT_SUCCEEDED);
 }
 

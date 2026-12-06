@@ -1,7 +1,11 @@
 use std::time::Duration;
 use tauri::State;
-use crate::adapters::econ_calendar::{load_economic_calendar, EconomicCalendarResponse};
-use crate::domain::bridge_protocol::EaOutboundMsg;
+use crate::adapters::econ_calendar::{
+    get_fresh_cached_calendar, get_stale_cached_calendar, now_epoch_ms, store_calendar_cache,
+    week_utc_bounds, EconomicCalendarResponse,
+};
+use crate::adapters::mtf_cache::spawn_mtf_prewarm;
+use crate::domain::bridge_protocol::{EaOutboundMsg, BUNDLED_EA_VERSION};
 use crate::domain::market::{ApiError, Bar, BridgeTelemetry, BrokerSymbolsCatalog, RiskGuardConfig};
 use crate::domain::supervisor::{Mt5AccountProfile, SupervisorStatus};
 use crate::handlers::terminal_handler::AppState;
@@ -28,6 +32,7 @@ pub fn get_bridge_telemetry(state: State<'_, AppState>) -> BridgeTelemetry {
             live.server
         },
         ea_version: if live.connected { live.ea_version } else { None },
+        bundled_ea_version: BUNDLED_EA_VERSION.into(),
         supervisor_state: sup.state.as_str().into(),
         supervisor_error: sup.last_error,
         managed_pid: sup.managed_pid,
@@ -51,6 +56,7 @@ pub async fn fetch_mt5_history(
     // Keep live MCP structure context pinned to the latest window; ignore historical scroll-back pages
     if before_time.is_none() {
         state.agent_hub.record_history(&symbol, &timeframe, &bars);
+        spawn_mtf_prewarm(std::sync::Arc::clone(&state.agent_hub), std::sync::Arc::clone(&state.bridge), symbol.clone());
     }
     Ok(bars)
 }
@@ -61,7 +67,10 @@ pub fn subscribe_mt5_stream(
     symbols: Vec<String>,
     timeframe: String,
 ) -> Result<(), ApiError> {
-    state.agent_hub.set_active_stream(None, &timeframe);
+    state.agent_hub.set_active_stream(symbols.first().map(String::as_str), &timeframe);
+    if let Some(first_sym) = symbols.first() {
+        spawn_mtf_prewarm(std::sync::Arc::clone(&state.agent_hub), std::sync::Arc::clone(&state.bridge), first_sym.clone());
+    }
     state.bridge.send_raw(&EaOutboundMsg::Subscribe { symbols, timeframe })
 }
 
@@ -81,7 +90,10 @@ pub async fn connect_mt5_account(
     let effective_password = match password {
         Some(pwd) if !pwd.is_empty() => {
             if !profile.login.trim().is_empty() && !profile.server.trim().is_empty() {
-                state.credentials.save_password(&profile.server, &profile.login, &pwd)?;
+                if let Err(err) = state.credentials.save_password(&profile.server, &profile.login, &pwd) {
+                    if err.code != "CRED_TOOL_MISSING" { return Err(err); }
+                    state.bridge.emit("vexel://bridge-log", serde_json::json!({ "level": "WARN", "message": err.message }));
+                }
             }
             Some(pwd)
         }
@@ -205,12 +217,32 @@ pub async fn search_mt5_symbols(
 
 #[tauri::command]
 pub async fn fetch_economic_calendar(
+    state: State<'_, AppState>,
     week: Option<String>,
     force: Option<bool>,
 ) -> Result<EconomicCalendarResponse, ApiError> {
-    let week_key = week.unwrap_or_else(|| "this".into());
     let force_refresh = force.unwrap_or(false);
-    tokio::task::spawn_blocking(move || load_economic_calendar(&week_key, force_refresh))
-        .await
-        .map_err(|e| ApiError::new("ECON_JOIN_ERR", format!("Calendar fetch task failed: {e}")))?
+    let (week_key, from_ts, to_ts) = week_utc_bounds(week.as_deref().unwrap_or("this"), (now_epoch_ms() / 1000) as i64);
+    if !force_refresh {
+        if let Some(hit) = get_fresh_cached_calendar(week_key) {
+            return Ok(hit);
+        }
+    }
+    if !state.bridge.is_connected() {
+        let msg = "Connect MetaTrader 5 to load the economic calendar.";
+        return get_stale_cached_calendar(week_key, "MT5 offline — showing cached calendar snapshot.".into())
+            .ok_or_else(|| ApiError::new("MT5_NOT_CONNECTED", msg));
+    }
+    match state.bridge.request_calendar(week_key, from_ts, to_ts, Duration::from_secs(4)).await {
+        Ok(events) => Ok(store_calendar_cache(week_key, events)),
+        Err(err) => {
+            let msg = if err.code == "CALENDAR_TIMEOUT" {
+                format!("VexelBridge EA v{BUNDLED_EA_VERSION} did not respond in time. Restart VEXEL if an older EA is still attached.")
+            } else {
+                err.message.clone()
+            };
+            get_stale_cached_calendar(week_key, format!("{msg} Showing cached snapshot."))
+                .ok_or_else(|| ApiError::new(&err.code, msg))
+        }
+    }
 }

@@ -67,6 +67,9 @@ export const CalendarEventRow = memo(function CalendarEventRow({
       <td className="max-w-[340px] truncate px-2 py-1.5 font-sans text-[11px] text-ink" title={ev.title}>
         {ev.title}
       </td>
+      <td className={cn('whitespace-nowrap px-2 py-1.5 text-right font-semibold', ev.actual ? 'text-white' : 'text-ink-muted')}>
+        {ev.actual || '—'}
+      </td>
       <td className="whitespace-nowrap px-2 py-1.5 text-right text-ink">{ev.forecast || '—'}</td>
       <td className="whitespace-nowrap px-3 py-1.5 text-right text-ink-muted">{ev.previous || '—'}</td>
     </tr>

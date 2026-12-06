@@ -6,7 +6,7 @@ export type OrderSide = 'LONG' | 'SHORT';
 
 export type OrderType = 'MARKET' | 'LIMIT' | 'STOP';
 
-export type WorkspaceView = 'terminal' | 'bridge-studio';
+export type SettingsModalTab = 'appearance' | 'workspace' | 'mcp' | 'shortcuts' | 'about';
 
 export type RightDockTab = 'trade' | 'watchlist' | 'agent';
 
@@ -25,13 +25,46 @@ export type DrawingToolId =
   | 'cross-line'
   | 'parallel-channel'
   | 'arrow'
+  | 'arrow-marker'
+  | 'arrow-mark-up'
+  | 'arrow-mark-down'
   | 'fib'
+  | 'fib-extension'
+  | 'fib-channel'
+  | 'fib-time-zone'
+  | 'fib-speed-fan'
+  | 'fib-trend-time'
+  | 'fib-circles'
+  | 'fib-spiral'
+  | 'fib-arcs'
+  | 'fib-wedge'
+  | 'pitchfan'
+  | 'gann-box'
+  | 'gann-square-fixed'
+  | 'gann-square'
+  | 'gann-fan'
   | 'rectangle'
+  | 'rotated-rectangle'
+  | 'path'
+  | 'circle'
+  | 'ellipse'
+  | 'polyline'
+  | 'triangle'
+  | 'arc'
+  | 'curve'
+  | 'double-curve'
   | 'order-block'
   | 'fvg'
   | 'long-position'
   | 'short-position'
   | 'position-rr'
+  | 'forecast'
+  | 'bars-pattern'
+  | 'ghost-feed'
+  | 'sector'
+  | 'anchored-vwap'
+  | 'frvp'
+  | 'anchored-vp'
   | 'price-range'
   | 'date-range'
   | 'date-price-range'
@@ -139,6 +172,7 @@ export interface BridgeStatus {
   accountLabel: string;
   serverName: string;
   eaVersion?: string | null;
+  bundledEaVersion?: string;
   supervisorState: string;
   supervisorError?: string | null;
   managedPid?: number | null;

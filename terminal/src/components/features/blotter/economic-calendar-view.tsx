@@ -10,6 +10,7 @@ import {
 } from '@/lib/history/economic-calendar-utils';
 import { cn } from '@/lib/utils';
 import { useEconomicCalendarStore } from '@/stores/economic-calendar-state';
+import { useWorkspaceStore } from '@/stores/workspace-state';
 import { CalendarEventRow } from './economic-calendar-row';
 import type { SymbolCode } from '@/lib/market/market.types';
 import type { EconWeekKey } from '@/stores/economic-calendar-state';
@@ -33,12 +34,13 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
   const showOnChart = useEconomicCalendarStore((s) => s.showOnChart);
   const toggleShowOnChart = useEconomicCalendarStore((s) => s.toggleShowOnChart);
   const refreshTodayBadge = useEconomicCalendarStore((s) => s.refreshTodayBadge);
+  const bridgeConnected = useWorkspaceStore((s) => s.bridge.connected);
 
   const pairCcys = useMemo(() => symbolCurrencies(activeSymbol), [activeSymbol]);
 
   useEffect(() => {
     void ensureWeek(week, false);
-  }, [week, ensureWeek]);
+  }, [week, ensureWeek, bridgeConnected]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -115,7 +117,7 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
 
         <div className="flex items-center gap-2 font-num text-[9.5px] text-ink-muted">
           <span className="hidden md:inline">
-            {filtered.length} events · updated {formatCacheAge(bucket.fetchedAtMs, nowMs)} · ForexFactory
+            {filtered.length} events · updated {formatCacheAge(bucket.fetchedAtMs, nowMs)} · {bucket.source}
           </span>
           <button
             type="button"
@@ -132,7 +134,7 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
             type="button"
             disabled={bucket.loading}
             onClick={() => void ensureWeek(week, true)}
-            title="Refresh feed (cached 60m; manual cooldown 3m for FF rate limit)"
+            title="Refresh economic calendar from MetaTrader 5"
             className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-elevated px-2 font-sans text-[9.5px] font-medium text-ink-secondary hover:border-line-focus hover:text-ink disabled:opacity-40 cursor-pointer"
           >
             <RefreshCw className={cn('h-2.5 w-2.5', bucket.loading && 'animate-spin')} /> Refresh
@@ -155,6 +157,7 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
             <th className="px-2 py-1.5">CCY</th>
             <th className="px-2 py-1.5">Impact</th>
             <th className="px-2 py-1.5">Event</th>
+            <th className="px-2 py-1.5 text-right">Actual</th>
             <th className="px-2 py-1.5 text-right">Forecast</th>
             <th className="px-3 py-1.5 text-right">Previous</th>
           </tr>
@@ -162,19 +165,19 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
         <tbody>
           {bucket.loading && filtered.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
-                Loading ForexFactory economic calendar…
+              <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
+                Loading economic calendar…
               </td>
             </tr>
           ) : bucket.error && filtered.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-3 py-6 text-center font-sans text-[11px] text-bear-bright">
+              <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-bear-bright">
                 {bucket.error}
               </td>
             </tr>
           ) : filtered.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
+              <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
                 No calendar events match the current filters.
               </td>
             </tr>
