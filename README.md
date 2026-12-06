@@ -19,48 +19,59 @@
 
 ## About
 
-VEXEL is a free, open-source darkroom charting and trading terminal for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a modern darkroom charting interface connected directly to your own MT5 terminal — fast, minimal, and local-first.
+VEXEL is a free, open-source charting and trading app for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a clean, distraction-free dark workspace connected straight to your own MT5 terminal — fast, minimal, and private.
 
 > [!NOTE]
-> **Private and local-first.** No cloud accounts, no subscriptions, and no telemetry. Broker passwords stay encrypted in your system vault (Windows Credential Manager, macOS Keychain, or Linux Secret Service), and all drawings, history, and journal entries stay on your device. The only outbound requests made by VEXEL are loading web fonts from Google Fonts and checking GitHub Releases for signed updates.
+> **Your data stays on your computer.** No accounts, no subscriptions, and no tracking. Broker passwords are saved in your operating system's built-in password vault, and your drawings, trade history, and journal stay local. VEXEL only goes online to load fonts (Google Fonts) and check GitHub for updates.
 
 ## Features
 
-- **Cross-Platform:** Native desktop app for Windows, macOS (Apple Silicon & Intel), and Linux (x64 & arm64) — pairs directly with MetaTrader 5 on Windows, or via Wine / remote tunnel on macOS and Linux
-- **Clean Darkroom Charts:** Distraction-free monochrome candlestick charts (`1m`–`1W`) with live bar countdowns, scroll-back history, EMA 21, session VWAP, volume sub-pane, and customizable chart colors
-- **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, customizable Fibonacci and Gann tools with reusable templates, anchored VWAP, volume profiles, forecasting tools, and range measurers
-- **Direct MT5 Execution:** Place market, limit, and stop orders with manual lots or `%` risk sizing, optional SL/TP defaults, built-in risk guards, and clickable chart position lines with one-click close, break-even, and draggable stops
-- **Desktop Price Alerts:** Crossing and threshold alerts with sound and native desktop notifications that still pop up when VEXEL is minimized to the tray
-- **Trade Journal & Calendar:** Log trades with setup tags, grades, outcomes, and automatic chart PNG snapshots (with your drawings included), linked to a monthly P&L calendar and exportable as PNG cards
-- **Pre-Trade Checklist:** Built-in customizable checklist right beside the order ticket to keep your routine consistent
-- **Economic News Calendar:** Live weekly high/medium/low-impact events pulled straight from your connected MetaTrader 5 terminal, with optional chart pins
-- **Automatic MT5 Setup & Multi-Account Switching:** Automatically finds your local MT5 installations, installs and updates the bridge EA for you on startup, and lets you switch saved accounts in one click
-- **Read-Only AI Assistant Support:** Optional local MCP connection so AI tools can inspect your active chart, pinned drawings, and snapshots or sketch preview setups — without ever executing live trades
-- **In-App Updates & Customization:** Signed automatic updates with clean release notes, adjustable UI zoom (`90%`–`125%`), keyboard shortcuts, and optional launch-on-login in the background
+- **Cross-Platform:** Native desktop app for Windows, macOS (Apple Silicon & Intel), and Linux
+- **Clean Dark Charts:** Distraction-free monochrome candlesticks (`1m`–`1W`) with live candle countdowns, EMA 21, session VWAP, volume bars, and customizable colors
+- **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, customizable Fibonacci and Gann tools with saved templates, anchored VWAP, volume profiles, forecasting tools, and a reorderable floating favorites bar
+- **Direct MT5 Trading:** Place market, limit, and stop orders with lot size or `%` risk sizing, default SL/TP, risk limits, and clickable chart lines for one-click close, break-even, and draggable stops
+- **Desktop Price Alerts:** Crossing and level alerts with sound and system notifications — even when minimized to the tray
+- **Trade Journal & Calendar:** Save trades with tags, grades, notes, and automatic chart screenshots (with your drawings), linked to a monthly P&L calendar you can export as PNG
+- **Pre-Trade Checklist:** Built-in checklist next to the order panel to keep your routine consistent
+- **Economic News Calendar:** Weekly high, medium, and low-impact news pulled straight from your connected MT5 terminal, with optional chart pins
+- **Auto Setup & Multi-Account Switching:** Finds your MT5 folders automatically, installs the helper plugin for you, and lets you switch saved accounts in one click
+- **Optional AI Assistant Support:** Read-only local MCP support so AI tools can inspect your chart or sketch preview setups — they can never place or modify live trades
+- **Automatic Updates & Customization:** One-click signed updates with release notes, zoom (`90%`–`125%`), keyboard shortcuts, and optional launch on startup
 
 ## Get started
 
-### Downloads & unsigned first launch
+<a id="downloads--unsigned-first-launch"></a>
+### 1. Download VEXEL
 
-Download the latest installer from [Releases](https://github.com/ByteKen/vexel/releases) *(free open-source builds — no paid Apple/Windows signing certificates)*:
+Grab the file for your computer from [Releases](https://github.com/ByteKen/vexel/releases):
 
-- **Windows:** `vexel-<ver>_Windows_x64.exe` (installer, recommended), `.msi`, or portable `.zip` — if SmartScreen appears, click *More info → Run anyway*.
-- **macOS:** `vexel-<ver>_MacOS_arm64.dmg` (Apple Silicon) or `vexel-<ver>_MacOS_x64.dmg` (Intel), or portable `.app.tar.gz`. Drag **Vexel.app** to `/Applications`, then clear the macOS quarantine flag once:
-  ```bash
-  xattr -cr /Applications/Vexel.app
-  ```
-- **Linux:** `vexel-<ver>_Linux_x86_64.AppImage` (all-in-one portable), `.deb`, or lightweight `.tar.gz` *(also available for `arm64`)*. For AppImage:
-  ```bash
-  chmod +x vexel-*_Linux_*.AppImage && ./vexel-*_Linux_*.AppImage
-  ```
-  *(Optional packages: `libsecret-tools` to save passwords in your keyring, `libnotify-bin` for desktop alerts, `zenity` or `kdialog` for the folder picker.)*
+| System | Recommended download | Other options |
+| :--- | :--- | :--- |
+| **Windows** | `Windows_x64.exe` *(installer)* | `.msi`, portable `.zip` *(no install)* |
+| **macOS** | `MacOS_arm64.dmg` *(M1–M4)* or `MacOS_x64.dmg` *(Intel)* | portable `.app.tar.gz` |
+| **Linux** | `Linux_x86_64.AppImage` *(also `arm64`)* | `.deb`, portable `.tar.gz` |
 
-### Connect MetaTrader 5
+> **Seeing a security warning on first launch?**
+> That's normal for free open-source apps that don't pay Apple or Microsoft for a developer certificate:
+> - **Windows:** Click **More info → Run anyway**.
+> - **macOS:** Drag **Vexel** into **Applications**, then open the **Terminal** app once and run: `xattr -cr /Applications/Vexel.app`
+> - **Linux:** Right-click the `.AppImage` → **Properties** → allow running as a program (or run `chmod +x vexel-*_Linux_*.AppImage && ./vexel-*_Linux_*.AppImage`).
 
-1. Make sure [MetaTrader 5](https://www.metatrader5.com/) is installed (VEXEL does not bundle MT5). On macOS/Linux, run MT5 with Wine (such as the official macOS `MetaTrader 5.app`, CrossOver, Whisky, Bottles, or `~/.wine`).
-2. Launch VEXEL — it automatically scans for your MT5 installation (or Wine prefix) and installs/updates `VexelBridge.ex5` for you. If your folder isn't listed, click **Browse Folder…**.
-3. **Windows:** Enable **Algo Trading** (and **Allow DLL imports** for the default fast pipe connection, or switch to **Local TCP** in *Advanced*).
-4. **macOS / Linux:** VEXEL connects locally over `127.0.0.1:7410` (stays 100% on your machine). In MT5, go to *Tools → Options → Expert Advisors*, enable **Algo Trading**, and add `127.0.0.1` to the allowed URLs list. *(Optional: forward port `7410` over SSH to link MT5 running on a separate Windows PC/VPS.)*
+### 2. Connect MetaTrader 5
+
+1. Make sure [MetaTrader 5](https://www.metatrader5.com/) is installed *(VEXEL does not include MT5)*.
+2. Open **VEXEL** — it automatically finds your MT5 folder and installs the bridge plugin (`VexelBridge.ex5`). If your folder isn't listed, click **Browse Folder…**.
+3. Enter your MT5 login, password, and broker server, then click **Connect**. In MT5, make sure **Algo Trading** is turned on *(on Windows, also enable **Allow DLL imports**)*.
+
+<details>
+<summary>Using macOS, Linux, or a remote VPS?</summary>
+
+- **Running MT5 on Mac/Linux:** Install MT5 through Wine (official macOS `MetaTrader 5.app`, CrossOver, Whisky, Bottles, or `~/.wine`). VEXEL will scan your Wine folder automatically.
+- **Allow local connection in MT5:** Go to *Tools → Options → Expert Advisors*, enable **Algo Trading**, and add `127.0.0.1` to allowed URLs (stays strictly on your computer via port `7410`).
+- **Remote Windows PC / VPS:** Forward port `7410` over SSH to connect VEXEL to an MT5 terminal on another machine.
+- **Optional Linux packages:** `libsecret-tools` (save passwords in keyring), `libnotify-bin` (desktop alerts), and `zenity` or `kdialog` (folder picker).
+
+</details>
 
 <details>
 <summary>Building from source &amp; developer reference</summary>
