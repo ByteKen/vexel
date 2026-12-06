@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Check, ShieldCheck, X } from 'lucide-react';
 import { formatMoney, formatPrice } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
 import type { GhostSetupProposal } from '@/lib/bridge/agent-client';
@@ -7,22 +7,18 @@ import type { SymbolSpec } from '@/lib/market/market.types';
 interface GhostScenarioCardProps {
   ghost: GhostSetupProposal | null;
   spec: SymbolSpec;
-  canDraft: boolean;
   ghostVisible: boolean;
   onToggleGhost: () => void;
   onLoadTicket: (ghost: GhostSetupProposal) => void;
-  onDraftFromStructure: () => void;
   onDismiss: () => void;
 }
 
 export function GhostScenarioCard({
   ghost,
   spec,
-  canDraft,
   ghostVisible,
   onToggleGhost,
   onLoadTicket,
-  onDraftFromStructure,
   onDismiss,
 }: GhostScenarioCardProps) {
   if (!ghost || ghost.symbol !== spec.code) {
@@ -32,18 +28,9 @@ export function GhostScenarioCard({
           Ghost Setup Proposal · Read-Only Isolation
         </div>
         <p className="mt-1 text-[10px] leading-snug text-ink-muted">
-          No active scenario for {spec.code}. External agents can call{' '}
-          <code className="font-num text-[9.5px] text-ink-secondary">propose_ghost_setup</code> over MCP (:7420), or draft one locally from live structure.
+          No active scenario for {spec.code}. Connected MCP agents can call{' '}
+          <code className="font-num text-[9.5px] text-ink-secondary">propose_ghost_setup</code> on :7420 to plot a grounded preview for manual review.
         </p>
-        <button
-          type="button"
-          disabled={!canDraft}
-          onClick={onDraftFromStructure}
-          className="mt-2 flex h-[28px] w-full items-center justify-center gap-1.5 rounded-[4px] border border-line bg-elevated px-2.5 text-[10px] font-medium text-ink transition-colors hover:border-line-focus hover:bg-hover disabled:opacity-40 cursor-pointer"
-        >
-          <Sparkles className="h-3 w-3" />
-          <span>{canDraft ? 'Draft Setup from Live Structure' : 'Connect MT5 to Draft Setup'}</span>
-        </button>
       </div>
     );
   }
@@ -95,6 +82,26 @@ export function GhostScenarioCard({
       </div>
       {ghost.rationale && (
         <p className="mt-1 text-[9.5px] leading-snug text-ink-secondary">{ghost.rationale}</p>
+      )}
+      {ghost.citedIds && ghost.citedIds.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 font-num text-[8.5px]">
+          <span
+            className={cn(
+              'inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0.5',
+              ghost.groundingVerified
+                ? 'border-bull/50 bg-bull/14 text-bull-bright'
+                : 'border-line bg-surface-deep text-ink-muted',
+            )}
+          >
+            <ShieldCheck className="h-2.5 w-2.5" />
+            {ghost.groundingVerified ? 'GROUNDED' : 'CITED'}
+          </span>
+          {ghost.citedIds.slice(0, 4).map((id) => (
+            <span key={id} className="rounded-[2px] border border-line bg-surface-deep px-1 py-0.5 text-ink-secondary">
+              {id}
+            </span>
+          ))}
+        </div>
       )}
 
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">

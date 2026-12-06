@@ -1,12 +1,16 @@
 import { isTauriRuntime } from './mt5-client';
+import type { AnyMarketContextSnapshot, ContextSchemaVersion } from './agent-context-v2.types';
 import type { Bar, OrderSide, SymbolCode, Timeframe } from '@/lib/market/market.types';
+
+export type * from './agent-context-v2.types';
+export { isMarketContextV2, toOverlayStructure } from './agent-context-utils';
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<T>(cmd, args);
 }
 
-export type MarketBias = 'BULLISH' | 'BEARISH' | 'RANGING';
+export type MarketBias = 'BULLISH' | 'BEARISH' | 'RANGING' | 'UNKNOWN';
 export type TradingSession = 'ASIA' | 'LONDON' | 'LDN_NY_OVERLAP' | 'NEW_YORK' | 'ROLLOVER';
 
 export interface SwingPointDto {
@@ -61,6 +65,8 @@ export interface GhostSetupProposal {
   rationale: string;
   source: string;
   createdAtUtc: string;
+  citedIds?: string[];
+  groundingVerified?: boolean;
 }
 
 export interface AgentStreamConfig {
@@ -71,6 +77,7 @@ export interface AgentStreamConfig {
   onSpreadSpike: boolean;
   spreadSpikePips: number;
   onBos: boolean;
+  schemaVersion?: ContextSchemaVersion;
 }
 
 export interface AgentTriggerEvent {
@@ -99,6 +106,8 @@ export interface MarketContextSnapshot {
   tsUtc: string;
   symbol: string;
   timeframe: string;
+  dataReady?: boolean;
+  error?: string;
   connected: boolean;
   mt5BridgeRttMs: number;
   executionMode: string;
@@ -139,9 +148,19 @@ export interface AgentServerTelemetry {
 export const agentClient = {
   isNative: isTauriRuntime,
 
-  async getContext(symbol: SymbolCode, timeframe: Timeframe, feeds?: string[]): Promise<MarketContextSnapshot | null> {
+  async getContext(
+    symbol: SymbolCode,
+    timeframe: Timeframe,
+    feeds?: string[],
+    schemaVersion?: ContextSchemaVersion,
+  ): Promise<AnyMarketContextSnapshot | null> {
     if (!isTauriRuntime()) return null;
-    return call<MarketContextSnapshot>('get_market_context', { symbol, timeframe, feeds: feeds ?? null });
+    return call<AnyMarketContextSnapshot>('get_market_context', {
+      symbol,
+      timeframe,
+      feeds: feeds ?? null,
+      schemaVersion: schemaVersion ?? null,
+    });
   },
 
   async getTelemetry(): Promise<AgentServerTelemetry | null> {
@@ -164,6 +183,7 @@ export const agentClient = {
     lots?: number;
     rationale?: string;
     source?: string;
+    citedIds?: string[];
   }): Promise<GhostSetupProposal> {
     return call<GhostSetupProposal>('propose_ghost_setup', { input });
   },
@@ -192,9 +212,9 @@ export const agentClient = {
     });
   },
 
-  async getLatestSnapshot(): Promise<SnapshotMeta | null> {
+  async getLatestSnapshot(symbol?: string): Promise<SnapshotMeta | null> {
     if (!isTauriRuntime()) return null;
-    return call<SnapshotMeta | null>('get_latest_snapshot');
+    return call<SnapshotMeta | null>('get_latest_snapshot', { symbol: symbol ?? null });
   },
 
   async emitTestTrigger(symbol: SymbolCode, timeframe: Timeframe): Promise<void> {

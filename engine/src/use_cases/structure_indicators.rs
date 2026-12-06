@@ -1,27 +1,20 @@
 use crate::domain::market::Bar;
 use crate::domain::structure::TradingSession;
 
+pub use crate::use_cases::symbol_meta::{
+    normalize_timeframe, parse_iso_to_unix_secs, strip_broker_suffix, symbol_currencies,
+    symbol_pip_size, symbol_precision, timeframe_seconds,
+};
+
+/// Normalizes `-0.0` and non-finite floats into clean `0.0`.
+pub fn sanitize_zero(val: f64) -> f64 {
+    if !val.is_finite() || val == 0.0 { 0.0 } else { val }
+}
+
 pub fn round_prec(val: f64, precision: u32) -> f64 {
+    if !val.is_finite() { return 0.0; }
     let factor = 10_f64.powi(precision.min(6) as i32);
-    (val * factor).round() / factor
-}
-
-pub fn symbol_precision(symbol: &str) -> u32 {
-    match symbol {
-        "EURUSD" => 5,
-        "GBPJPY" => 3,
-        "NAS100" => 1,
-        _ => 2,
-    }
-}
-
-pub fn symbol_pip_size(symbol: &str) -> f64 {
-    match symbol {
-        "EURUSD" => 0.0001,
-        "GBPJPY" => 0.01,
-        "NAS100" => 1.0,
-        _ => 0.1,
-    }
+    sanitize_zero((val * factor).round() / factor)
 }
 
 pub fn classify_utc_session(unix_secs: i64) -> TradingSession {
@@ -35,6 +28,31 @@ pub fn classify_utc_session(unix_secs: i64) -> TradingSession {
     }
 }
 
+/// Computes per-bar Wilder ATR-14 series aligned 1:1 with `bars`.
+pub fn compute_atr14_series(bars: &[Bar]) -> Vec<f64> {
+    if bars.is_empty() { return Vec::new(); }
+    let mut tr = Vec::with_capacity(bars.len());
+    tr.push((bars[0].high - bars[0].low).max(0.0));
+    for i in 1..bars.len() {
+        let pc = bars[i - 1].close;
+        let hl = (bars[i].high - bars[i].low).max(0.0);
+        let hc = (bars[i].high - pc).abs();
+        let lc = (bars[i].low - pc).abs();
+        tr.push(hl.max(hc).max(lc));
+    }
+    let mut atr = Vec::with_capacity(bars.len());
+    let mut sum = 0.0;
+    for i in 0..bars.len() {
+        if i < 14 {
+            sum += tr[i];
+            atr.push(sum / (i + 1) as f64);
+        } else {
+            atr.push((atr[i - 1] * 13.0 + tr[i]) / 14.0);
+        }
+    }
+    atr
+}
+
 pub fn compute_atr14(bars: &[Bar], precision: u32) -> f64 {
     if bars.len() < 2 {
         return bars.first().map(|b| round_prec((b.high - b.low).max(0.0), precision)).unwrap_or(0.0);
@@ -42,17 +60,23 @@ pub fn compute_atr14(bars: &[Bar], precision: u32) -> f64 {
     let period = 14usize.min(bars.len() - 1);
     let mut trs = Vec::with_capacity(bars.len() - 1);
     for i in 1..bars.len() {
-        let prev_close = bars[i - 1].close;
-        let hl = bars[i].high - bars[i].low;
-        let hc = (bars[i].high - prev_close).abs();
-        let lc = (bars[i].low - prev_close).abs();
-        trs.push(hl.max(hc).max(lc));
+        let pc = bars[i - 1].close;
+        trs.push((bars[i].high - bars[i].low).max((bars[i].high - pc).abs()).max((bars[i].low - pc).abs()));
     }
     let mut atr = trs[..period].iter().sum::<f64>() / period as f64;
     for &tr in &trs[period..] {
         atr = ((atr * (period as f64 - 1.0)) + tr) / period as f64;
     }
     round_prec(atr, precision)
+}
+
+pub fn median_f64(values: &[f64]) -> f64 {
+    if values.is_empty() { return 0.0; }
+    let mut sorted: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    if sorted.is_empty() { return 0.0; }
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let mid = sorted.len() / 2;
+    if sorted.len() % 2 == 1 { sorted[mid] } else { (sorted[mid - 1] + sorted[mid]) * 0.5 }
 }
 
 pub struct SessionIndicators {

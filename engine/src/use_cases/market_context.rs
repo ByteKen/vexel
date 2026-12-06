@@ -1,11 +1,13 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use crate::domain::market::{AccountSnapshot, ApiError, Bar, OrderSide, Position};
+use crate::domain::context_v2::MIN_BARS_FOR_READY;
 use crate::domain::structure::{
     AccountExposureSnapshot, GhostSetupProposal, LiveQuoteSnapshot, MarketContextSnapshot,
     MARKET_CONTEXT_SCHEMA,
 };
 use crate::use_cases::structure::{analyze_structure, symbol_precision};
+use crate::use_cases::structure_indicators::{round_prec, sanitize_zero};
 
 /// Leap-year-exact ISO-8601 UTC timestamp without external date crates.
 pub fn unix_secs_to_iso_utc(secs: u64) -> String {
@@ -78,40 +80,38 @@ pub fn build_market_context(input: ContextBuildInput<'_>) -> MarketContextSnapsh
         let take = input.bars.len().min(60);
         input.bars[input.bars.len() - take..].to_vec()
     });
+    let data_ready = input.bars.len() >= MIN_BARS_FOR_READY;
+    let error = (!data_ready).then(|| "TIMEFRAME_CACHE_UNAVAILABLE".to_string());
     let structure = has("structure").then(|| analyze_structure(input.bars, precision));
     let pinned_drawings = has("drawings").then(|| extract_pinned_drawings(input.all_drawings, Some(input.symbol)));
     let account_exposure = has("account").then(|| {
-        let total_lots = (input.positions.iter().map(|p| p.lots).sum::<f64>() * 100.0).round() / 100.0;
+        let total_lots = sanitize_zero((input.positions.iter().map(|p| p.lots).sum::<f64>() * 100.0).round() / 100.0);
         let acct = input.account;
         AccountExposureSnapshot {
             login: acct.map(|a| a.login.clone()).unwrap_or_default(),
             server: acct.map(|a| a.server.clone()).unwrap_or_default(),
-            balance: acct.map(|a| a.balance).unwrap_or(0.0),
-            equity: acct.map(|a| a.equity).unwrap_or(0.0),
-            free_margin: acct.map(|a| a.free_margin).unwrap_or(0.0),
-            open_positions: input.positions.len(),
-            total_lots,
-            positions: input.positions.to_vec(),
+            balance: sanitize_zero(acct.map(|a| round_prec(a.balance, 2)).unwrap_or(0.0)),
+            equity: sanitize_zero(acct.map(|a| round_prec(a.equity, 2)).unwrap_or(0.0)),
+            free_margin: sanitize_zero(acct.map(|a| round_prec(a.free_margin, 2)).unwrap_or(0.0)),
+            open_positions: input.positions.len(), total_lots, positions: input.positions.to_vec(),
         }
+    });
+    let quote = has("ticks").then(|| input.quote).flatten().map(|mut q| {
+        q.bid = round_prec(q.bid, precision);
+        q.ask = round_prec(q.ask, precision);
+        q.mid = round_prec((q.bid + q.ask) / 2.0, precision);
+        q.spread_pips = round_prec(q.spread_pips, 2);
+        q
     });
 
     let mut snap = MarketContextSnapshot {
-        schema: MARKET_CONTEXT_SCHEMA.into(),
-        ts_utc: input.ts_utc,
-        symbol: input.symbol.to_string(),
-        timeframe: input.timeframe.to_string(),
-        connected: input.connected,
-        mt5_bridge_rtt_ms: (input.rtt_ms * 100.0).round() / 100.0,
-        execution_mode: "READ_ONLY_GHOST_ONLY".into(),
-        estimated_tokens: 0,
-        build_ms: (input.build_ms * 100.0).round() / 100.0,
-        quote: if has("ticks") { input.quote } else { None },
-        recent_bars,
-        structure,
-        pinned_drawings,
-        account_exposure,
-        proposed_ghost: input.proposed_ghost,
-        snapshot_available: has("vision").then_some(input.has_snapshot),
+        schema: MARKET_CONTEXT_SCHEMA.into(), ts_utc: input.ts_utc,
+        symbol: input.symbol.to_string(), timeframe: input.timeframe.to_string(),
+        data_ready, error, connected: input.connected,
+        mt5_bridge_rtt_ms: round_prec(input.rtt_ms, 2), execution_mode: "READ_ONLY_GHOST_ONLY".into(),
+        estimated_tokens: 0, build_ms: round_prec(input.build_ms, 2),
+        quote, recent_bars, structure, pinned_drawings, account_exposure,
+        proposed_ghost: input.proposed_ghost, snapshot_available: has("vision").then_some(input.has_snapshot),
     };
 
     if let Ok(json) = serde_json::to_string(&snap) {
@@ -158,11 +158,13 @@ pub fn build_validated_ghost_setup(
         entry,
         sl,
         tp,
-        lots: (lots * 100.0).round() / 100.0,
-        risk_reward: rr,
+        lots: sanitize_zero((lots * 100.0).round() / 100.0),
+        risk_reward: sanitize_zero(rr),
         rationale,
         source,
         created_at_utc,
+        cited_ids: Vec::new(),
+        grounding_verified: None,
     })
 }
 

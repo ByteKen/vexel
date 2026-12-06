@@ -3,8 +3,8 @@ import type {
   AgentServerTelemetry,
   AgentStreamConfig,
   AgentTriggerEvent,
+  AnyMarketContextSnapshot,
   GhostSetupProposal,
-  MarketContextSnapshot,
   SnapshotMeta,
 } from '@/lib/bridge/agent-client';
 
@@ -16,16 +16,17 @@ const DEFAULT_CONFIG: AgentStreamConfig = {
   onSpreadSpike: false,
   spreadSpikePips: 4.0,
   onBos: true,
+  schemaVersion: 'v2',
 };
 
 interface AgentStore {
-  context: MarketContextSnapshot | null;
+  context: AnyMarketContextSnapshot | null;
   telemetry: AgentServerTelemetry;
   proposedGhost: GhostSetupProposal | null;
   triggers: AgentTriggerEvent[];
-  latestSnapshot: SnapshotMeta | null;
+  snapshotsBySymbol: Record<string, SnapshotMeta>;
 
-  setContext: (ctx: MarketContextSnapshot) => void;
+  setContext: (ctx: AnyMarketContextSnapshot) => void;
   setTelemetry: (t: AgentServerTelemetry) => void;
   setConfig: (config: AgentStreamConfig) => void;
   setProposedGhost: (ghost: GhostSetupProposal | null) => void;
@@ -51,7 +52,7 @@ export const useAgentStore = create<AgentStore>((set) => ({
   },
   proposedGhost: null,
   triggers: [],
-  latestSnapshot: null,
+  snapshotsBySymbol: {},
 
   setContext: (context) => set({ context }),
   setTelemetry: (telemetry) =>
@@ -64,5 +65,11 @@ export const useAgentStore = create<AgentStore>((set) => ({
   setProposedGhost: (proposedGhost) => set({ proposedGhost }),
   pushTrigger: (ev) =>
     set((s) => ({ triggers: [ev, ...s.triggers.filter((t) => t.id !== ev.id)].slice(0, 25) })),
-  setLatestSnapshot: (latestSnapshot) => set({ latestSnapshot }),
+  setLatestSnapshot: (meta) =>
+    set((s) => {
+      if (!meta) return s;
+      const key = meta.symbol.trim().toUpperCase();
+      if (!key) return s;
+      return { snapshotsBySymbol: { ...s.snapshotsBySymbol, [key]: meta } };
+    }),
 }));

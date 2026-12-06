@@ -26,7 +26,7 @@ fn detect_swings(bars: &[Bar], lookback: usize, precision: u32) -> Vec<(usize, S
 pub fn analyze_structure(bars: &[Bar], precision: u32) -> DerivedStructure {
     if bars.is_empty() {
         return DerivedStructure {
-            bias: MarketBias::Ranging, session: TradingSession::Rollover, bar_count: 0,
+            bias: MarketBias::Unknown, session: TradingSession::Rollover, bar_count: 0,
             atr_14: 0.0, ema_21: 0.0, vwap_session: 0.0, pdh: None, pdl: None,
             session_high: None, session_low: None, last_bos: None, last_choch: None,
             recent_swings: Vec::new(), sweeps: Vec::new(),

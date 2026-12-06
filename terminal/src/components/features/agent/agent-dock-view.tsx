@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Camera, Check, Copy, Radio, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Camera, Check, Copy, Eye, EyeOff, Radio, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { StatusDot } from '@/components/ui/status-dot';
 import { getSymbolSpec } from '@/constants/symbols';
 import { agentClient } from '@/lib/bridge/agent-client';
 import { captureActiveChartPng } from '@/lib/bridge/chart-snapshot-utils';
-import { tickBus } from '@/lib/market/tick-bus';
 import { cn } from '@/lib/utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useDrawingStore } from '@/stores/drawing-state';
@@ -24,17 +23,19 @@ const FEED_CHIPS = [
 export function AgentDockView() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
+  const agentOverlayOn = useWorkspaceStore((s) => s.agentOverlayOn);
+  const toggleAgentOverlay = useWorkspaceStore((s) => s.toggleAgentOverlay);
   const ghostVisible = useWorkspaceStore((s) => s.ghostSetupVisible);
   const toggleGhost = useWorkspaceStore((s) => s.toggleGhostSetup);
   const loadTicketPreset = useWorkspaceStore((s) => s.loadTicketPreset);
-  const setView = useWorkspaceStore((s) => s.setView);
+  const openSettingsModal = useWorkspaceStore((s) => s.openSettingsModal);
   const appendLog = useWorkspaceStore((s) => s.appendBridgeLog);
 
   const allDrawings = useDrawingStore((s) => s.drawings);
   const context = useAgentStore((s) => s.context);
   const telemetry = useAgentStore((s) => s.telemetry);
   const proposedGhost = useAgentStore((s) => s.proposedGhost);
-  const latestSnapshot = useAgentStore((s) => s.latestSnapshot);
+  const activeSnapshot = useAgentStore((s) => s.snapshotsBySymbol[symbol.toUpperCase()] ?? null);
   const setConfig = useAgentStore((s) => s.setConfig);
   const setLatestSnapshot = useAgentStore((s) => s.setLatestSnapshot);
   const setProposedGhost = useAgentStore((s) => s.setProposedGhost);
@@ -47,9 +48,9 @@ export function AgentDockView() {
     () => allDrawings.filter((d) => d.pinnedToAgent && d.symbol === symbol),
     [allDrawings, symbol],
   );
-  const st = context?.symbol === symbol ? (context.structure ?? null) : null;
+  const activeCtx = context?.symbol === symbol ? context : null;
   const enabledFeeds = telemetry.config.enabledFeeds;
-  const liveQuote = tickBus.getLatest(symbol);
+  const schemaVersion = telemetry.config.schemaVersion ?? 'v2';
 
   const toggleFeed = (id: string) => {
     const nextFeeds = enabledFeeds.includes(id)
@@ -60,8 +61,18 @@ export function AgentDockView() {
     void agentClient.updateConfig(nextCfg);
   };
 
+  const toggleSchemaVersion = () => {
+    const nextVer = schemaVersion === 'v2' ? 'v1' : 'v2';
+    const nextCfg = { ...telemetry.config, schemaVersion: nextVer } as const;
+    setConfig(nextCfg);
+    void agentClient.updateConfig(nextCfg);
+    void agentClient.getContext(symbol, timeframe, enabledFeeds, nextVer).then((snap) => {
+      if (snap) useAgentStore.getState().setContext(snap);
+    });
+  };
+
   const handleCopyContext = async () => {
-    const fresh = (await agentClient.getContext(symbol, timeframe, enabledFeeds)) ?? context;
+    const fresh = (await agentClient.getContext(symbol, timeframe, enabledFeeds, schemaVersion)) ?? context;
     if (!fresh) return;
     try {
       await navigator.clipboard.writeText(JSON.stringify(fresh, null, 2));
@@ -87,23 +98,6 @@ export function AgentDockView() {
     }
   };
 
-  const handleDraftGhost = async () => {
-    if (!st || st.barCount === 0) return;
-    const mid = liveQuote?.mid || st.ema21;
-    if (mid <= 0) return;
-    const atr = Math.max(st.atr14, spec.pipSize * 15);
-    const isShort = st.bias === 'BEARISH';
-    const side = isShort ? 'SHORT' : 'LONG';
-    const entry = Number((isShort ? mid + atr * 0.45 : mid - atr * 0.45).toFixed(spec.precision));
-    const sl = Number((isShort ? entry + atr * 1.25 : entry - atr * 1.25).toFixed(spec.precision));
-    const tp = Number((isShort ? entry - atr * 2.5 : entry + atr * 2.5).toFixed(spec.precision));
-    const rationale = `${st.bias} ${st.session.replace(/_/g, ' ')} pullback · ATR-14 ${st.atr14.toFixed(spec.precision)} · EMA-21 ${st.ema21.toFixed(spec.precision)}`;
-    const prop = await agentClient.proposeGhost({
-      symbol, side, orderType: 'LIMIT', entry, sl, tp, lots: 0.25, rationale, source: 'structure-engine',
-    });
-    setProposedGhost(prop);
-  };
-
   return (
     <div className="flex h-full flex-col overflow-hidden bg-surface">
       <div className="flex items-center justify-between border-b border-line px-3 py-2">
@@ -114,20 +108,47 @@ export function AgentDockView() {
             {telemetry.mcpListening ? 'MCP :7420' : 'LOCAL'}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => setView('bridge-studio')}
-          title="Open Bridge & Agent Data Studio"
-          className="flex h-6 w-6 items-center justify-center rounded-[3px] text-ink-muted hover:bg-hover hover:text-ink cursor-pointer"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleAgentOverlay}
+            aria-pressed={agentOverlayOn}
+            title={agentOverlayOn ? 'Hide agent structure overlay on chart' : 'Show agent structure overlay (PDH/PDL, BOS/CHoCH) on chart'}
+            className={cn(
+              'inline-flex h-6 items-center gap-1 rounded-[3px] border px-1.5 font-num text-[9.5px] transition-colors cursor-pointer',
+              agentOverlayOn
+                ? 'border-white/70 bg-white font-medium text-black'
+                : 'border-line bg-elevated text-ink-muted hover:border-line-focus hover:text-ink',
+            )}
+          >
+            {agentOverlayOn ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+            <span>Overlay</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openSettingsModal('mcp')}
+            title="MCP & Agent Settings"
+            className="flex h-6 w-6 items-center justify-center rounded-[3px] text-ink-muted hover:bg-hover hover:text-ink cursor-pointer"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* Included Context Feeds */}
       <div className="border-b border-line bg-surface-deep px-3 py-2">
         <div className="mb-1.5 flex items-center justify-between text-[9.5px] uppercase tracking-[0.08em] text-ink-muted">
-          <span>Context Feeds · v1</span>
+          <div className="flex items-center gap-1.5">
+            <span>Context Feeds</span>
+            <button
+              type="button"
+              onClick={toggleSchemaVersion}
+              title="Toggle context schema version (v2 enriched / v1 legacy)"
+              className="rounded-[3px] border border-line-focus bg-elevated px-1.5 py-0.25 font-num text-[9px] font-semibold uppercase text-ink hover:bg-hover cursor-pointer"
+            >
+              {schemaVersion}
+            </button>
+          </div>
           <span className="font-num text-ink-secondary">
             ~{context?.estimatedTokens ?? telemetry.lastTokens} tok
           </span>
@@ -155,25 +176,23 @@ export function AgentDockView() {
 
       {/* Scrollable Live Structure Readout */}
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
-        <StructureReadoutCard spec={spec} timeframe={timeframe} structure={st} />
+        <StructureReadoutCard spec={spec} timeframe={timeframe} context={activeCtx} />
 
         <GhostScenarioCard
           ghost={proposedGhost}
           spec={spec}
-          canDraft={Boolean(st && st.barCount > 0)}
           ghostVisible={ghostVisible}
           onToggleGhost={toggleGhost}
-          onDraftFromStructure={() => void handleDraftGhost()}
           onDismiss={() => { setProposedGhost(null); void agentClient.clearGhost(); }}
           onLoadTicket={(g) => loadTicketPreset({ symbol: g.symbol, side: g.side, orderType: g.orderType, entry: g.entry, sl: g.sl, tp: g.tp, lots: g.lots })}
         />
 
-        {latestSnapshot && (
+        {activeSnapshot && (
           <div className="overflow-hidden rounded-[4px] border border-line bg-surface-deep">
-            <img src={latestSnapshot.dataUrl} alt={`${latestSnapshot.symbol} snapshot`} className="h-[88px] w-full object-cover" />
+            <img src={activeSnapshot.dataUrl} alt={`${activeSnapshot.symbol} snapshot`} className="h-[88px] w-full object-cover" />
             <div className="flex items-center justify-between px-2 py-1 font-num text-[9px] text-ink-muted">
-              <span>{latestSnapshot.symbol} {latestSnapshot.timeframe} · {latestSnapshot.width}×{latestSnapshot.height}</span>
-              <span>{(latestSnapshot.bytes / 1024).toFixed(0)} KB</span>
+              <span>{activeSnapshot.symbol} {activeSnapshot.timeframe} · {activeSnapshot.width}×{activeSnapshot.height}</span>
+              <span>{(activeSnapshot.bytes / 1024).toFixed(0)} KB</span>
             </div>
           </div>
         )}
@@ -188,7 +207,7 @@ export function AgentDockView() {
             className="inline-flex h-[27px] items-center justify-center gap-1 rounded-[4px] border border-line bg-elevated px-2 text-[10px] font-medium text-ink hover:border-line-focus cursor-pointer"
           >
             {copied ? <Check className="h-3 w-3 text-bull-bright" /> : <Copy className="h-3 w-3" />}
-            <span>{copied ? 'Copied JSON' : 'Copy v1 JSON'}</span>
+            <span>{copied ? 'Copied JSON' : `Copy ${schemaVersion} JSON`}</span>
           </button>
           <button
             type="button"

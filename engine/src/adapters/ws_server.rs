@@ -2,8 +2,9 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use crate::adapters::mcp_server::McpDeps;
+use crate::adapters::mcp_server::{build_warm_context_json, McpDeps};
 use crate::adapters::ws_codec::{compute_ws_accept_key, encode_ws_frame, read_ws_frame, WsFrame};
+use crate::domain::context_v2::ContextSchemaVersion;
 use crate::domain::structure::DEFAULT_WS_ADDR;
 
 async fn handle_ws_client(mut stream: TcpStream, deps: Arc<McpDeps>) {
@@ -35,9 +36,7 @@ async fn handle_ws_client(mut stream: TcpStream, deps: Arc<McpDeps>) {
     let (mut reader, mut writer) = stream.into_split();
 
     // Push immediate initial context snapshot on connect
-    let init_drawings = deps.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
-    let stats = deps.bridge.stats();
-    let initial = deps.hub.build_context(stats.connected, stats.rtt_ms, &init_drawings, None, None, None);
+    let (initial, _) = build_warm_context_json(&deps, None, None, None, None).await;
     let welcome = json!({ "type": "context_snapshot", "data": initial }).to_string();
     if writer.write_all(&encode_ws_frame(0x1, welcome.as_bytes())).await.is_err() {
         deps.hub.add_ws_client(-1);
@@ -75,14 +74,16 @@ async fn handle_ws_client(mut stream: TcpStream, deps: Arc<McpDeps>) {
                         if w.write_all(&encode_ws_frame(0x1, pong.as_bytes())).await.is_err() { break; }
                     }
                     "get_context" => {
-                        let drawings = deps.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
-                        let st = deps.bridge.stats();
-                        let snap = deps.hub.build_context(
-                            st.connected, st.rtt_ms, &drawings,
+                        let schema_ov = ContextSchemaVersion::parse_opt(
+                            cmd.get("schemaVersion").or_else(|| cmd.get("schema_version")).and_then(Value::as_str),
+                        );
+                        let (snap, _) = build_warm_context_json(
+                            &deps,
                             cmd.get("symbol").and_then(Value::as_str),
                             cmd.get("timeframe").and_then(Value::as_str),
                             None,
-                        );
+                            schema_ov,
+                        ).await;
                         let payload = json!({ "type": "context_snapshot", "data": snap }).to_string();
                         let mut w = writer_shared.lock().await;
                         if w.write_all(&encode_ws_frame(0x1, payload.as_bytes())).await.is_err() { break; }

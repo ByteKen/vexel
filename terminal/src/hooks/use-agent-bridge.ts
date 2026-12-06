@@ -7,6 +7,7 @@ import type { SymbolCode, Timeframe } from '@/lib/market/market.types';
 
 export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timeframe): void {
   const connected = useWorkspaceStore((s) => s.bridge.connected);
+  const schemaVersion = useAgentStore((s) => s.telemetry.config.schemaVersion ?? 'v2');
 
   useEffect(() => {
     if (!agentClient.isNative()) return;
@@ -20,9 +21,6 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
     };
 
     syncTelemetry();
-    void agentClient.getLatestSnapshot().then((meta) => {
-      if (meta && !disposed) useAgentStore.getState().setLatestSnapshot(meta);
-    });
 
     void agentClient
       .subscribeEvents({
@@ -30,7 +28,6 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
           useAgentStore.getState().setProposedGhost(ghost);
           if (ghost) {
             const ws = useWorkspaceStore.getState();
-            if (!ws.agentOverlayOn) ws.toggleAgentOverlay();
             if (!ws.ghostSetupVisible) ws.toggleGhostSetup();
             ws.appendBridgeLog(
               'INFO',
@@ -77,16 +74,19 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
     let disposed = false;
 
     const refresh = () => {
-      void agentClient.getContext(activeSymbol, activeTimeframe).then((ctx) => {
+      void agentClient.getContext(activeSymbol, activeTimeframe, undefined, schemaVersion).then((ctx) => {
         if (ctx && !disposed) useAgentStore.getState().setContext(ctx);
       });
     };
 
     refresh();
+    void agentClient.getLatestSnapshot(activeSymbol).then((meta) => {
+      if (meta && !disposed) useAgentStore.getState().setLatestSnapshot(meta);
+    });
     const timer = window.setInterval(refresh, 2000);
     return () => {
       disposed = true;
       window.clearInterval(timer);
     };
-  }, [activeSymbol, activeTimeframe, connected]);
+  }, [activeSymbol, activeTimeframe, connected, schemaVersion]);
 }

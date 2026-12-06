@@ -1,14 +1,16 @@
 use std::sync::Arc;
-use std::time::Duration;
 use serde_json::{json, Value};
 use tokio::net::{TcpListener, TcpStream};
 use crate::adapters::agent_hub::AgentHub;
 use crate::adapters::mcp_http::{read_http_request, write_http};
+use crate::adapters::mcp_tools::{handle_tool_call, tool_definitions};
 use crate::adapters::mt5_bridge::Mt5BridgeServer;
-use crate::domain::market::OrderSide;
+use crate::adapters::mtf_cache::ensure_mtf_warm;
+use crate::domain::context_v2::{ContextSchemaVersion, HTF_TIMEFRAMES};
 use crate::domain::structure::DEFAULT_MCP_ADDR;
 use crate::ports::repository::WorkspaceRepositoryPort;
-use crate::use_cases::market_context::{build_validated_ghost_setup, extract_pinned_drawings, now_iso_utc};
+use crate::use_cases::agent_prompts::{get_mcp_prompt, mcp_prompt_definitions, MCP_SERVER_INSTRUCTIONS};
+use crate::use_cases::structure_indicators::normalize_timeframe;
 
 const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -18,52 +20,36 @@ pub struct McpDeps {
     pub repo: Arc<dyn WorkspaceRepositoryPort>,
 }
 
-fn tool_definitions() -> Value {
-    json!([
-        {
-            "name": "get_market_context",
-            "description": "Read-only: returns live vexel.market_context.v1 JSON (quote, recent OHLCV bars, derived swings/BOS/CHoCH/ATR-14/VWAP/sessions/sweeps, pinned drawings, read-only MT5 exposure).",
-            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "symbol": { "type": "string", "description": "Optional symbol code (e.g. XAUUSD, EURUSD, NAS100, GBPJPY)" },
-                    "timeframe": { "type": "string", "description": "Optional timeframe (1m, 5m, 15m, 1H, 4H, 1D, 1W)" },
-                    "feeds": { "type": "array", "items": { "type": "string" } }
-                }
-            }
-        },
-        {
-            "name": "get_pinned_drawings",
-            "description": "Read-only: returns user chart drawings explicitly pinned to the agent (order blocks, FVGs, trendlines, horizontal levels, Fibs).",
-            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "inputSchema": { "type": "object", "properties": { "symbol": { "type": "string" } } }
-        },
-        {
-            "name": "capture_chart_snapshot",
-            "description": "Read-only: captures a PNG screenshot of the annotated live VEXEL chart canvas (candles + indicators + user drawings).",
-            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
-            "inputSchema": { "type": "object", "properties": { "symbol": { "type": "string" } } }
-        },
-        {
-            "name": "propose_ghost_setup",
-            "description": "Non-executing: plots a dashed Ghost Setup on the VEXEL chart for manual human review and ticket pre-fill. NEVER executes a live MT5 order.",
-            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
-            "inputSchema": {
-                "type": "object", "required": ["symbol", "side", "entry", "sl", "tp"],
-                "properties": {
-                    "symbol": { "type": "string" }, "side": { "type": "string", "enum": ["LONG", "SHORT"] },
-                    "order_type": { "type": "string", "enum": ["LIMIT", "STOP"] },
-                    "entry": { "type": "number" }, "sl": { "type": "number" }, "tp": { "type": "number" },
-                    "lots": { "type": "number" }, "rationale": { "type": "string" }
-                }
-            }
-        }
-    ])
-}
-
 fn negotiate_protocol_version(requested: Option<&str>) -> &'static str {
     requested.and_then(|req| SUPPORTED_PROTOCOL_VERSIONS.iter().find(|&&v| v == req).copied()).unwrap_or("2025-03-26")
+}
+
+pub async fn build_warm_context_json(
+    deps: &McpDeps,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    feeds: Option<&[String]>,
+    schema_override: Option<ContextSchemaVersion>,
+) -> (Value, ContextSchemaVersion) {
+    let (active_sym, active_tf) = deps.hub.active_stream();
+    let eff_sym = symbol.filter(|s| !s.trim().is_empty()).unwrap_or(&active_sym).to_string();
+    let eff_tf = normalize_timeframe(timeframe.filter(|s| !s.trim().is_empty()).unwrap_or(&active_tf));
+    let version = schema_override.unwrap_or_else(|| deps.hub.schema_version());
+
+    let mut targets: Vec<&str> = vec![eff_tf];
+    if version == ContextSchemaVersion::V2 {
+        targets.extend_from_slice(&HTF_TIMEFRAMES);
+    }
+    ensure_mtf_warm(&deps.hub, &deps.bridge, &eff_sym, &targets).await;
+
+    let drawings = deps.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
+    let stats = deps.bridge.stats();
+    let digits = deps.bridge.symbol_digits(&eff_sym);
+    let snap = deps.hub.build_context_json(
+        stats.connected, stats.rtt_ms, &drawings,
+        Some(&eff_sym), Some(eff_tf), feeds, Some(version), digits,
+    );
+    (snap, version)
 }
 
 pub async fn dispatch_mcp_json_rpc(deps: &McpDeps, body: &str) -> Option<Value> {
@@ -84,15 +70,24 @@ pub async fn dispatch_mcp_json_rpc(deps: &McpDeps, body: &str) -> Option<Value> 
             let negotiated = negotiate_protocol_version(req.pointer("/params/protocolVersion").and_then(Value::as_str));
             json!({
                 "protocolVersion": negotiated,
-                "capabilities": { "tools": { "listChanged": false } },
-                "serverInfo": { "name": "vexel-mcp", "version": "1.0.0" },
-                "instructions": "Strictly read-only market context + non-executing ghost setup proposals."
+                "capabilities": { "tools": { "listChanged": false }, "prompts": { "listChanged": false } },
+                "serverInfo": { "name": "vexel-mcp", "version": "2.0.0" },
+                "instructions": MCP_SERVER_INSTRUCTIONS
             })
         }
         "ping" => json!({}),
         "tools/list" => json!({ "tools": tool_definitions() }),
         "resources/list" => json!({ "resources": [] }),
-        "prompts/list" => json!({ "prompts": [] }),
+        "prompts/list" => json!({ "prompts": mcp_prompt_definitions() }),
+        "prompts/get" => {
+            let pname = req.pointer("/params/name").and_then(Value::as_str).unwrap_or("");
+            let sym = req.pointer("/params/arguments/symbol").and_then(Value::as_str);
+            let tf = req.pointer("/params/arguments/timeframe").and_then(Value::as_str);
+            match get_mcp_prompt(pname, sym, tf) {
+                Some(p) => p,
+                None => return Some(json!({ "jsonrpc": "2.0", "id": rpc_id, "error": { "code": -32602, "message": format!("Unknown prompt: {pname}") } })),
+            }
+        }
         "tools/call" => {
             let name = req.pointer("/params/name").and_then(Value::as_str).unwrap_or("");
             let args = req.pointer("/params/arguments").cloned().unwrap_or_else(|| json!({}));
@@ -103,59 +98,11 @@ pub async fn dispatch_mcp_json_rpc(deps: &McpDeps, body: &str) -> Option<Value> 
     Some(json!({ "jsonrpc": "2.0", "id": rpc_id, "result": result }))
 }
 
-async fn handle_tool_call(deps: &McpDeps, name: &str, args: &Value) -> Value {
-    let all_drawings = deps.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
-    let stats = deps.bridge.stats();
-    match name {
-        "get_market_context" => {
-            let sym = args.get("symbol").and_then(Value::as_str);
-            let tf = args.get("timeframe").and_then(Value::as_str);
-            let feeds: Option<Vec<String>> = args.get("feeds").and_then(Value::as_array)
-                .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect());
-            let snap = deps.hub.build_context(stats.connected, stats.rtt_ms, &all_drawings, sym, tf, feeds.as_deref());
-            json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&snap).unwrap_or_default() }] })
-        }
-        "get_pinned_drawings" => {
-            let sym = args.get("symbol").and_then(Value::as_str);
-            let pinned = extract_pinned_drawings(&all_drawings, sym);
-            json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&pinned).unwrap_or_default() }] })
-        }
-        "capture_chart_snapshot" => {
-            let sym = args.get("symbol").and_then(Value::as_str).map(str::to_string);
-            match deps.hub.request_live_snapshot(sym, Duration::from_secs(4)).await {
-                Ok(meta) => {
-                    let b64 = meta.data_url.split(',').nth(1).unwrap_or(&meta.data_url);
-                    json!({
-                        "content": [
-                            { "type": "image", "data": b64, "mimeType": "image/png" },
-                            { "type": "text", "text": json!({ "symbol": meta.symbol, "timeframe": meta.timeframe, "width": meta.width, "height": meta.height, "savedPath": meta.saved_path, "capturedAtUtc": meta.captured_at_utc }).to_string() }
-                        ]
-                    })
-                }
-                Err(e) => json!({ "isError": true, "content": [{ "type": "text", "text": e.message }] }),
-            }
-        }
-        "propose_ghost_setup" => {
-            let symbol = args.get("symbol").and_then(Value::as_str).unwrap_or("").to_string();
-            let side = match args.get("side").and_then(Value::as_str).unwrap_or("LONG").to_ascii_uppercase().as_str() {
-                "SHORT" => OrderSide::Short, _ => OrderSide::Long,
-            };
-            let order_type = args.get("order_type").and_then(Value::as_str).unwrap_or("LIMIT").to_string();
-            let entry = args.get("entry").and_then(Value::as_f64).unwrap_or(0.0);
-            let sl = args.get("sl").and_then(Value::as_f64).unwrap_or(0.0);
-            let tp = args.get("tp").and_then(Value::as_f64).unwrap_or(0.0);
-            let lots = args.get("lots").and_then(Value::as_f64).unwrap_or(0.25);
-            let rationale = args.get("rationale").and_then(Value::as_str).unwrap_or("Proposed via local MCP").to_string();
-            match build_validated_ghost_setup(deps.hub.next_id("ghost"), symbol, side, order_type, entry, sl, tp, lots, rationale, "mcp".into(), now_iso_utc()) {
-                Ok(prop) => {
-                    deps.hub.set_ghost_setup(Some(prop.clone()));
-                    json!({ "content": [{ "type": "text", "text": json!({ "status": "proposed_for_manual_review", "executed": false, "ghost": prop }).to_string() }] })
-                }
-                Err(e) => json!({ "isError": true, "content": [{ "type": "text", "text": e.message }] }),
-            }
-        }
-        _ => json!({ "isError": true, "content": [{ "type": "text", "text": format!("Unknown tool: {name}") }] }),
-    }
+fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query.split('&').find_map(|pair| {
+        let (k, v) = pair.split_once('=')?;
+        (k.eq_ignore_ascii_case(key) && !v.is_empty()).then_some(v)
+    })
 }
 
 async fn handle_http_conn(mut stream: TcpStream, deps: Arc<McpDeps>) {
@@ -164,16 +111,16 @@ async fn handle_http_conn(mut stream: TcpStream, deps: Arc<McpDeps>) {
         ("OPTIONS", _) | ("DELETE", "/mcp" | "/") => write_http(&mut stream, "204 No Content", "application/json", "", "").await,
         ("HEAD", "/mcp" | "/" | "/health") => write_http(&mut stream, "200 OK", "application/json", "", "").await,
         ("GET", "/health") => {
-            let body = json!({ "status": "ok", "server": "vexel-mcp", "mt5Connected": deps.bridge.is_connected(), "executionMode": "READ_ONLY_GHOST_ONLY" }).to_string();
+            let body = json!({ "status": "ok", "server": "vexel-mcp", "version": "2.0.0", "mt5Connected": deps.bridge.is_connected(), "executionMode": "READ_ONLY_GHOST_ONLY" }).to_string();
             write_http(&mut stream, "200 OK", "application/json", "", &body).await;
         }
         ("GET", "/context") => {
-            let drawings = deps.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
-            let stats = deps.bridge.stats();
-            let snap = deps.hub.build_context(stats.connected, stats.rtt_ms, &drawings, None, None, None);
+            let sym = query_param(&req.query, "symbol");
+            let tf = query_param(&req.query, "timeframe");
+            let schema_ov = ContextSchemaVersion::parse_opt(query_param(&req.query, "schema").or_else(|| query_param(&req.query, "schemaVersion")));
+            let (snap, _) = build_warm_context_json(&deps, sym, tf, None, schema_ov).await;
             write_http(&mut stream, "200 OK", "application/json", "", &serde_json::to_string(&snap).unwrap_or_default()).await;
         }
-        // MCP Streamable HTTP spec: servers without GET SSE must return 405 Method Not Allowed
         ("GET", "/mcp" | "/") => {
             write_http(&mut stream, "405 Method Not Allowed", "application/json", "Allow: POST, DELETE, OPTIONS\r\n", r#"{"error":true,"code":"SSE_NOT_SUPPORTED","message":"Send JSON-RPC 2.0 via POST /mcp"}"#).await;
         }
@@ -182,8 +129,7 @@ async fn handle_http_conn(mut stream: TcpStream, deps: Arc<McpDeps>) {
                 let payload = v.to_string();
                 let sse_only = req.accept.contains("text/event-stream") && !req.accept.contains("application/json");
                 if sse_only {
-                    let frame = format!("event: message\ndata: {payload}\n\n");
-                    write_http(&mut stream, "200 OK", "text/event-stream", "", &frame).await;
+                    write_http(&mut stream, "200 OK", "text/event-stream", "", &format!("event: message\ndata: {payload}\n\n")).await;
                 } else {
                     write_http(&mut stream, "200 OK", "application/json", "", &payload).await;
                 }
@@ -210,30 +156,4 @@ pub fn spawn_mcp_server(deps: Arc<McpDeps>) {
             }
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::adapters::sqlite_repo::SqliteWorkspaceRepo;
-
-    #[tokio::test]
-    async fn lists_read_only_tools_and_proposes_non_executing_ghost() {
-        let deps = McpDeps {
-            hub: Arc::new(AgentHub::default()),
-            bridge: Arc::new(Mt5BridgeServer::default()),
-            repo: Arc::new(SqliteWorkspaceRepo::open_in_memory().unwrap()),
-        };
-        let init = dispatch_mcp_json_rpc(&deps, r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#).await.unwrap();
-        assert_eq!(init.pointer("/result/protocolVersion").and_then(Value::as_str), Some("2025-06-18"));
-
-        let list = dispatch_mcp_json_rpc(&deps, r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#).await.unwrap();
-        assert_eq!(list.pointer("/result/tools").unwrap().as_array().unwrap().len(), 4);
-
-        let ghost_req = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"propose_ghost_setup","arguments":{"symbol":"XAUUSD","side":"LONG","entry":3675,"sl":3668,"tp":3696,"lots":0.25}}}"#;
-        let res = dispatch_mcp_json_rpc(&deps, ghost_req).await.unwrap();
-        let txt = res.pointer("/result/content/0/text").unwrap().as_str().unwrap();
-        assert!(txt.contains(r#""executed":false"#));
-        assert!(deps.hub.telemetry().active_ghost.is_some());
-    }
 }

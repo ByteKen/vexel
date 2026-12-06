@@ -12,6 +12,7 @@ pub enum MarketBias {
     Bullish,
     Bearish,
     Ranging,
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +87,10 @@ pub struct GhostSetupProposal {
     pub rationale: String,
     pub source: String,
     pub created_at_utc: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cited_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grounding_verified: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -98,6 +103,8 @@ pub struct AgentStreamConfig {
     pub on_spread_spike: bool,
     pub spread_spike_pips: f64,
     pub on_bos: bool,
+    #[serde(default)]
+    pub schema_version: crate::domain::context_v2::ContextSchemaVersion,
 }
 
 impl Default for AgentStreamConfig {
@@ -117,6 +124,7 @@ impl Default for AgentStreamConfig {
             on_spread_spike: false,
             spread_spike_pips: 4.0,
             on_bos: true,
+            schema_version: crate::domain::context_v2::ContextSchemaVersion::V2,
         }
     }
 }
@@ -176,6 +184,9 @@ pub struct MarketContextSnapshot {
     pub ts_utc: String,
     pub symbol: String,
     pub timeframe: String,
+    pub data_ready: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     pub connected: bool,
     pub mt5_bridge_rtt_ms: f64,
     pub execution_mode: String, // Always "READ_ONLY_GHOST_ONLY"

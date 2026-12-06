@@ -6,6 +6,7 @@ const MAX_BODY_BYTES: usize = 262_144;
 pub struct ParsedHttpRequest {
     pub method: String,
     pub path: String,
+    pub query: String,
     pub accept: String,
     pub body: String,
 }
@@ -63,7 +64,9 @@ pub async fn read_http_request<S: AsyncRead + Unpin>(stream: &mut S) -> Option<P
     let mut parts = head.lines().next().unwrap_or("").split_whitespace();
     let method = parts.next().unwrap_or("").to_ascii_uppercase();
     let target = parts.next().unwrap_or("/");
-    let path = target.split('?').next().unwrap_or("/").to_string();
+    let (raw_path, raw_query) = target.split_once('?').unwrap_or((target, ""));
+    let path = raw_path.to_string();
+    let query = raw_query.to_string();
     let accept = header_value(&head, "accept").unwrap_or("").to_ascii_lowercase();
     let is_chunked = header_value(&head, "transfer-encoding")
         .map(|v| v.to_ascii_lowercase().contains("chunked"))
@@ -97,7 +100,7 @@ pub async fn read_http_request<S: AsyncRead + Unpin>(stream: &mut S) -> Option<P
         String::from_utf8_lossy(&body_bytes[..body_bytes.len().min(content_len)]).into_owned()
     };
 
-    Some(ParsedHttpRequest { method, path, accept, body })
+    Some(ParsedHttpRequest { method, path, query, accept, body })
 }
 
 pub async fn write_http<S: AsyncWrite + Unpin>(
