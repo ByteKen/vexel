@@ -79,11 +79,8 @@ External software, fonts, and runtime feeds (not distributed with VEXEL)
   their full OFL-1.1 license texts must be shipped alongside this NOTICE file.
 
 - Weekly economic calendar data is NOT part of VEXEL and is never distributed,
-  proxied, or mirrored with it. On user request, the desktop client fetches
-  the public weekly JSON feeds (ff_calendar_thisweek.json and
-  ff_calendar_nextweek.json on nfs.faireconomy.media) directly from the user's
-  machine with local caching (60-minute TTL, 3-minute cooldown). Separate
-  third-party terms apply. Attribution: FairEconomy / ForexFactory.
+  proxied, or mirrored with it. Events are queried locally from the user's
+  connected MetaTrader 5 terminal via MQL5's built-in Calendar API.
 
 - Local MCP & AI clients: VEXEL includes a local, read-only Streamable HTTP
   MCP server (http://127.0.0.1:7420/mcp) and WebSocket stream (127.0.0.1:7421).

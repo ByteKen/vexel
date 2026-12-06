@@ -10,10 +10,11 @@
     "preview": "vite preview --port 1420",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:scripts": "node --test tests/scripts/*.test.mjs",
     "test:watch": "vitest",
-    "tauri": "scripts\\tauri-run.cmd",
-    "tauri:dev": "scripts\\tauri-run.cmd dev",
-    "tauri:build": "scripts\\tauri-run.cmd build"
+    "tauri": "node scripts/tauri-run.mjs",
+    "tauri:dev": "node scripts/tauri-run.mjs dev",
+    "tauri:build": "node scripts/tauri-run.mjs build"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.12.5",

@@ -1,4 +1,4 @@
-name: Release Windows Desktop
+name: Release
 
 on:
   push:
@@ -14,23 +14,72 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-windows:
-    name: Build VEXEL (Windows x64)
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: pwsh
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows-x64
+            label: Windows x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+            run_tests: true
+          - id: macos-arm64
+            label: macOS arm64
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            bundles: dmg,app
+            run_tests: true
+          - id: macos-x64
+            label: macOS x64
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            bundles: dmg,app
+            run_tests: false
+          - id: linux-x64
+            label: Linux x86_64
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+            run_tests: true
+          - id: linux-arm64
+            label: Linux arm64
+            os: ubuntu-22.04-arm
+            rust_target: aarch64-unknown-linux-gnu
+            bundles: appimage,deb
+            run_tests: true
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Verify precompiled MT5 bridge EA exists
+        shell: bash
         run: |
-          if (-not (Test-Path 'bridge/VexelBridge.ex5')) {
-            throw 'Missing bridge/VexelBridge.ex5. Compile bridge/VexelBridge.mq5 with MetaEditor64 and commit the .ex5 before tagging a release.'
-          }
-          Get-Item 'bridge/VexelBridge.ex5','bridge/VexelBridge.mq5' | Select-Object Name, Length, LastWriteTime
+          if [ ! -f bridge/VexelBridge.ex5 ]; then
+            echo "::error::Missing bridge/VexelBridge.ex5. Compile bridge/VexelBridge.mq5 with MetaEditor64 before tagging."
+            exit 1
+          fi
+          ls -lh bridge/VexelBridge.ex5 bridge/VexelBridge.mq5
+
+      - name: Install Linux WebKitGTK & tray dependencies
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -38,54 +87,126 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Setup Rust stable (MSVC)
+      - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: ${{ matrix.rust_target }}
 
       - name: Cache Cargo artifacts
         uses: swatinem/rust-cache@v2
         with:
           workspaces: engine -> target
+          key: ${{ matrix.id }}
 
       - name: Install npm dependencies
         run: npm ci
 
       - name: Run frontend typecheck and unit tests
+        if: matrix.id == 'windows-x64'
         run: |
           npm run typecheck
           npm test
 
       - name: Run Rust engine unit tests
-        run: cargo test --manifest-path engine/Cargo.toml --locked
+        if: matrix.run_tests
+        run: cargo test --manifest-path engine/Cargo.toml --locked --target ${{ matrix.rust_target }}
 
-      - name: Build Windows installers (NSIS + MSI)
-        run: npm run tauri:build
-
-      - name: Stage release artifacts and SHA-256 checksums
+      - name: Build Tauri bundle (${{ matrix.label }})
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
         run: |
-          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          $files = @()
-          $files += Get-ChildItem -Path 'engine/target/release/bundle/nsis' -Filter '*.exe' -ErrorAction SilentlyContinue
-          $files += Get-ChildItem -Path 'engine/target/release/bundle/msi' -Filter '*.msi' -ErrorAction SilentlyContinue
-          $files += Get-Item -Path 'bridge/VexelBridge.ex5'
-          if ($files.Count -lt 2) {
-            throw 'Expected NSIS/MSI installer artifacts were not produced.'
-          }
-          foreach ($f in $files) {
-            Copy-Item -LiteralPath $f.FullName -Destination (Join-Path 'release-assets' $f.Name) -Force
-          }
-          $sums = Get-ChildItem -Path 'release-assets' -File | Sort-Object Name | ForEach-Object {
-            $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$h  $($_.Name)"
-          }
-          Set-Content -Path 'release-assets/SHA256SUMS.txt' -Value $sums -Encoding utf8
-          Get-Content 'release-assets/SHA256SUMS.txt'
+          ARGS=(--target "${{ matrix.rust_target }}" --bundles "${{ matrix.bundles }}")
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            echo "TAURI_SIGNING_PRIVATE_KEY detected — building signed in-app updater artifacts."
+            npm run tauri:build -- --config tauri.updater.conf.json "${ARGS[@]}"
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is unset — building without updater signatures."
+            npm run tauri:build -- "${ARGS[@]}"
+          fi
 
-      - name: Upload workflow build artifacts
+      - name: Rename & stage artifacts
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_FULL: ${{ github.ref }}
+        run: |
+          if [[ "$REF_FULL" == refs/tags/v* ]]; then
+            VER="${REF_NAME#v}"
+          else
+            VER="$(node -p "JSON.parse(require('fs').readFileSync('engine/tauri.conf.json','utf8')).version")"
+          fi
+          node scripts/stage-platform-assets.mjs \
+            --id "${{ matrix.id }}" \
+            --version "$VER" \
+            --bundle-dir "engine/target/${{ matrix.rust_target }}/release/bundle" \
+            --out-dir staged-assets
+
+      - name: Upload platform artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vexel-windows-x64
+          name: vexel-${{ matrix.id }}
+          path: staged-assets/*
+          retention-days: 14
+
+  release:
+    name: Publish Release
+    needs: build
+    if: always() && (needs.build.result == 'success')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vexel-*
+          path: downloaded-artifacts
+
+      - name: Generate changelog, latest.json & SHA-256 checksums
+        env:
+          GH_REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_FULL: ${{ github.ref }}
+        run: |
+          if [[ "$REF_FULL" == refs/tags/v* ]]; then
+            TAG="$REF_NAME"
+            VER="${REF_NAME#v}"
+          else
+            VER="$(node -p "JSON.parse(require('fs').readFileSync('engine/tauri.conf.json','utf8')).version")"
+            TAG="v${VER}"
+          fi
+          node scripts/generate-changelog.mjs --tag "$TAG" --repo "$GH_REPO" --mode release --out release-notes.md
+          node scripts/generate-changelog.mjs --tag "$TAG" --repo "$GH_REPO" --mode updater --out updater-notes.md
+          node scripts/assemble-release.mjs \
+            --in-dir downloaded-artifacts \
+            --out-dir release-assets \
+            --version "$VER" \
+            --tag "$TAG" \
+            --repo "$GH_REPO" \
+            --notes-file updater-notes.md \
+            --bridge-ea bridge/VexelBridge.ex5
+          echo "--- Release Notes ---"
+          cat release-notes.md
+          echo "--- Release Assets ---"
+          ls -lh release-assets
+
+      - name: Upload combined release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: vexel-release-bundle
           path: release-assets/*
           retention-days: 14
 
@@ -93,18 +214,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: VEXEL ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
           draft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: true
+          generate_release_notes: false
+          body_path: release-notes.md
           files: release-assets/*
-          body: |
-            ## VEXEL ${{ github.ref_name }} (Windows x64)
-
-            ### Downloads
-            - **`*-setup.exe`** — Recommended NSIS installer (bundles `VexelBridge.ex5` automatically)
-            - **`*.msi`** — Windows Installer package (bundles `VexelBridge.ex5` automatically)
-            - **`VexelBridge.ex5`** — Standalone compiled MT5 Expert Advisor (only needed for manual install)
-            - **`SHA256SUMS.txt`** — SHA-256 file checksums
-
-            > **Note:** Unsigned builds may show a Windows SmartScreen prompt (*More info → Run anyway*).
