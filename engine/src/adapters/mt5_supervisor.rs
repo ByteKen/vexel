@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use crate::adapters::mt5_discovery::{
@@ -8,6 +8,7 @@ use crate::adapters::mt5_discovery::{
 use crate::adapters::mt5_log_tail::{
     apply_log_signal, capture_log_cursor, poll_new_log_signals, LogCursor,
 };
+use crate::adapters::mt5_profile_cleanup::prune_startup_bridge_charts;
 use crate::adapters::win_job::{
     clear_pid_marker, is_process_alive, pid_marker_path, read_pid_marker, write_pid_marker,
     ManagedProcessJob,
@@ -102,7 +103,7 @@ impl WindowsMt5Supervisor {
     pub fn poll_startup_logs(&self) -> Vec<(&'static str, String)> {
         let (data_dir, mut cursor) = {
             let Ok(g) = self.inner.lock() else { return Vec::new() };
-            if matches!(g.state, SupervisorState::Stopped | SupervisorState::Connected) { return Vec::new(); }
+            if g.state == SupervisorState::Stopped { return Vec::new(); }
             let Some(dir) = g.data_dir.clone() else { return Vec::new() };
             (dir, g.log_cursor.clone())
         };
@@ -130,18 +131,25 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
     fn launch_background(&self, profile: &Mt5AccountProfile, password: Option<&str>) -> Result<SupervisorStatus, ApiError> {
         let exe = Path::new(&profile.terminal_path);
         if !exe.exists() { return Err(ApiError::new("MT5_EXE_NOT_FOUND", format!("MT5 not found at {}", profile.terminal_path))); }
+        if !profile.isolated_portable && has_running_mt5_window() { close_existing_unbridged_mt5(); }
         install_ea_into_terminal(&profile.terminal_path)?;
         let data_dir = resolve_data_dir(exe);
-        let preset_name = data_dir.as_ref().and_then(|d| write_ea_transport_preset(d, if profile.transport == TransportKind::LocalTcp { 2 } else { 0 }));
-        if !profile.isolated_portable && has_running_mt5_window() { close_existing_unbridged_mt5(); }
+        // Named pipes do not cross Wine -> macOS/Linux host boundaries; default to local TCP there.
+        #[cfg(windows)]
+        let launch_profile = profile;
+        #[cfg(not(windows))]
+        let launch_owned = Mt5AccountProfile { transport: TransportKind::LocalTcp, ..profile.clone() };
+        #[cfg(not(windows))]
+        let launch_profile = &launch_owned;
+        let preset_name = data_dir.as_ref().and_then(|d| write_ea_transport_preset(d, if launch_profile.transport == TransportKind::LocalTcp { 2 } else { 0 }));
+        if let Some(ref d) = data_dir { let _ = prune_startup_bridge_charts(d, "EURUSD", 15); }
         let log_cursor = data_dir.as_ref().map(|d| capture_log_cursor(d)).unwrap_or_default();
-        let safe_ini = build_startup_ini(profile, None, "EURUSD", "M15", preset_name.as_deref())?;
-        let boot_ini = build_startup_ini(profile, password, "EURUSD", "M15", preset_name.as_deref())?;
+        let safe_ini = build_startup_ini(launch_profile, None, "EURUSD", "M15", preset_name.as_deref())?;
+        let boot_ini = build_startup_ini(launch_profile, password, "EURUSD", "M15", preset_name.as_deref())?;
         let ini_path = std::env::temp_dir().join(format!("vexel_mt5_{}.ini", std::process::id()));
         std::fs::write(&ini_path, boot_ini.as_bytes()).map_err(|e| ApiError::new("TEMP_INI_WRITE_ERROR", format!("Write startup INI failed: {e}")))?;
-        let mut cmd = Command::new(exe);
-        if profile.isolated_portable { cmd.arg("/portable"); }
-        cmd.arg(format!("/config:{}", ini_path.to_string_lossy()));
+        let mut cmd = crate::adapters::mt5_wine::build_mt5_launch_command(exe, &ini_path, launch_profile.isolated_portable)
+            .inspect_err(|_| delete_ini(&ini_path))?;
         let child = cmd.spawn().map_err(|e| { delete_ini(&ini_path); ApiError::new("MT5_SPAWN_ERROR", format!("Failed launching terminal64.exe: {e}")) })?;
         let pid = child.id();
         self.bind_managed_pid(pid);
@@ -198,13 +206,13 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
     }
 
     fn stop_managed(&self) -> Result<(), ApiError> {
-        let (child, pid, owned) = {
+        let (child, pid, owned, data_dir) = {
             let mut g = self.inner.lock().map_err(|_| ApiError::new("SUPERVISOR_LOCK_ERROR", "Lock poisoned."))?;
             if let Some(ini) = g.temp_ini_path.take() { delete_ini(&ini); }
             let owned = g.launched_by_vexel;
             g.password_stripped = true; g.launched_by_vexel = false;
             g.state = SupervisorState::Stopped; g.last_error = None;
-            (g.child.take(), g.managed_pid.take(), owned)
+            (g.child.take(), g.managed_pid.take(), owned, g.data_dir.clone())
         };
         if owned || pid.is_some() { close_mt5_graceful_then_kill(pid); }
         if let Some(ref marker) = self.pid_file { clear_pid_marker(marker); }
@@ -212,6 +220,7 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
             if matches!(c.try_wait(), Ok(None)) { let _ = c.kill(); }
             let _ = c.wait();
         }
+        if let Some(ref d) = data_dir { let _ = prune_startup_bridge_charts(d, "EURUSD", 15); }
         Ok(())
     }
 

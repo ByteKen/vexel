@@ -8,11 +8,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager};
 use adapters::agent_hub::AgentHub;
+use adapters::alert_engine::AlertEngine;
 use adapters::mcp_server::{spawn_mcp_server, McpDeps};
 use adapters::mt5_bridge::Mt5BridgeServer;
 use adapters::mt5_listeners::spawn_bridge_listeners;
 use adapters::mt5_log_tail::spawn_log_watcher;
 use adapters::mt5_supervisor::WindowsMt5Supervisor;
+use adapters::mtf_cache::spawn_mtf_prewarm;
 use adapters::sqlite_repo::SqliteWorkspaceRepo;
 use adapters::tray::setup_system_tray;
 use adapters::win_autostart::WindowsAutostartAdapter;
@@ -23,6 +25,10 @@ use domain::market::RiskGuardConfig;
 use handlers::agent_handler::{
     clear_ghost_setup, emit_test_trigger, get_agent_telemetry, get_latest_snapshot,
     get_market_context, propose_ghost_setup, submit_chart_snapshot, update_agent_config,
+};
+use handlers::alert_handler::{
+    clear_alert_logs, delete_price_alert, dispatch_fired_alerts, load_price_alerts,
+    test_desktop_alert, toggle_price_alert, upsert_price_alert, AlertEngineState,
 };
 use handlers::bridge_handler::{
     connect_mt5_account, delete_mt5_credentials, disconnect_mt5_account, fetch_economic_calendar,
@@ -36,7 +42,10 @@ use handlers::order_handler::{
 };
 use handlers::terminal_handler::{
     calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, scan_mt5_folder, set_close_to_tray,
-    AppState,
+    set_window_mode, AppState,
+};
+use handlers::updater_handler::{
+    check_app_update, install_app_update, open_external_url, PendingUpdateState,
 };
 use handlers::workspace_handler::{
     clear_symbol_drawings, delete_drawing, delete_journal_entry, insert_trade_history,
@@ -50,6 +59,7 @@ pub fn run() {
     let start_hidden = std::env::args().any(|a| a == "--background");
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             let app_dir = app.path().app_data_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
             let repo: Arc<dyn WorkspaceRepositoryPort> = Arc::new(
@@ -61,6 +71,7 @@ pub fn run() {
             let supervisor = Arc::new(WindowsMt5Supervisor::with_state_dir(app_dir.clone()));
             let bridge = Arc::new(Mt5BridgeServer::default());
             let agent_hub = Arc::new(AgentHub::default());
+            let alert_engine = Arc::new(AlertEngine::open(app_dir.join("alerts.json")));
             agent_hub.set_snapshot_dir(app_dir.join("snapshots"));
             if let Ok(snap) = repo.load_snapshot() {
                 agent_hub.sync_drawings(snap.drawings);
@@ -81,10 +92,18 @@ pub fn run() {
             );
 
             let tap_hub = Arc::clone(&agent_hub);
+            let tap_bridge = Arc::clone(&bridge);
             let tap_repo = Arc::clone(&repo);
+            let tap_alerts = Arc::clone(&alert_engine);
+            let tap_app = app.handle().clone();
             bridge.set_inbound_tap(Arc::new(move |msg| match msg {
+                EaInboundMsg::Hello { .. } => {
+                    let (sym, _) = tap_hub.active_stream();
+                    spawn_mtf_prewarm(Arc::clone(&tap_hub), Arc::clone(&tap_bridge), sym);
+                }
                 EaInboundMsg::Tick { symbol, bid, ask, spread_pips, ts_ms, bar } => {
                     tap_hub.record_tick(symbol, *bid, *ask, *spread_pips, *ts_ms, bar);
+                    dispatch_fired_alerts(&tap_app, &tap_alerts, symbol, *bid, bar.time);
                 }
                 EaInboundMsg::AccountState { account } => tap_hub.record_account(account.clone()),
                 EaInboundMsg::PositionsSnapshot { positions } => tap_hub.record_positions(positions.clone()),
@@ -115,21 +134,31 @@ pub fn run() {
                 }),
             );
 
+            let autostart = Arc::new(WindowsAutostartAdapter);
+            autostart.refresh_if_registered();
             app.manage(AppState {
                 app_dir,
                 supervisor,
                 repo,
                 credentials: Arc::new(WindowsCredentialStore),
-                autostart: Arc::new(WindowsAutostartAdapter),
+                autostart,
                 bridge,
                 agent_hub,
                 risk_guards: Mutex::new(RiskGuardConfig::default()),
                 close_to_tray: AtomicBool::new(true),
             });
+            app.manage(PendingUpdateState::default());
+            app.manage(AlertEngineState(alert_engine));
 
             let _ = setup_system_tray(app);
-            if start_hidden {
-                if let Some(win) = app.get_webview_window("main") { let _ = win.hide(); }
+            if let Some(win) = app.get_webview_window("main") {
+                if start_hidden {
+                    let _ = win.hide();
+                } else {
+                    let _ = win.show();
+                    let _ = win.unminimize();
+                    let _ = win.set_focus();
+                }
             }
             Ok(())
         })
@@ -153,6 +182,16 @@ pub fn run() {
             pick_mt5_folder,
             scan_mt5_folder,
             set_close_to_tray,
+            set_window_mode,
+            check_app_update,
+            install_app_update,
+            open_external_url,
+            load_price_alerts,
+            upsert_price_alert,
+            delete_price_alert,
+            toggle_price_alert,
+            clear_alert_logs,
+            test_desktop_alert,
             get_bridge_telemetry,
             get_mt5_symbols,
             search_mt5_symbols,

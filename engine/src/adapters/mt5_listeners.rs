@@ -4,9 +4,9 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use crate::adapters::mt5_bridge::Mt5BridgeServer;
-use crate::domain::bridge_protocol::{
-    decode_inbound_frame, DEFAULT_PIPE_NAME, DEFAULT_TCP_ADDR,
-};
+use crate::domain::bridge_protocol::{decode_inbound_frame, DEFAULT_TCP_ADDR};
+#[cfg(windows)]
+use crate::domain::bridge_protocol::DEFAULT_PIPE_NAME;
 
 pub async fn serve_stream<S>(bridge: Arc<Mt5BridgeServer>, transport: &str, stream: S)
 where

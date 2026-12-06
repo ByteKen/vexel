@@ -10,7 +10,51 @@ pub fn pick_folder_dialog(title: &str) -> Option<String> {
         .flatten()
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn pick_folder_dialog(title: &str) -> Option<String> {
+    let out = std::process::Command::new("/usr/bin/osascript")
+        .args([
+            "-e", "on run argv",
+            "-e", "return POSIX path of (choose folder with prompt (item 1 of argv))",
+            "-e", "end run",
+            "--", title,
+        ])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let path = String::from_utf8_lossy(&out.stdout).trim().trim_end_matches('/').to_string();
+    if path.is_empty() { None } else { Some(path) }
+}
+
+#[cfg(target_os = "linux")]
+pub fn pick_folder_dialog(title: &str) -> Option<String> {
+    if let Ok(out) = std::process::Command::new("zenity")
+        .args(["--file-selection", "--directory", "--title", title])
+        .output()
+    {
+        if out.status.success() {
+            let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !p.is_empty() {
+                return Some(p);
+            }
+        }
+        return None;
+    }
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/".into());
+    let out = std::process::Command::new("kdialog")
+        .args(["--getexistingdirectory", &home, "--title", title])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if p.is_empty() { None } else { Some(p) }
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn pick_folder_dialog(_title: &str) -> Option<String> {
     None
 }

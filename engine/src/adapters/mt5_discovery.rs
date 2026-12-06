@@ -5,12 +5,14 @@ use crate::adapters::mt5_servers::discover_known_servers;
 use crate::domain::market::ApiError;
 use crate::domain::supervisor::Mt5TerminalInfo;
 
+#[cfg(windows)]
 const CANDIDATE_PATHS: &[&str] = &[
     r"C:\Program Files\MetaTrader 5\terminal64.exe",
     r"C:\Program Files\MetaTrader 5 IC Markets Global\terminal64.exe",
     r"C:\Program Files\FTMO Global Markets MT5 Terminal\terminal64.exe",
 ];
 
+#[cfg(windows)]
 fn normalize_dir(path: &Path) -> String {
     path.to_string_lossy().trim_end_matches(['\\', '/']).to_ascii_lowercase()
 }
@@ -57,16 +59,23 @@ pub fn resolve_data_dir(terminal_exe: &Path) -> Option<PathBuf> {
     if install_dir.join("MQL5").is_dir() {
         return Some(install_dir.to_path_buf());
     }
-    let appdata = std::env::var_os("APPDATA")?;
-    let base = PathBuf::from(appdata).join("MetaQuotes").join("Terminal");
-    let target_norm = normalize_dir(install_dir);
+    #[cfg(not(windows))]
+    if let Some(wine_dir) = crate::adapters::mt5_wine::resolve_wine_data_dir(terminal_exe) {
+        return Some(wine_dir);
+    }
+    #[cfg(windows)]
+    {
+        let appdata = std::env::var_os("APPDATA")?;
+        let base = PathBuf::from(appdata).join("MetaQuotes").join("Terminal");
+        let target_norm = normalize_dir(install_dir);
 
-    for entry in std::fs::read_dir(base).ok()?.flatten() {
-        let dir = entry.path();
-        if !dir.is_dir() { continue; }
-        if let Some(origin) = read_mt5_text_file(&dir.join("origin.txt")) {
-            if normalize_dir(Path::new(origin.trim())) == target_norm {
-                return Some(dir);
+        for entry in std::fs::read_dir(base).ok()?.flatten() {
+            let dir = entry.path();
+            if !dir.is_dir() { continue; }
+            if let Some(origin) = read_mt5_text_file(&dir.join("origin.txt")) {
+                if normalize_dir(Path::new(origin.trim())) == target_norm {
+                    return Some(dir);
+                }
             }
         }
     }
@@ -77,8 +86,7 @@ pub fn inspect_mt5_executable(exe: &Path) -> Mt5TerminalInfo {
     let install_dir = exe.parent();
     let is_portable = install_dir.map(|d| d.join("MQL5").is_dir()).unwrap_or(false);
     let metaeditor_path = install_dir
-        .map(|d| d.join("metaeditor64.exe"))
-        .filter(|p| p.is_file())
+        .and_then(|d| ["metaeditor64.exe", "MetaEditor64.exe"].into_iter().map(|n| d.join(n)).find(|p| p.is_file()))
         .map(|p| p.to_string_lossy().into_owned());
     let data_dir = resolve_data_dir(exe);
     let ea_installed = data_dir
@@ -112,6 +120,7 @@ pub fn discover_mt5_terminals_with_roots(custom_roots: &[PathBuf]) -> Vec<Mt5Ter
     for exe in discover_extra_mt5_exes(custom_roots) {
         push_unique_exe(&mut exe_paths, &mut seen, exe);
     }
+    #[cfg(windows)]
     for cand in CANDIDATE_PATHS {
         push_unique_exe(&mut exe_paths, &mut seen, PathBuf::from(cand));
     }
@@ -144,9 +153,27 @@ fn locate_bundled_ea(filename: &str) -> Option<PathBuf> {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("bridge").join(filename));
             candidates.push(dir.join("resources").join("bridge").join(filename));
+            // macOS .app bundle (Contents/MacOS -> Contents/Resources) and Linux AppImage/.deb layouts
+            if let Some(parent) = dir.parent() {
+                candidates.push(parent.join("Resources").join("bridge").join(filename));
+                candidates.push(parent.join("lib").join("Vexel").join("bridge").join(filename));
+                candidates.push(parent.join("lib").join("vexel").join("bridge").join(filename));
+                candidates.push(parent.join("share").join("vexel").join("bridge").join(filename));
+            }
         }
     }
     candidates.into_iter().find(|p| p.exists())
+}
+
+fn files_have_same_bytes(a: &Path, b: &Path) -> bool {
+    let (Ok(ma), Ok(mb)) = (std::fs::metadata(a), std::fs::metadata(b)) else { return false };
+    if ma.len() != mb.len() {
+        return false;
+    }
+    match (std::fs::read(a), std::fs::read(b)) {
+        (Ok(ba), Ok(bb)) => ba == bb,
+        _ => false,
+    }
 }
 
 pub fn install_ea_into_terminal(terminal_exe_path: &str) -> Result<String, ApiError> {
@@ -166,13 +193,18 @@ pub fn install_ea_into_terminal(terminal_exe_path: &str) -> Result<String, ApiEr
         .map_err(|e| ApiError::new("EA_DIR_ERROR", format!("Cannot create Experts folder: {e}")))?;
 
     if let Some(src_mq5) = locate_bundled_ea("VexelBridge.mq5") {
-        let _ = std::fs::copy(&src_mq5, experts_dir.join("VexelBridge.mq5"));
+        let dst_mq5 = experts_dir.join("VexelBridge.mq5");
+        if !files_have_same_bytes(&src_mq5, &dst_mq5) {
+            let _ = std::fs::copy(&src_mq5, dst_mq5);
+        }
     }
 
     let dst_ex5 = experts_dir.join("VexelBridge.ex5");
     if let Some(src_ex5) = locate_bundled_ea("VexelBridge.ex5") {
-        std::fs::copy(&src_ex5, &dst_ex5)
-            .map_err(|e| ApiError::new("EA_COPY_ERROR", format!("Failed copying VexelBridge.ex5: {e}")))?;
+        if !files_have_same_bytes(&src_ex5, &dst_ex5) {
+            std::fs::copy(&src_ex5, &dst_ex5)
+                .map_err(|e| ApiError::new("EA_COPY_ERROR", format!("Failed copying VexelBridge.ex5: {e}")))?;
+        }
         return Ok(dst_ex5.to_string_lossy().into_owned());
     }
 

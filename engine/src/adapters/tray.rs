@@ -6,7 +6,7 @@ use crate::handlers::terminal_handler::AppState;
 pub fn setup_system_tray(app: &App) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, "open_vexel", "Open VEXEL", true, None::<&str>)?;
     let show_mt5 = MenuItem::with_id(app, "show_mt5", "Show MT5 Window", true, None::<&str>)?;
-    let hide_mt5 = MenuItem::with_id(app, "min_mt5", "Hide MT5 (No Taskbar)", true, None::<&str>)?;
+    let hide_mt5 = MenuItem::with_id(app, "min_mt5", "Hide MT5 Window", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit VEXEL", true, None::<&str>)?;
 

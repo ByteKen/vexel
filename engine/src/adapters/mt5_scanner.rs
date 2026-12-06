@@ -48,9 +48,12 @@ pub fn scan_directory_for_mt5(root: &Path, max_depth: usize) -> Vec<PathBuf> {
         if visited >= MAX_SCAN_DIRS { break; }
         visited += 1;
 
-        let candidate = dir.join("terminal64.exe");
-        if candidate.is_file() {
-            push_unique_exe(&mut found, &mut seen, candidate);
+        let candidate = ["terminal64.exe", "Terminal64.exe"]
+            .into_iter()
+            .map(|n| dir.join(n))
+            .find(|p| p.is_file());
+        if let Some(exe) = candidate {
+            push_unique_exe(&mut found, &mut seen, exe);
             // Don't recurse inside an already-located MT5 install directory
             if depth > 0 { continue; }
         }
@@ -131,13 +134,19 @@ pub fn discover_extra_mt5_exes(custom_roots: &[PathBuf]) -> Vec<PathBuf> {
         }
     }
 
-    // 3. Standard Program Files directories (1 level deep)
+    // 3. Standard Program Files directories (Windows) or Wine prefixes (macOS / Linux)
+    #[cfg(windows)]
     for base in [r"C:\Program Files", r"C:\Program Files (x86)"] {
         if let Ok(entries) = std::fs::read_dir(base) {
             for entry in entries.flatten() {
                 push_unique_exe(&mut out, &mut seen, entry.path().join("terminal64.exe"));
             }
         }
+    }
+
+    #[cfg(not(windows))]
+    for exe in crate::adapters::mt5_wine::discover_wine_mt5_exes() {
+        push_unique_exe(&mut out, &mut seen, exe);
     }
 
     // 4. Windows Uninstall registry keys

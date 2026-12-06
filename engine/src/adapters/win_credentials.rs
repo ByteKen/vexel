@@ -3,7 +3,8 @@ use crate::ports::secrets::CredentialStorePort;
 
 pub struct WindowsCredentialStore;
 
-fn target_key(server: &str, login: &str) -> String {
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn target_key(server: &str, login: &str) -> String {
     format!("VEXEL:MT5:{}:{}", server.trim(), login.trim())
 }
 
@@ -117,15 +118,24 @@ impl CredentialStorePort for WindowsCredentialStore {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+impl CredentialStorePort for WindowsCredentialStore {
+    fn save_password(&self, server: &str, login: &str, password: &str) -> Result<(), ApiError> {
+        super::unix_credentials::save_password(server, login, password)
+    }
+    fn load_password(&self, server: &str, login: &str) -> Result<Option<String>, ApiError> {
+        super::unix_credentials::load_password(server, login)
+    }
+    fn delete_password(&self, server: &str, login: &str) -> Result<(), ApiError> {
+        super::unix_credentials::delete_password(server, login)
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 impl CredentialStorePort for WindowsCredentialStore {
     fn save_password(&self, _: &str, _: &str, _: &str) -> Result<(), ApiError> {
-        Err(ApiError::new("UNSUPPORTED_OS", "Windows Credential Manager requires Windows."))
+        Err(ApiError::new("UNSUPPORTED_OS", "No native credential store is available on this OS."))
     }
-    fn load_password(&self, _: &str, _: &str) -> Result<Option<String>, ApiError> {
-        Ok(None)
-    }
-    fn delete_password(&self, _: &str, _: &str) -> Result<(), ApiError> {
-        Ok(())
-    }
+    fn load_password(&self, _: &str, _: &str) -> Result<Option<String>, ApiError> { Ok(None) }
+    fn delete_password(&self, _: &str, _: &str) -> Result<(), ApiError> { Ok(()) }
 }

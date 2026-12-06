@@ -144,10 +144,37 @@ pub fn terminate_pid(pid: u32) {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(unix)]
+pub fn is_process_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    matches!(
+        std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status(),
+        Ok(s) if s.success()
+    )
+}
+
+#[cfg(unix)]
+pub fn terminate_pid(pid: u32) {
+    if pid == 0 {
+        return;
+    }
+    let _ = std::process::Command::new("kill")
+        .args(["-9", &pid.to_string()])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+#[cfg(not(any(windows, unix)))]
 pub fn is_process_alive(_pid: u32) -> bool { false }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, unix)))]
 pub fn terminate_pid(_pid: u32) {}
 
 #[cfg(test)]

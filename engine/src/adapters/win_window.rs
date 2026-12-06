@@ -159,20 +159,80 @@ pub fn close_existing_unbridged_mt5() {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn set_mt5_windows_state(_preferred_pid: Option<u32>, restore: bool) -> bool {
+    let vis = if restore { "true" } else { "false" };
+    let script = format!(
+        "tell application \"System Events\" to repeat with p in (every process whose name contains \"MetaTrader\" or name contains \"wine\")\n\
+           set visible of p to {vis}\n\
+         end repeat"
+    );
+    matches!(
+        std::process::Command::new("/usr/bin/osascript").args(["-e", &script]).status(),
+        Ok(s) if s.success()
+    )
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn set_mt5_windows_state(_preferred_pid: Option<u32>, _restore: bool) -> bool { false }
 
-#[cfg(not(windows))]
+#[cfg(unix)]
+pub fn has_running_mt5_window() -> bool {
+    matches!(
+        std::process::Command::new("pgrep")
+            .args(["-if", "terminal64\\.exe"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status(),
+        Ok(s) if s.success()
+    )
+}
+
+#[cfg(not(any(windows, unix)))]
 pub fn has_running_mt5_window() -> bool { false }
 
-#[cfg(not(windows))]
+#[cfg(unix)]
+pub fn has_mt5_window_for_pid(pid: u32) -> bool {
+    crate::adapters::win_job::is_process_alive(pid)
+}
+
+#[cfg(not(any(windows, unix)))]
 pub fn has_mt5_window_for_pid(_pid: u32) -> bool { false }
 
 #[cfg(not(windows))]
 pub fn find_hidden_mt5_pid() -> Option<u32> { None }
 
-#[cfg(not(windows))]
+#[cfg(unix)]
+pub fn close_mt5_graceful_then_kill(preferred_pid: Option<u32>) {
+    use crate::adapters::win_job::{is_process_alive, terminate_pid};
+    if let Some(pid) = preferred_pid.filter(|&p| p > 0) {
+        let _ = std::process::Command::new("kill")
+            .args(["-TERM", &pid.to_string()])
+            .status();
+        for _ in 0..15 {
+            if !is_process_alive(pid) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        terminate_pid(pid);
+    }
+    let _ = std::process::Command::new("pkill").args(["-if", "terminal64\\.exe"]).status();
+}
+
+#[cfg(not(any(windows, unix)))]
 pub fn close_mt5_graceful_then_kill(_preferred_pid: Option<u32>) {}
 
-#[cfg(not(windows))]
+#[cfg(unix)]
+pub fn close_existing_unbridged_mt5() {
+    let _ = std::process::Command::new("pkill").args(["-if", "terminal64\\.exe"]).status();
+    for _ in 0..16 {
+        if !has_running_mt5_window() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
 pub fn close_existing_unbridged_mt5() {}
