@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GripVertical, Redo2, Undo2 } from 'lucide-react';
 import { TvToolIcon } from '@/components/features/drawing-rail/tv-tool-icons';
 import { ALL_TOOL_ITEMS } from '@/constants/drawing-tools';
@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { computeSlotShiftPx, useFavoriteReorder } from './use-favorite-reorder';
 
 interface QuickDrawBarViewProps {
   boundsRef: React.RefObject<HTMLDivElement | null>;
@@ -39,8 +40,15 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
 
   const visible = useDrawingPrefsStore((s) => s.showFavoritesBar);
   const favorites = useDrawingPrefsStore((s) => s.favorites);
+  const reorderFavoriteTool = useDrawingPrefsStore((s) => s.reorderFavoriteTool);
   const savedPos = useDrawingPrefsStore((s) => s.barPos);
   const setBarPos = useDrawingPrefsStore((s) => s.setBarPos);
+
+  const visibleFavorites = useMemo(
+    () => favorites.filter((id) => Boolean(ALL_TOOL_ITEMS[id])),
+    [favorites],
+  );
+  const reorder = useFavoriteReorder(visibleFavorites, reorderFavoriteTool);
 
   const barRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
@@ -118,7 +126,7 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
         'pointer-events-auto absolute z-30 hidden md:inline-flex items-center gap-1 rounded-[7px] border bg-[#101010]/94 px-1.5 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.78)] backdrop-blur-md select-none',
-        dragging ? 'border-white/45' : 'border-[#2f2f2f]',
+        dragging ? 'border-white/45' : reorder.dragState ? 'border-white/35' : 'border-[#2f2f2f]',
       )}
     >
       <button
@@ -141,19 +149,45 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
         <GripVertical className="h-4 w-4" />
       </button>
 
-      {favorites.map((id) => {
+      {visibleFavorites.map((id, idx) => {
         const meta = ALL_TOOL_ITEMS[id];
-        if (!meta) return null;
         const active = activeTool === id;
+        const ds = reorder.dragState;
+        const isDragged = ds?.activeId === id;
+        const shiftPx = ds ? computeSlotShiftPx(idx, ds.fromIdx, ds.targetIdx, ds.stepPx) : 0;
+        const baseTitle = meta.shortcut ? `${meta.label} (${meta.shortcut})` : meta.label;
+        const itemTransform = isDragged
+          ? `translate3d(${ds.deltaX}px, 0, 0) scale(1.06)`
+          : shiftPx !== 0
+            ? `translate3d(${shiftPx}px, 0, 0)`
+            : undefined;
         return (
           <button
             key={id}
+            ref={(el) => reorder.registerItem(id, el)}
             type="button"
-            title={meta.shortcut ? `${meta.label} (${meta.shortcut})` : meta.label}
-            onClick={() => setActiveTool(active ? 'crosshair' : id)}
+            title={visibleFavorites.length > 1 ? `${baseTitle} · Drag to reorder` : baseTitle}
+            aria-label={meta.label}
+            style={itemTransform ? { transform: itemTransform } : undefined}
+            onPointerDown={(e) => reorder.onItemPointerDown(e, id, idx)}
+            onPointerMove={reorder.onItemPointerMove}
+            onPointerUp={reorder.onItemPointerUp}
+            onPointerCancel={reorder.onItemPointerCancel}
+            onKeyDown={(e) => reorder.onItemKeyDown(e, id, idx)}
+            onClick={() => {
+              if (reorder.consumeSuppressedClick(id)) return;
+              setActiveTool(active ? 'crosshair' : id);
+            }}
             className={cn(
-              'flex h-[34px] w-[34px] items-center justify-center rounded-[5px] transition-colors cursor-pointer',
-              active ? 'bg-white text-black' : 'text-ink-secondary hover:bg-[#232323] hover:text-white',
+              'relative flex h-[34px] w-[34px] items-center justify-center rounded-[5px] touch-none',
+              ds && !isDragged && 'transition-transform duration-150 ease-out opacity-80',
+              !ds && 'transition-colors cursor-pointer',
+              isDragged && 'z-20 cursor-grabbing ring-1 ring-white/45 shadow-[0_6px_16px_rgba(0,0,0,0.7)]',
+              active
+                ? 'bg-white text-black'
+                : isDragged
+                  ? 'bg-[#262626] text-white'
+                  : 'text-ink-secondary hover:bg-[#232323] hover:text-white',
             )}
           >
             <TvToolIcon id={id} className="h-[20px] w-[20px]" />

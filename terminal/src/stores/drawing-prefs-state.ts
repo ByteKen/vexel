@@ -55,10 +55,26 @@ function savePrefs(state: StoredPrefs): void {
   }
 }
 
+/** Moves `fromId` to the position currently occupied by `toId`, returning the original array if unchanged. */
+export function moveFavoriteTool(
+  list: readonly DrawingToolId[],
+  fromId: DrawingToolId,
+  toId: DrawingToolId,
+): DrawingToolId[] {
+  const fromIdx = list.indexOf(fromId);
+  const toIdx = list.indexOf(toId);
+  if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return list as DrawingToolId[];
+  const next = [...list];
+  next.splice(fromIdx, 1);
+  next.splice(toIdx, 0, fromId);
+  return next;
+}
+
 interface DrawingPrefsStore extends StoredPrefs {
   toggleStayInDrawingMode: () => void;
   toggleFavoritesBar: () => void;
   toggleFavoriteTool: (tool: DrawingToolId) => void;
+  reorderFavoriteTool: (fromId: DrawingToolId, toId: DrawingToolId) => void;
   setGroupLastTool: (groupId: string, tool: DrawingToolId) => void;
   setBarPos: (pos: { x: number; y: number } | null) => void;
 }
@@ -92,6 +108,14 @@ export const useDrawingPrefsStore = create<DrawingPrefsStore>((set, get) => ({
         ? s.favorites.filter((t) => t !== tool)
         : [...s.favorites, tool],
     }));
+    persist(get());
+  },
+
+  reorderFavoriteTool: (fromId, toId) => {
+    const current = get().favorites;
+    const next = moveFavoriteTool(current, fromId, toId);
+    if (next === current) return;
+    set({ favorites: next });
     persist(get());
   },
 
