@@ -164,7 +164,7 @@ pub(crate) fn build_linux_desktop_entry(exe_path: &str) -> String {
     let escaped = exe_path.replace('\\', "\\\\").replace('"', "\\\"");
     format!(
         "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Vexel\n\
-Comment=Low-latency MetaTrader 5 darkroom terminal\n\
+Comment=Low-latency MetaTrader 5 terminal\n\
 Exec=\"{escaped}\" --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
     )
 }

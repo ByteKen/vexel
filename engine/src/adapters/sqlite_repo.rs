@@ -12,40 +12,41 @@ pub struct SqliteWorkspaceRepo {
     conn: Mutex<Connection>,
 }
 
+const SCHEMA_VERSION: i32 = 2;
 const SCHEMA_SQL: &str = include_str!("sqlite_schema.sql");
 const JOURNAL_MIGRATION_COLS: &[(&str, &str)] = &[
-    ("title", "TEXT"),
-    ("outcome", "TEXT"),
-    ("screenshot_data_url", "TEXT"),
-    ("updated_at_utc", "TEXT"),
+    ("title", "TEXT"), ("outcome", "TEXT"), ("screenshot_data_url", "TEXT"), ("updated_at_utc", "TEXT"),
 ];
 
 impl SqliteWorkspaceRepo {
     pub fn open(path: &Path) -> Result<Self, ApiError> {
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| ApiError::new("DB_DIR_ERROR", format!("Create db dir failed: {e}")))?;
+            std::fs::create_dir_all(parent).map_err(|e| ApiError::new("DB_DIR_ERROR", format!("Create db dir failed: {e}")))?;
         }
-        let conn = Connection::open(path)
-            .map_err(|e| ApiError::new("DB_OPEN_ERROR", format!("Open SQLite failed: {e}")))?;
+        let conn = Connection::open(path).map_err(|e| ApiError::new("DB_OPEN_ERROR", format!("Open SQLite failed: {e}")))?;
         Self::init(conn)
     }
 
     pub fn open_in_memory() -> Result<Self, ApiError> {
-        let conn = Connection::open_in_memory()
-            .map_err(|e| ApiError::new("DB_OPEN_ERROR", format!("Open memory SQLite failed: {e}")))?;
+        let conn = Connection::open_in_memory().map_err(|e| ApiError::new("DB_OPEN_ERROR", format!("Open memory SQLite failed: {e}")))?;
         Self::init(conn)
     }
 
     fn init(conn: Connection) -> Result<Self, ApiError> {
-        conn.execute_batch(SCHEMA_SQL)
-            .map_err(|e| ApiError::new("DB_SCHEMA_ERROR", format!("Migrate SQLite failed: {e}")))?;
-        migrate_journal_columns(&conn)?;
-        let _ = conn.execute_batch(
-            "DELETE FROM drawings WHERE id LIKE 'drw-seed-%';
-             DELETE FROM trade_history WHERE id LIKE 'trd-seed-%';
-             DELETE FROM journal_entries WHERE id LIKE 'jrn-seed-%';",
-        );
+        let ver: i32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap_or(0);
+        if ver < SCHEMA_VERSION {
+            conn.execute_batch(SCHEMA_SQL)
+                .map_err(|e| ApiError::new("DB_SCHEMA_ERROR", format!("Migrate SQLite failed: {e}")))?;
+            migrate_journal_columns(&conn)?;
+            let _ = conn.execute_batch(
+                "DELETE FROM drawings WHERE id LIKE 'drw-seed-%';
+                 DELETE FROM trade_history WHERE id LIKE 'trd-seed-%';
+                 DELETE FROM journal_entries WHERE id LIKE 'jrn-seed-%';
+                 PRAGMA user_version = 2;",
+            );
+        } else {
+            let _ = conn.execute_batch("PRAGMA synchronous = NORMAL;");
+        }
         Ok(Self { conn: Mutex::new(conn) })
     }
 
@@ -55,14 +56,10 @@ impl SqliteWorkspaceRepo {
 }
 
 fn migrate_journal_columns(conn: &Connection) -> Result<(), ApiError> {
-    let mut stmt = conn
-        .prepare("PRAGMA table_info(journal_entries)")
-        .map_err(|e| db_err("inspect journal_entries", e))?;
+    let mut stmt = conn.prepare("PRAGMA table_info(journal_entries)").map_err(|e| db_err("inspect journal_entries", e))?;
     let existing: Vec<String> = stmt
-        .query_map([], |r| r.get::<_, String>(1))
-        .map_err(|e| db_err("read journal_entries columns", e))?
-        .filter_map(Result::ok)
-        .collect();
+        .query_map([], |r| r.get::<_, String>(1)).map_err(|e| db_err("read journal_entries columns", e))?
+        .filter_map(Result::ok).collect();
     for (col, ty) in JOURNAL_MIGRATION_COLS {
         if !existing.iter().any(|c| c.eq_ignore_ascii_case(col)) {
             conn.execute(&format!("ALTER TABLE journal_entries ADD COLUMN {col} {ty}"), [])
@@ -72,23 +69,24 @@ fn migrate_journal_columns(conn: &Connection) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn db_err(context: &str, err: rusqlite::Error) -> ApiError {
-    ApiError::new("DB_QUERY_ERROR", format!("{context}: {err}"))
+fn db_err(context: &str, err: rusqlite::Error) -> ApiError { ApiError::new("DB_QUERY_ERROR", format!("{context}: {err}")) }
+
+fn query_drawings(conn: &Connection) -> Result<Vec<Value>, ApiError> {
+    let mut stmt = conn.prepare("SELECT payload_json FROM drawings ORDER BY updated_at_ms ASC").map_err(|e| db_err("prepare drawings", e))?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0)).map_err(|e| db_err("query drawings", e))?
+        .filter_map(Result::ok).filter_map(|raw| serde_json::from_str::<Value>(&raw).ok()).collect();
+    Ok(rows)
 }
 
 impl WorkspaceRepositoryPort for SqliteWorkspaceRepo {
+    fn load_drawings(&self) -> Result<Vec<Value>, ApiError> {
+        let conn = self.lock()?; query_drawings(&conn)
+    }
+
     fn load_snapshot(&self) -> Result<WorkspaceSnapshot, ApiError> {
         let conn = self.lock()?;
-
-        let mut d_stmt = conn
-            .prepare("SELECT payload_json FROM drawings ORDER BY updated_at_ms ASC")
-            .map_err(|e| db_err("prepare drawings", e))?;
-        let drawings: Vec<Value> = d_stmt
-            .query_map([], |row| row.get::<_, String>(0))
-            .map_err(|e| db_err("query drawings", e))?
-            .filter_map(Result::ok)
-            .filter_map(|raw| serde_json::from_str::<Value>(&raw).ok())
-            .collect();
+        let drawings = query_drawings(&conn)?;
 
         let mut h_stmt = conn
             .prepare("SELECT id, symbol, side, lots, entry, exit, realized_pnl, r_multiple, closed_at_utc, note FROM trade_history ORDER BY rowid DESC LIMIT 500")
@@ -219,6 +217,7 @@ mod tests {
         }).expect("upsert journal");
 
         let snap = repo.load_snapshot().expect("load snapshot");
+        assert_eq!(repo.load_drawings().expect("load drawings").len(), 1);
         assert_eq!(snap.drawings.len(), 1);
         assert_eq!(snap.history.len(), 1);
         assert_eq!(snap.journal[0].title.as_deref(), Some("NY Open Sweep"));

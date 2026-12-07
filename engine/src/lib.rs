@@ -16,7 +16,7 @@ use adapters::mt5_log_tail::spawn_log_watcher;
 use adapters::mt5_supervisor::WindowsMt5Supervisor;
 use adapters::mtf_cache::spawn_mtf_prewarm;
 use adapters::sqlite_repo::SqliteWorkspaceRepo;
-use adapters::tray::setup_system_tray;
+use adapters::tray::{ensure_main_window, setup_system_tray_with_retry};
 use adapters::win_autostart::WindowsAutostartAdapter;
 use adapters::win_credentials::WindowsCredentialStore;
 use adapters::ws_server::spawn_ws_server;
@@ -61,6 +61,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
+            // Register system tray icon first so `--background` boot appears in the notification area immediately,
+            // before SQLite I/O or Chromium WebView2 initialization.
+            setup_system_tray_with_retry(app.handle());
+
             let app_dir = app.path().app_data_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
             let repo: Arc<dyn WorkspaceRepositoryPort> = Arc::new(
                 SqliteWorkspaceRepo::open(&app_dir.join("vexel.db"))
@@ -73,9 +77,8 @@ pub fn run() {
             let agent_hub = Arc::new(AgentHub::default());
             let alert_engine = Arc::new(AlertEngine::open(app_dir.join("alerts.json")));
             agent_hub.set_snapshot_dir(app_dir.join("snapshots"));
-            if let Ok(snap) = repo.load_snapshot() {
-                agent_hub.sync_drawings(snap.drawings);
-            }
+            let (bg_repo, bg_hub) = (Arc::clone(&repo), Arc::clone(&agent_hub));
+            std::thread::spawn(move || { if let Ok(d) = bg_repo.load_drawings() { bg_hub.sync_drawings(d); } });
 
             let handle = app.handle().clone();
             let sink: Arc<dyn Fn(&str, serde_json::Value) + Send + Sync> = Arc::new(move |event, payload| {
@@ -118,15 +121,12 @@ pub fn run() {
 
             spawn_bridge_listeners(Arc::clone(&bridge));
 
-            let mcp_deps = Arc::new(McpDeps {
-                hub: Arc::clone(&agent_hub),
-                bridge: Arc::clone(&bridge),
-                repo: Arc::clone(&repo),
-            });
+            let (mcp_deps, log_bridge) = (
+                Arc::new(McpDeps { hub: Arc::clone(&agent_hub), bridge: Arc::clone(&bridge), repo: Arc::clone(&repo) }),
+                Arc::clone(&bridge),
+            );
             spawn_mcp_server(Arc::clone(&mcp_deps));
             spawn_ws_server(mcp_deps);
-
-            let log_bridge = Arc::clone(&bridge);
             spawn_log_watcher(
                 Arc::clone(&supervisor),
                 Arc::new(move |level, message| {
@@ -135,7 +135,8 @@ pub fn run() {
             );
 
             let autostart = Arc::new(WindowsAutostartAdapter);
-            autostart.refresh_if_registered();
+            let bg_autostart = Arc::clone(&autostart);
+            std::thread::spawn(move || bg_autostart.refresh_if_registered());
             app.manage(AppState {
                 app_dir,
                 supervisor,
@@ -150,15 +151,15 @@ pub fn run() {
             app.manage(PendingUpdateState::default());
             app.manage(AlertEngineState(alert_engine));
 
-            let _ = setup_system_tray(app);
-            if let Some(win) = app.get_webview_window("main") {
-                if start_hidden {
-                    let _ = win.hide();
-                } else {
-                    let _ = win.show();
-                    let _ = win.unminimize();
-                    let _ = win.set_focus();
-                }
+            if start_hidden {
+                let win_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(120));
+                    let inner = win_handle.clone();
+                    let _ = win_handle.run_on_main_thread(move || { let _ = ensure_main_window(&inner, false); });
+                });
+            } else {
+                ensure_main_window(app.handle(), true)?;
             }
             Ok(())
         })
