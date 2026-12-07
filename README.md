@@ -111,7 +111,6 @@ Point your local MCP client (Claude Desktop, Cursor, Antigravity, Gemini CLI) to
 vexel/
 ├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.46)
 ├── engine/    # Rust Tauri v2 desktop backend (MT5 bridge, SQLite, MCP/WS, OS adapters)
-├── scripts/   # Cross-platform Tauri runner, changelog generator & release scripts
 ├── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI
 └── tests/     # Dedicated test suite (tests/terminal & tests/scripts; Rust tests in engine/tests)
 ```

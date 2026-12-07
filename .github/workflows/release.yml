@@ -139,7 +139,7 @@ jobs:
           else
             VER="$(node -p "JSON.parse(require('fs').readFileSync('engine/tauri.conf.json','utf8')).version")"
           fi
-          node scripts/stage-platform-assets.mjs \
+          node .github/scripts/stage-platform-assets.mjs \
             --id "${{ matrix.id }}" \
             --version "$VER" \
             --bundle-dir "engine/target/${{ matrix.rust_target }}/release/bundle" \
@@ -189,9 +189,9 @@ jobs:
             VER="$(node -p "JSON.parse(require('fs').readFileSync('engine/tauri.conf.json','utf8')).version")"
             TAG="v${VER}"
           fi
-          node scripts/generate-changelog.mjs --tag "$TAG" --repo "$GH_REPO" --mode release --out release-notes.md
-          node scripts/generate-changelog.mjs --tag "$TAG" --repo "$GH_REPO" --mode updater --out updater-notes.md
-          node scripts/assemble-release.mjs \
+          node .github/scripts/generate-changelog.mjs --tag "$TAG" --repo "$GH_REPO" --mode release --out release-notes.md
+          node .github/scripts/generate-changelog.mjs --tag "$TAG" --repo "$GH_REPO" --mode updater --out updater-notes.md
+          node .github/scripts/assemble-release.mjs \
             --in-dir downloaded-artifacts \
             --out-dir release-assets \
             --version "$VER" \

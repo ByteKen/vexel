@@ -15,7 +15,7 @@ function parseArgs(argv) {
     else if (k === '--out-dir') { out.outDir = v; i += 1; }
   }
   if (!out.id || !out.version || !out.bundleDir) {
-    throw new Error('Usage: node scripts/stage-platform-assets.mjs --id <id> --version <ver> --bundle-dir <dir> [--release-dir <dir>] [--out-dir <dir>]');
+    throw new Error('Usage: node .github/scripts/stage-platform-assets.mjs --id <id> --version <ver> --bundle-dir <dir> [--release-dir <dir>] [--out-dir <dir>]');
   }
   return out;
 }

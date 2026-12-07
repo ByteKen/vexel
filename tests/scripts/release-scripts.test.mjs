@@ -8,7 +8,7 @@ import {
   buildReleaseChangelog,
   extractCuratedSection,
   formatCommitBullet,
-} from '../../scripts/generate-changelog.mjs';
+} from '../../.github/scripts/generate-changelog.mjs';
 
 describe('release changelog and staging scripts', () => {
   it('formats conventional and plain commits into clean emoji area bullets', () => {
@@ -100,7 +100,7 @@ describe('release changelog and staging scripts', () => {
         ['linux-arm64', linArmBundle],
       ]) {
         execFileSync(process.execPath, [
-          'scripts/stage-platform-assets.mjs',
+          '.github/scripts/stage-platform-assets.mjs',
           '--id', id, '--version', '0.2.0', '--bundle-dir', dir, '--release-dir', dir,
           '--out-dir', path.join(dlDir, `vexel-${id}`),
         ]);
@@ -110,7 +110,7 @@ describe('release changelog and staging scripts', () => {
       fs.writeFileSync(notesPath, "## What's new?\n\n- ✨ Platform: Added macOS and Linux\n");
       const outDir = path.join(tmp, 'release');
       execFileSync(process.execPath, [
-        'scripts/assemble-release.mjs',
+        '.github/scripts/assemble-release.mjs',
         '--in-dir', dlDir, '--out-dir', outDir, '--version', '0.2.0',
         '--tag', 'v0.2.0', '--notes-file', notesPath, '--bridge-ea', 'bridge/VexelBridge.ex5',
       ]);

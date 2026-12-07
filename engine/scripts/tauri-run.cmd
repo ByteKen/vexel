@@ -14,8 +14,8 @@ if errorlevel 1 (
   )
 )
 
-pushd "%~dp0..\engine"
-call "%~dp0..\node_modules\.bin\tauri.cmd" %*
+pushd "%~dp0.."
+call "%~dp0..\..\node_modules\.bin\tauri.cmd" %*
 set "TAURI_EXIT=%ERRORLEVEL%"
 popd
 exit /b %TAURI_EXIT%

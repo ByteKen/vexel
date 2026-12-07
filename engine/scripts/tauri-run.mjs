@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(scriptsDir, '..');
+const rootDir = path.resolve(scriptsDir, '..', '..');
 const args = process.argv.slice(2);
 
 if (process.platform === 'win32') {

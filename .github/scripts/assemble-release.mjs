@@ -24,7 +24,7 @@ function parseArgs(argv) {
     else if (k === '--bridge-ea') { out.bridgeEa = v; i += 1; }
   }
   if (!out.version || !out.tag) {
-    throw new Error('Usage: node scripts/assemble-release.mjs --version <ver> --tag <tag> [options]');
+    throw new Error('Usage: node .github/scripts/assemble-release.mjs --version <ver> --tag <tag> [options]');
   }
   return out;
 }
