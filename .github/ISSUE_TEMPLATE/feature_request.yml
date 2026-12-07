@@ -1,0 +1,51 @@
+name: Feature request
+description: Suggest a new feature, indicator, or workflow improvement
+title: 'feat: '
+labels:
+  - enhancement
+  - needs triage
+body:
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      description: Please check these before submitting a request.
+      options:
+        - label: >-
+            I searched existing open and closed [issues](https://github.com/ByteKen/vexel/issues) to confirm this hasn't been requested
+          required: true
+        - label: >-
+            This fits Vexel's local-first, zero-subscription MetaTrader 5 focus
+          required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of Vexel does this apply to?
+      options:
+        - Chart & Timeframes
+        - Drawing Tools
+        - Indicators / Script Engine
+        - MT5 Bridge / Execution
+        - Price Alerts
+        - Trade Journal & Calendar
+        - MCP / AI Bridge
+        - Desktop Shell / Settings
+        - Other
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Description / Use Case
+      description: What workflow bottleneck or gap are you running into while charting or trading?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you'd expect this to look or behave. Include mockups or example Script syntax if helpful.
+    validations:
+      required: true

@@ -1,0 +1,130 @@
+name: Bug report
+description: Report a bug, crash, or MT5 bridge issue in Vexel
+title: 'bug: '
+labels:
+  - bug
+  - needs triage
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        **Privacy reminder:** Never paste your MetaTrader 5 password, private keys, or sensitive account credentials. Redact account numbers from logs and screenshots.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      description: Please verify these quick items before opening an issue.
+      options:
+        - label: >-
+            I am running the latest version from [Releases](https://github.com/ByteKen/vexel/releases)
+          required: true
+        - label: >-
+            I searched open and closed [issues](https://github.com/ByteKen/vexel/issues) for duplicates
+          required: true
+        - label: >-
+            I checked the [README / setup guide](https://github.com/ByteKen/vexel#get-started)
+          required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: How badly does this affect trading or daily use?
+      options:
+        - Not sure
+        - Crash / Freeze
+        - Order / Execution issue
+        - Usability affected
+        - Visual / Low
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Select the part of Vexel where the bug occurred.
+      options:
+        - Chart & Timeframes
+        - Drawing Tools
+        - Indicators / Script Engine
+        - MT5 Bridge / EA Connection
+        - Orders, Risk & Positions
+        - Price Alerts
+        - Trade Journal & Calendar
+        - Economic News
+        - MCP / AI Bridge
+        - Auto-Updater / Installer
+        - Startup / System Tray
+        - Settings / UI
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description & Steps to Reproduce
+      description: Describe what went wrong and the exact steps to trigger it. If it involves a Script, paste the minimal script snippet.
+      placeholder: |
+        1. Open XAUUSD on 15m
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Screen Recording
+      description: Drag and drop screenshots or short clips if applicable (redact account numbers).
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: MT5 Log / Error Output
+      description: Paste relevant lines from Vexel's **MT5 Log** tab, MT5 Experts/Journal log, or error banners (optional for visual-only bugs).
+      render: text
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Vexel Version
+      description: Found in **Settings → About** or the splash screen.
+      placeholder: v0.2.0
+    validations:
+      required: true
+
+  - type: input
+    id: ea_version
+    attributes:
+      label: VexelBridge EA Version
+      description: Found in **Settings → About** or MT5 Experts log (if connected to MT5).
+      placeholder: v1.46
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows (x64)
+        - macOS (Apple Silicon / arm64)
+        - macOS (Intel / x64)
+        - Linux (x86_64)
+        - Linux (arm64)
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: MT5 Environment (optional)
+      description: e.g. Demo vs Live, Native MT5 vs Wine/CrossOver, Named Pipe vs Local TCP.
+      placeholder: Demo · Native MT5 · Named Pipe

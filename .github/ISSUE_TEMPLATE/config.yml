@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup & First-Launch Guide
+    url: https://github.com/ByteKen/vexel#get-started
+    about: Download links, unsigned first-launch steps (Windows/macOS/Linux), and MT5 connection instructions.
+  - name: Latest Releases & Changelogs
+    url: https://github.com/ByteKen/vexel/releases
+    about: Check if your bug is already fixed in the newest Vexel release.
