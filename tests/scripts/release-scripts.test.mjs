@@ -26,6 +26,8 @@ describe('release changelog and staging scripts', () => {
     );
     assert.equal(formatCommitBullet('Merge pull request #12 from ByteKen/main'), null);
     assert.equal(formatCommitBullet('chore(release): release v0.2.0'), null);
+    assert.equal(formatCommitBullet('docs(readme): refresh feature highlights'), null);
+    assert.equal(formatCommitBullet('docs: clarify macOS first-launch steps'), null);
   });
 
   it('orders bullets cleanly and prefers curated CHANGELOG.md sections when present', () => {

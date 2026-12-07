@@ -26,7 +26,6 @@ Vexel is a free, open-source charting and trading app for **MetaTrader 5** on **
 
 ## Features
 
-- **Cross-Platform:** Native desktop app for Windows, macOS (Apple Silicon & Intel), and Linux
 - **Clean Dark Charts:** Distraction-free monochrome candlesticks (all 21 native MT5 timeframes `1m`–`1M`, custom intervals with pinned favorites), live candle countdowns, unified `Indicators` menu (EMA 21, VWAP, volume), and customizable colors
 - **Script Indicators:** Local, read-only scripting engine compatible with common Pine Script v5 indicator syntax (plus simulated `SIM` strategy arrow previews), 6 starter templates, live `input.*` parameters, and `.pine` import/export
 - **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, customizable Fibonacci and Gann tools with saved templates, anchored VWAP, volume profiles, forecasting tools, and a reorderable floating favorites bar
@@ -37,7 +36,6 @@ Vexel is a free, open-source charting and trading app for **MetaTrader 5** on **
 - **Economic News Calendar:** Weekly high, medium, and low-impact news pulled straight from your connected MT5 terminal, with optional chart pins
 - **Auto Setup & Multi-Account Switching:** Finds your MT5 folders automatically, installs the helper plugin for you, and lets you switch saved accounts in one click
 - **Optional AI Assistant Support:** Read-only local MCP support so AI tools can inspect your chart or sketch preview setups — they can never place or modify live trades
-- **Automatic Updates & Customization:** One-click signed updates with release notes, zoom (`90%`–`125%`), keyboard shortcuts, and optional launch on startup
 
 ## Get started
 

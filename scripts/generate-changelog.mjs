@@ -43,7 +43,7 @@ const SCOPE_LABELS = {
 };
 
 const PRIORITY_ORDER = ['✨', '⚡', '🚨', '🗑️', '⬆️', '📝'];
-const NOISE_RE = /^(merge\b|revert\s+"merge|wip\b|chore(\(release\))?:\s*(release|bump|cut)\s+v?\d|release\s+v?\d)/i;
+const NOISE_RE = /^(merge\b|revert\s+"merge|wip\b|docs(\([^)]*\))?:|chore\(release\):|chore:\s*(release|bump|cut)\s+v?\d|release\s+v?\d)/i;
 const CONV_RE = /^([a-z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/i;
 
 function titleCase(raw) {
