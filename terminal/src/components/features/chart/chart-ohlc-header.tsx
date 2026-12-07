@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { Code2, SlidersHorizontal, X } from 'lucide-react';
 import { SymbolIcon } from '@/components/shared/symbol-icon';
 import { getSymbolSpec } from '@/constants/symbols';
 import { tickBus } from '@/lib/market/tick-bus';
 import { formatPrice, formatSignedPct } from '@/lib/risk/risk-utils';
 import { useChartAppearanceStore } from '@/stores/chart-appearance-state';
+import { useScriptStore } from '@/stores/script-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 
 export interface HoveredBarSnapshot {
@@ -24,8 +26,25 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const showEma = useWorkspaceStore((s) => s.showEma);
   const showVwap = useWorkspaceStore((s) => s.showVwap);
+  const toggleEma = useWorkspaceStore((s) => s.toggleEma);
+  const toggleVwap = useWorkspaceStore((s) => s.toggleVwap);
+  const setBlotterTab = useWorkspaceStore((s) => s.setBlotterTab);
+  const setBlotterHeight = useWorkspaceStore((s) => s.setBlotterHeight);
   const connected = useWorkspaceStore((s) => s.bridge.connected);
   const appearance = useChartAppearanceStore((s) => s.appearance);
+  const scripts = useScriptStore((s) => s.scripts);
+  const diagnostics = useScriptStore((s) => s.diagnostics);
+  const toggleScriptEnabled = useScriptStore((s) => s.toggleScriptEnabled);
+  const selectScript = useScriptStore((s) => s.selectScript);
+  const requestOpenInputs = useScriptStore((s) => s.requestOpenInputs);
+  const overlayScripts = useMemo(() => scripts.filter((s) => s.enabled && s.overlay), [scripts]);
+
+  const openScriptPanel = (scriptId: string, withInputs: boolean) => {
+    if (withInputs) requestOpenInputs(scriptId);
+    else selectScript(scriptId);
+    setBlotterTab('script');
+    if (useWorkspaceStore.getState().blotterHeight < 268) setBlotterHeight(268);
+  };
 
   const openRef = useRef<HTMLSpanElement>(null);
   const highRef = useRef<HTMLSpanElement>(null);
@@ -131,18 +150,79 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
         )}
       </div>
 
-      {appearance.showIndicatorValues && (showEma || showVwap) && (
-        <div className="flex items-center gap-3 font-num text-[10.5px]">
+      {appearance.showIndicatorValues && (showEma || showVwap || overlayScripts.length > 0) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-num text-[10.5px]">
           {showEma && (
-            <span className="text-ink-muted">
-              EMA 21 <span ref={emaRef} className="text-accent-bright" />
+            <span className="group pointer-events-auto inline-flex items-center gap-1 rounded-[3px] px-1 -mx-1 transition-colors hover:bg-elevated/85">
+              <span className="text-ink-muted">EMA 21</span>
+              <span ref={emaRef} className="text-accent-bright" />
+              <button
+                type="button"
+                title="Hide EMA 21"
+                onClick={toggleEma}
+                className="ml-0.5 hidden h-3.5 w-3.5 items-center justify-center rounded-[2px] text-ink-muted hover:bg-white/10 hover:text-ink group-hover:inline-flex cursor-pointer"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
             </span>
           )}
           {showVwap && (
-            <span className="text-ink-muted">
-              VWAP <span ref={vwapRef} className="text-accent-ice" />
+            <span className="group pointer-events-auto inline-flex items-center gap-1 rounded-[3px] px-1 transition-colors hover:bg-elevated/85">
+              <span className="text-ink-muted">VWAP</span>
+              <span ref={vwapRef} className="text-accent-ice" />
+              <button
+                type="button"
+                title="Hide VWAP"
+                onClick={toggleVwap}
+                className="ml-0.5 hidden h-3.5 w-3.5 items-center justify-center rounded-[2px] text-ink-muted hover:bg-white/10 hover:text-ink group-hover:inline-flex cursor-pointer"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
             </span>
           )}
+          {overlayScripts.map((scr) => {
+            const diag = diagnostics[scr.id];
+            const hasErr = Boolean(diag && !diag.ok);
+            const label = diag?.ok && diag.shortTitle ? diag.shortTitle : scr.name;
+            return (
+              <span
+                key={scr.id}
+                className="group pointer-events-auto inline-flex items-center gap-1 rounded-[3px] px-1 transition-colors hover:bg-elevated/85"
+              >
+                <span className={hasErr ? 'text-bear-bright' : 'text-ink-muted'}>{label}</span>
+                {diag?.isStrategy && !hasErr && (
+                  <span title="Read-only simulated signals" className="rounded-[2px] border border-amber-500/40 bg-amber-500/10 px-1 text-[8px] font-semibold text-amber-300">SIM</span>
+                )}
+                {hasErr && <span className="text-[9.5px] text-bear-bright">err</span>}
+                <span className="ml-0.5 hidden items-center gap-0.5 group-hover:inline-flex">
+                  <button
+                    type="button"
+                    title="Script inputs"
+                    onClick={() => openScriptPanel(scr.id, true)}
+                    className="flex h-3.5 w-3.5 items-center justify-center rounded-[2px] text-ink-muted hover:bg-white/10 hover:text-ink cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-2.5 w-2.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Edit script"
+                    onClick={() => openScriptPanel(scr.id, false)}
+                    className="flex h-3.5 w-3.5 items-center justify-center rounded-[2px] text-ink-muted hover:bg-white/10 hover:text-ink cursor-pointer"
+                  >
+                    <Code2 className="h-2.5 w-2.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title={`Hide ${label}`}
+                    onClick={() => toggleScriptEnabled(scr.id)}
+                    className="flex h-3.5 w-3.5 items-center justify-center rounded-[2px] text-ink-muted hover:bg-white/10 hover:text-ink cursor-pointer"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </span>
+              </span>
+            );
+          })}
         </div>
       )}
     </div>
