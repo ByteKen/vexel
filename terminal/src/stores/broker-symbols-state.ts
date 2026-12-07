@@ -80,8 +80,15 @@ export function ingestBrokerSymbolsCatalog(catalog: BrokerSymbolsCatalog | null 
   ]);
   const ws = useWorkspaceStore.getState();
   const resolved = resolveAliasToRaw(ws.symbol, aliases, available);
-  if (resolved && resolved !== ws.symbol) {
-    ws.setSymbol(resolved);
-    ws.appendBridgeLog('INFO', `Switched symbol alias ${ws.symbol} → ${resolved} (${catalog.server || 'MT5 raw'})`);
+  const availableUpper = new Set(Array.from(available, (n) => n.toUpperCase()));
+  const nextSym =
+    resolved && availableUpper.has(resolved.toUpperCase())
+      ? resolved
+      : mwNames.length > 0 && mwNames.length < 150
+        ? mwNames[0]
+        : resolved;
+  if (nextSym && nextSym !== ws.symbol) {
+    ws.setSymbol(nextSym);
+    ws.appendBridgeLog('INFO', `Switched chart symbol ${ws.symbol} → ${nextSym} (${catalog.server || 'MT5 raw'})`);
   }
 }
