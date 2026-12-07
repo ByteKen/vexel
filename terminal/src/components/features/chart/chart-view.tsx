@@ -24,6 +24,7 @@ import { QuickDrawBarView } from './quick-draw-bar-view';
 import { useChartAppearanceSync } from './use-chart-appearance-sync';
 import { useChartEngine } from './use-chart-engine';
 import { useChartPriceLines } from './use-chart-price-lines';
+import { useChartScripts } from './use-chart-scripts';
 import { useChartViewportSync } from './use-chart-viewport-sync';
 import { useDrawingInteractions } from './use-drawing-interactions';
 import { usePriceAxisUx } from './use-price-axis-ux';
@@ -112,6 +113,7 @@ export function ChartView() {
   usePriceAxisUx({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, pipSize: spec.pipSize, precision: spec.precision });
   useChartViewportSync({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars, panMode: chartPanMode, resetSeq: resetChartViewSeq });
   useChartPriceLines({ series: candleSeries, symbol, positions, showAgentOverlay: agentOverlayOn, showGhostSetup: ghostSetupVisible, structure: activeStructure, proposedGhost });
+  useChartScripts({ chart, candleSeries, symbol, timeframe, precision: spec.precision, showVolume });
 
   const dragPnl = slTpDrag ? calculatePositionPnl({ side: slTpDrag.side, lots: slTpDrag.lots, entry: slTpDrag.entry }, slTpDrag.price, spec) : 0;
   const dragPips = slTpDrag ? Math.abs(slTpDrag.price - slTpDrag.entry) / spec.pipSize : 0;

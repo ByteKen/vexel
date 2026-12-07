@@ -11,8 +11,10 @@ import {
   formatSignedPct,
 } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
+import { ScriptEditorView } from '@/components/features/script/script-editor-view';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useEconomicCalendarStore } from '@/stores/economic-calendar-state';
+import { useScriptStore } from '@/stores/script-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { TradeHistoryTableView, TradeJournalView } from './blotter-history-journal-view';
 import {
@@ -44,6 +46,7 @@ export function BlotterView() {
   const realizedDayPnl = useWorkspaceStore((s) => s.realizedDayPnl);
   const maxDd = useWorkspaceStore((s) => s.maxDailyDrawdownPct);
   const setTab = useWorkspaceStore((s) => s.setBlotterTab);
+  const setBlotterHeight = useWorkspaceStore((s) => s.setBlotterHeight);
   const toggleBlotter = useWorkspaceStore((s) => s.toggleBlotter);
   const setHistoryModalOpen = useWorkspaceStore((s) => s.setHistoryModalOpen);
   const setConnectModalOpen = useWorkspaceStore((s) => s.setConnectModalOpen);
@@ -55,6 +58,7 @@ export function BlotterView() {
   const deleteJournalEntry = useWorkspaceStore((s) => s.deleteJournalEntry);
   const pinnedCount = useDrawingStore((s) => s.drawings.filter((d) => d.pinnedToAgent).length);
   const todayHighNews = useEconomicCalendarStore((s) => s.todayHighCount);
+  const activeScriptCount = useScriptStore((s) => s.scripts.filter((x) => x.enabled).length);
 
   const equityRef = useRef<HTMLSpanElement>(null);
   const dayPnlRef = useRef<HTMLSpanElement>(null);
@@ -111,6 +115,7 @@ export function BlotterView() {
     { id: 'history', label: 'History', badge: history.length },
     { id: 'journal', label: 'Journal', badge: journal.length },
     { id: 'economic', label: 'News', badge: todayHighNews > 0 ? todayHighNews : undefined },
+    { id: 'script', label: 'Script', badge: activeScriptCount > 0 ? activeScriptCount : undefined },
     { id: 'mt5-log', label: 'MT5 Log' },
   ];
 
@@ -125,7 +130,10 @@ export function BlotterView() {
         <SegmentedTabs
           items={tabs}
           value={tab}
-          onChange={setTab}
+          onChange={(next) => {
+            setTab(next);
+            if (next === 'script' && height < 220) setBlotterHeight(268);
+          }}
           layoutGroup="blotter-tabs"
           itemClassName="py-1.5 text-[10.5px]"
         />
@@ -167,7 +175,10 @@ export function BlotterView() {
       </div>
 
       {open && (
-        <div style={{ height: Math.max(76, height - 32) }} className="overflow-auto">
+        <div
+          style={{ height: Math.max(76, height - 32) }}
+          className={tab === 'script' ? 'overflow-hidden' : 'overflow-auto'}
+        >
           {tab === 'positions' && (
             <PositionsTableView
               positions={positions}
@@ -208,6 +219,7 @@ export function BlotterView() {
             />
           )}
           {tab === 'economic' && <EconomicCalendarView activeSymbol={symbol} />}
+          {tab === 'script' && <ScriptEditorView />}
         </div>
       )}
     </section>
