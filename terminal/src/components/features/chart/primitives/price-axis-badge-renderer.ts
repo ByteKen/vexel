@@ -68,7 +68,7 @@ export function renderPriceAxisBadge(
   // Center the top price row vertically on the live price coordinate so the dotted line aligns cleanly
   const pillTop = Math.round(y - (hasTimer ? PRICE_ROW_H / 2 + 0.5 : pillH / 2));
 
-  // Crisp dark cutout halo keeps the live candle pill visually separated above any underlying BUY/SL/TP label
+  // Subtle dark border separates the live candle pill from neighboring axis tick marks and labels
   ctx.fillStyle = badge.color;
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
   ctx.lineWidth = 1;

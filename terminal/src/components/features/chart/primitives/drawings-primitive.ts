@@ -78,7 +78,8 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
       { zOrder: () => 'bottom', renderer: () => bgRenderer },
       { zOrder: () => 'top', renderer: () => topRenderer },
     ];
-    this.priceAxisViewList = [{ zOrder: () => 'top', renderer: () => priceAxisRenderer }];
+    // 'normal' renders on the base price-axis canvas (above scale ticks, below order/alert pills & top-canvas crosshair label).
+    this.priceAxisViewList = [{ zOrder: () => 'normal', renderer: () => priceAxisRenderer }];
   }
 
   attached(param: SeriesAttachedParameter<Time>): void {

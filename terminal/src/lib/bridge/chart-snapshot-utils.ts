@@ -35,7 +35,8 @@ export function renderChartPng(
   timeframe: Timeframe,
 ): CapturedChartPng | null {
   try {
-    // addTopLayer=true includes zOrder:'top' ISeriesPrimitive layers (drawings, live price badge, volume label);
+    // addTopLayer=true includes zOrder:'top' ISeriesPrimitive layers (drawings, volume label);
+    // live price badge renders on the base price-axis canvas ('normal') so it is always included below crosshair.
     // includeCrosshair=false keeps the snapshot free of transient cursor lines.
     const raw = chart.takeScreenshot(true, false);
     const w = raw.width;
