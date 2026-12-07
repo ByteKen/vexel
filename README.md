@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.1.0-2962ff?style=flat-square" alt="Version v0.1.0" />
+  <img src="https://img.shields.io/badge/version-v0.2.0-2962ff?style=flat-square" alt="Version v0.2.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2962ff?style=flat-square" alt="Platform Windows macOS Linux" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-2962ff?style=flat-square" alt="GPL-3.0 License" />
   <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
@@ -27,7 +27,8 @@ Vexel is a free, open-source charting and trading app for **MetaTrader 5** on **
 ## Features
 
 - **Cross-Platform:** Native desktop app for Windows, macOS (Apple Silicon & Intel), and Linux
-- **Clean Dark Charts:** Distraction-free monochrome candlesticks (`1m`–`1W`) with live candle countdowns, EMA 21, session VWAP, volume bars, and customizable colors
+- **Clean Dark Charts:** Distraction-free monochrome candlesticks (all 21 native MT5 timeframes `1m`–`1M`, custom intervals with pinned favorites), live candle countdowns, unified `Indicators` menu (EMA 21, VWAP, volume), and customizable colors
+- **Script Indicators:** Local, read-only scripting engine compatible with common Pine Script v5 indicator syntax (plus simulated `SIM` strategy arrow previews), 6 starter templates, live `input.*` parameters, and `.pine` import/export
 - **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, customizable Fibonacci and Gann tools with saved templates, anchored VWAP, volume profiles, forecasting tools, and a reorderable floating favorites bar
 - **Direct MT5 Trading:** Place market, limit, and stop orders with lot size or `%` risk sizing, default SL/TP, risk limits, and clickable chart lines for one-click close, break-even, and draggable stops
 - **Desktop Price Alerts:** Crossing and level alerts with sound and system notifications — even when minimized to the tray
@@ -110,7 +111,7 @@ Point your local MCP client (Claude Desktop, Cursor, Antigravity, Gemini CLI) to
 
 ```text
 vexel/
-├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.45)
+├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.46)
 ├── engine/    # Rust Tauri v2 desktop backend (MT5 bridge, SQLite, MCP/WS, OS adapters)
 ├── scripts/   # Cross-platform Tauri runner, changelog generator & release scripts
 ├── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI
