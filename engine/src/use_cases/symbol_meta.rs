@@ -85,27 +85,62 @@ pub fn symbol_currencies(symbol: &str) -> Vec<String> {
 }
 
 pub fn normalize_timeframe(raw: &str) -> &'static str {
-    match raw.trim().to_ascii_uppercase().as_str() {
+    let trimmed = raw.trim();
+    if trimmed == "1M" {
+        return "1M";
+    }
+    match trimmed.to_ascii_uppercase().as_str() {
         "1M" | "M1" => "1m",
+        "2M" | "M2" => "2m",
+        "3M" | "M3" => "3m",
+        "4M" | "M4" => "4m",
         "5M" | "M5" => "5m",
+        "6M" | "M6" => "6m",
+        "10M" | "M10" => "10m",
+        "12M" | "M12" => "12m",
         "15M" | "M15" => "15m",
+        "20M" | "M20" => "20m",
+        "30M" | "M30" => "30m",
+        "45M" | "M45" => "45m",
         "1H" | "H1" => "1H",
+        "2H" | "H2" => "2H",
+        "3H" | "H3" => "3H",
         "4H" | "H4" => "4H",
+        "6H" | "H6" => "6H",
+        "8H" | "H8" => "8H",
+        "12H" | "H12" => "12H",
         "1D" | "D1" => "1D",
         "1W" | "W1" => "1W",
+        "MN1" | "MN" | "1MO" => "1M",
         _ => "15m",
     }
 }
 
 pub fn timeframe_seconds(tf: &str) -> i64 {
+    let s = tf.trim();
+    if s == "1M" || s.eq_ignore_ascii_case("MN1") || s.eq_ignore_ascii_case("MN") {
+        return 2_592_000;
+    }
+    if let Some(unit) = s.chars().last() {
+        if let Ok(n) = s[..s.len() - unit.len_utf8()].parse::<i64>() {
+            if n > 0 {
+                return match unit {
+                    'm' => n * 60,
+                    'h' | 'H' => n * 3_600,
+                    'd' | 'D' => n * 86_400,
+                    'w' | 'W' => n * 604_800,
+                    'M' => n * 2_592_000,
+                    _ => 900,
+                };
+            }
+        }
+    }
     match normalize_timeframe(tf) {
-        "1m" => 60,
-        "5m" => 300,
-        "15m" => 900,
-        "1H" => 3_600,
-        "4H" => 14_400,
-        "1D" => 86_400,
-        "1W" => 604_800,
+        "1m" => 60, "2m" => 120, "3m" => 180, "4m" => 240, "5m" => 300,
+        "6m" => 360, "10m" => 600, "12m" => 720, "15m" => 900, "20m" => 1_200,
+        "30m" => 1_800, "45m" => 2_700, "1H" => 3_600, "2H" => 7_200, "3H" => 10_800,
+        "4H" => 14_400, "6H" => 21_600, "8H" => 28_800, "12H" => 43_200,
+        "1D" => 86_400, "1W" => 604_800, "1M" => 2_592_000,
         _ => 900,
     }
 }

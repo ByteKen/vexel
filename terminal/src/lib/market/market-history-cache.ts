@@ -7,6 +7,7 @@ import {
   mergeTailBars,
 } from './market-series-utils';
 import { tickBus } from './tick-bus';
+import { resampleBars, resolveFetchPlan } from './timeframe-utils';
 import type { MarketDataset } from './market-series-utils';
 import type { Bar, SymbolCode, Timeframe } from './market.types';
 
@@ -129,7 +130,10 @@ export async function loadMoreMarketHistory(
   const beforeTime = current.bars[0].time;
   st.loading = true;
   try {
-    const older = await mt5Client.fetchHistory(symbol, tf, pageSize, beforeTime);
+    const plan = resolveFetchPlan(tf);
+    const reqCount = Math.min(10_000, Math.max(pageSize, pageSize * plan.ratio));
+    const rawOlder = await mt5Client.fetchHistory(symbol, plan.wireTf, reqCount, beforeTime);
+    const older = plan.isResampled ? resampleBars(rawOlder, tf) : rawOlder;
     const latest = datasetCache.get(key);
     // Abort silently if cache was cleared while request was in flight
     if (!latest || latest.bars.length === 0) return 0;
@@ -142,7 +146,7 @@ export async function loadMoreMarketHistory(
     const spec = getSymbolSpec(symbol);
     const nextDs = buildMarketDataset(merged, spec.precision);
     datasetCache.set(key, nextDs);
-    if (older.length < Math.floor(pageSize * 0.25) || nextDs.bars.length >= MAX_CACHED_BARS) {
+    if (rawOlder.length < Math.floor(reqCount * 0.25) || nextDs.bars.length >= MAX_CACHED_BARS) {
       st.exhaustedUntilMs = Date.now() + EXHAUSTED_RETRY_MS;
     }
     notifyDataset(symbol, tf, nextDs, { reason: 'prepend', addedCount });

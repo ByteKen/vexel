@@ -1,3 +1,4 @@
+import { getTimeframeSeconds } from './timeframe-utils';
 import type { Timeframe } from './market.types';
 
 const OFFSET_STORAGE_KEY = 'vexel.broker.offset.v1';
@@ -6,16 +7,6 @@ const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 
 /** Default number of future bar slots kept visible to the right of the latest candle. */
 export const DEFAULT_RIGHT_GAP_BARS = 32;
-
-const FUTURE_BARS_BY_TF: Record<Timeframe, number> = {
-  '1m': 120,
-  '5m': 144,
-  '15m': 128,
-  '1H': 120,
-  '4H': 64,
-  '1D': 45,
-  '1W': 26,
-};
 
 const offsetListeners = new Set<() => void>();
 const prevSymbolTicks = new Map<string, { brokerMs: number; utcNowMs: number }>();
@@ -182,7 +173,15 @@ export function formatCrosshairTime12h(
 }
 
 export function futureBarCount(timeframe: Timeframe): number {
-  return FUTURE_BARS_BY_TF[timeframe] ?? 120;
+  const sec = getTimeframeSeconds(timeframe);
+  if (sec <= 120) return 120;
+  if (sec <= 600) return 144;
+  if (sec <= 2_700) return 128;
+  if (sec <= 7_200) return 120;
+  if (sec <= 43_200) return 64;
+  if (sec <= 172_800) return 45;
+  if (sec <= 1_209_600) return 26;
+  return 18;
 }
 
 export function buildFutureWhitespace(

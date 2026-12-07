@@ -8,7 +8,7 @@
 #property strict
 #property copyright "Copyright 2026 ByteKen (Apache-2.0)"
 #property link      "https://github.com/ByteKen/vexel"
-#property version   "1.45"
+#property version   "1.46"
 #property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for Vexel over Named Pipe or Local TCP."
 
 enum ENUM_VEXEL_TRANSPORT {
@@ -120,64 +120,10 @@ int ParseJsonStringArray(const string json, const string key, string &out[]) {
    return count;
 }
 
-bool SymbolExistsSilent(const string name) {
-   if(name == "") return false;
-   bool isCustom = false;
-   return SymbolExist(name, isCustom);
-}
-
-bool TrySelectSymbol(const string name) {
-   if(name == "") return false;
-   if(SymbolSelect(name, true)) return true;
-   return false;
-}
-
-string FindBrokerSymbol(const string canon, const bool selectInWatch) {
-   if(selectInWatch ? TrySelectSymbol(canon) : SymbolExistsSilent(canon)) return canon;
-   if(canon == "XAUUSD") {
-      string cands[5] = {"GOLD", "GOLD#", "GOLDmicro", "GOLD.r", "GOLDm"};
-      for(int i = 0; i < 5; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "XAGUSD") {
-      string cands[4] = {"SILVER", "SILVER#", "SILVERmicro", "SILVERm"};
-      for(int i = 0; i < 4; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "NAS100") {
-      string cands[6] = {"US100Cash", "US100", "USTEC", "NDX100", "US100.cash", "USTEC.r"};
-      for(int i = 0; i < 6; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "US30") {
-      string cands[5] = {"US30Cash", "DJ30", "WS30", "US30.cash", "DJI30"};
-      for(int i = 0; i < 5; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "US500") {
-      string cands[5] = {"US500Cash", "SPX500", "SP500", "US500.cash", "SPX"};
-      for(int i = 0; i < 5; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "GER40") {
-      string cands[5] = {"GER40Cash", "DE40", "DAX40", "GER40.cash", "DE40Cash"};
-      for(int i = 0; i < 5; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "UK100") {
-      string cands[4] = {"UK100Cash", "FTSE100", "UK100.cash", "FTSE"};
-      for(int i = 0; i < 4; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "JP225") {
-      string cands[4] = {"JP225Cash", "NK225", "JP225.cash", "NIKKEI225"};
-      for(int i = 0; i < 4; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "USOIL") {
-      string cands[5] = {"OILCash", "WTI", "XTIUSD", "USOUSD", "USOIL.cash"};
-      for(int i = 0; i < 5; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "UKOIL") {
-      string cands[4] = {"BRENT", "XBRUSD", "UKOUSD", "OILMn"};
-      for(int i = 0; i < 4; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   } else if(canon == "BTCUSD") {
-      string cands[3] = {"BITCOIN", "BTCUSD#", "BTCUSDm"};
-      for(int i = 0; i < 3; i++) if(selectInWatch ? TrySelectSymbol(cands[i]) : SymbolExistsSilent(cands[i])) return cands[i];
-   }
-   string suffixes[10] = {"#", "m", "micro", ".r", ".raw", ".", "c", ".pro", "_i", "Cash"};
-   for(int i = 0; i < 10; i++) {
-      string cand = canon + suffixes[i];
-      if(selectInWatch ? TrySelectSymbol(cand) : SymbolExistsSilent(cand)) return cand;
-   }
-   return selectInWatch ? canon : "";
-}
-
-string ResolveBrokerSymbol(const string canon) {
-   return FindBrokerSymbol(canon, true);
+string ResolveBrokerSymbol(const string raw) {
+   if(raw == "") return "";
+   SymbolSelect(raw, true);
+   return raw;
 }
 
 void InitDefaultSymbols() {
@@ -279,25 +225,9 @@ void SendSymbolsSnapshot() {
       StringAdd(rows, FormatSymbolInfoJson(sym, true));
    }
 
-   string known[28] = {
-      "XAUUSD","XAGUSD","USOIL","UKOIL",
-      "EURUSD","GBPUSD","USDJPY","USDCHF","AUDUSD","USDCAD","NZDUSD",
-      "GBPJPY","EURJPY","EURGBP","AUDJPY","CADJPY","EURAUD","GBPAUD",
-      "NAS100","US30","US500","GER40","UK100","JP225",
-      "BTCUSD","ETHUSD","SOLUSD","XRPUSD"
-   };
-   string aliasPairs = "";
-   for(int i = 0; i < 28; i++) {
-      string found = FindBrokerSymbol(known[i], false);
-      if(found != "") {
-         if(StringLen(aliasPairs) > 0) StringAdd(aliasPairs, ",");
-         StringAdd(aliasPairs, StringFormat("\"%s\":\"%s\"", known[i], JsonEscape(found)));
-      }
-   }
-
    string msg = StringFormat(
-      "{\"type\":\"symbols_snapshot\",\"server\":\"%s\",\"total\":%d,\"aliases\":{%s},\"symbols\":[%s]}",
-      JsonEscape(AccountInfoString(ACCOUNT_SERVER)), totalAll, aliasPairs, rows
+      "{\"type\":\"symbols_snapshot\",\"server\":\"%s\",\"total\":%d,\"aliases\":{},\"symbols\":[%s]}",
+      JsonEscape(AccountInfoString(ACCOUNT_SERVER)), totalAll, rows
    );
    SendLine(msg);
 }
@@ -384,15 +314,31 @@ void HandleSymbolsSearch(const string line) {
 }
 
 ENUM_TIMEFRAMES ParseTimeframe(const string raw) {
+   // Handle case-sensitive monthly token before uppercasing so "1m" (minute) != "1M" (month).
+   if(raw == "1M") return PERIOD_MN1;
    string tf = raw;
    StringToUpper(tf);
    if(tf == "1M"  || tf == "M1")  return PERIOD_M1;
+   if(tf == "2M"  || tf == "M2")  return PERIOD_M2;
+   if(tf == "3M"  || tf == "M3")  return PERIOD_M3;
+   if(tf == "4M"  || tf == "M4")  return PERIOD_M4;
    if(tf == "5M"  || tf == "M5")  return PERIOD_M5;
+   if(tf == "6M"  || tf == "M6")  return PERIOD_M6;
+   if(tf == "10M" || tf == "M10") return PERIOD_M10;
+   if(tf == "12M" || tf == "M12") return PERIOD_M12;
    if(tf == "15M" || tf == "M15") return PERIOD_M15;
+   if(tf == "20M" || tf == "M20") return PERIOD_M20;
+   if(tf == "30M" || tf == "M30") return PERIOD_M30;
    if(tf == "1H"  || tf == "H1")  return PERIOD_H1;
+   if(tf == "2H"  || tf == "H2")  return PERIOD_H2;
+   if(tf == "3H"  || tf == "H3")  return PERIOD_H3;
    if(tf == "4H"  || tf == "H4")  return PERIOD_H4;
+   if(tf == "6H"  || tf == "H6")  return PERIOD_H6;
+   if(tf == "8H"  || tf == "H8")  return PERIOD_H8;
+   if(tf == "12H" || tf == "H12") return PERIOD_H12;
    if(tf == "1D"  || tf == "D1")  return PERIOD_D1;
    if(tf == "1W"  || tf == "W1")  return PERIOD_W1;
+   if(tf == "MN1" || tf == "MN" || tf == "1MO") return PERIOD_MN1;
    return PERIOD_M15;
 }
 
@@ -647,7 +593,7 @@ void SendHelloAndSnapshot() {
    RefreshBrokerSymbolMap();
    string tname = g_usingPipe ? "NAMED_PIPE" : "LOCAL_TCP";
    string hello = StringFormat(
-      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.45\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
+      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.46\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
       tname, AccountInfoInteger(ACCOUNT_LOGIN), JsonEscape(AccountInfoString(ACCOUNT_SERVER))
    );
    if(SendLine(hello)) {
@@ -1067,7 +1013,7 @@ int OnInit() {
    InitDefaultSymbols();
    // Non-blocking OnInit: timer initiates connection so MT5 never cancels init
    EventSetMillisecondTimer(10);
-   Print("[VexelBridge] v1.45 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
+   Print("[VexelBridge] v1.46 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
    return(INIT_SUCCEEDED);
 }
 

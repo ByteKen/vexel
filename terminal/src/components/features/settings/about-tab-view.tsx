@@ -144,7 +144,7 @@ export function AboutTabView() {
           <InfoRow label="Application Version" value={`v${appVersion}`} mono />
           <InfoRow label="Desktop Runtime" value={tauriVersion ? `Tauri v${tauriVersion} · Rust Core` : 'Web Preview'} mono />
           <InfoRow label="Platform" value={`${platformLabel()} · Windows / macOS / Linux`} mono />
-          <InfoRow label="MT5 Bridge EA" value={`VexelBridge v${eaVersion ?? bundledEaVersion ?? '1.45'}`} mono />
+          <InfoRow label="MT5 Bridge EA" value={`VexelBridge v${eaVersion ?? bundledEaVersion ?? '1.46'}`} mono />
           <InfoRow label="Context Engine" value="vexel.market_context.v2 (deterministic)" mono />
           <InfoRow label="License" value="GPL-3.0-only (see LICENSE & NOTICE)" mono />
           <div className="flex items-center justify-between gap-3 px-3.5 py-2">

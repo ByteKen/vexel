@@ -1,3 +1,4 @@
+import { TIMEFRAME_CATALOG } from '@/lib/market/timeframe-utils';
 import type { DrawingToolId, SymbolCode, SymbolSpec, Timeframe } from '@/lib/market/market.types';
 
 const FX_MAJOR_NAMES: Record<string, string> = {
@@ -151,15 +152,9 @@ export function getSymbolSpec(code: string): SymbolSpec {
   return spec;
 }
 
-export const TIMEFRAMES: { id: Timeframe; label: string; seconds: number }[] = [
-  { id: '1m', label: '1m', seconds: 60 },
-  { id: '5m', label: '5m', seconds: 300 },
-  { id: '15m', label: '15m', seconds: 900 },
-  { id: '1H', label: '1H', seconds: 3600 },
-  { id: '4H', label: '4H', seconds: 14400 },
-  { id: '1D', label: '1D', seconds: 86400 },
-  { id: '1W', label: '1W', seconds: 604800 },
-];
+export const TIMEFRAMES: { id: Timeframe; label: string; seconds: number }[] = TIMEFRAME_CATALOG.map(
+  ({ id, label, seconds }) => ({ id, label, seconds }),
+);
 
 export const RISK_PRESETS = [0.25, 0.5, 1, 2] as const;
 

@@ -6,7 +6,7 @@ use crate::domain::market::{
 use crate::domain::workspace::TradeHistoryRecord;
 
 pub const BRIDGE_PROTOCOL_VERSION: &str = "vexel.bridge.v1";
-pub const BUNDLED_EA_VERSION: &str = "1.45";
+pub const BUNDLED_EA_VERSION: &str = "1.46";
 pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\vexel-mt5-bridge";
 pub const DEFAULT_TCP_ADDR: &str = "127.0.0.1:7410";
 

@@ -1,6 +1,11 @@
 export type SymbolCode = string;
 
-export type Timeframe = '1m' | '5m' | '15m' | '1H' | '4H' | '1D' | '1W';
+export type PresetTimeframe =
+  | '1m' | '2m' | '3m' | '4m' | '5m' | '6m' | '10m' | '12m' | '15m' | '20m' | '30m' | '45m'
+  | '1H' | '2H' | '3H' | '4H' | '6H' | '8H' | '12H'
+  | '1D' | '1W' | '1M';
+
+export type Timeframe = PresetTimeframe | (string & {});
 
 export type OrderSide = 'LONG' | 'SHORT';
 
@@ -10,7 +15,7 @@ export type SettingsModalTab = 'appearance' | 'workspace' | 'mcp' | 'shortcuts' 
 
 export type RightDockTab = 'trade' | 'watchlist' | 'agent';
 
-export type BlotterTab = 'positions' | 'pending' | 'history' | 'journal' | 'economic' | 'mt5-log';
+export type BlotterTab = 'positions' | 'pending' | 'history' | 'journal' | 'economic' | 'script' | 'mt5-log';
 
 export type ChartPanMode = 'fixed' | 'free';
 

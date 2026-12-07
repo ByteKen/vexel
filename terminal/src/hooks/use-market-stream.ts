@@ -13,6 +13,7 @@ import {
 } from '@/lib/market/market-history-cache';
 import { barTimeMatchesTimeframe, timeframeSeconds, upsertLiveBar } from '@/lib/market/market-series-utils';
 import { tickBus } from '@/lib/market/tick-bus';
+import { mergeLiveTickIntoResampledBar, resampleBars, resolveFetchPlan } from '@/lib/market/timeframe-utils';
 import { ingestBrokerSymbolsCatalog } from '@/stores/broker-symbols-state';
 import { useWatchlistStore } from '@/stores/watchlist-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
@@ -58,7 +59,8 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
           const code = ev.symbol as SymbolCode;
           const spec = getSymbolSpec(code);
           const tf = activeTfRef.current;
-          const stepSec = timeframeSeconds(tf);
+          const plan = resolveFetchPlan(tf);
+          const stepSec = timeframeSeconds(plan.nativeTf);
           const mid = Number(((ev.bid + ev.ask) / 2).toFixed(spec.precision));
 
           const ds = getMarketDataset(code, tf);
@@ -66,7 +68,7 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
           const exactBarMatch =
             syncedTfRef.current === tf &&
             lastExisting !== null &&
-            barTimeMatchesTimeframe(ev.bar.time, stepSec, lastExisting.time, ev.timestampMs);
+            barTimeMatchesTimeframe(ev.bar.time, stepSec, plan.isResampled ? 0 : lastExisting.time, ev.timestampMs);
 
           let ema21 = mid;
           let vwap = mid;
@@ -78,9 +80,9 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
             mid;
 
           if (lastExisting) {
-            // Update active TF bar strictly when aligned; otherwise mark only bid close/H/L on last bar
+            // Update active TF bar strictly when aligned; aggregate live base ticks for custom intervals
             outBar = exactBarMatch
-              ? ev.bar
+              ? (plan.isResampled ? mergeLiveTickIntoResampledBar(lastExisting, ev.bar, ev.bid, tf) : ev.bar)
               : { ...lastExisting, high: Math.max(lastExisting.high, ev.bid), low: Math.min(lastExisting.low, ev.bid), close: ev.bid };
             upsertLiveBar(ds.bars, outBar);
             const lastEma = ds.ema21[ds.ema21.length - 1];
@@ -143,18 +145,22 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
     let cancelled = false;
     const allCodes = Array.from(new Set([activeSymbol, ...watchlistKey.split(',').filter(Boolean)]));
 
+    const plan = resolveFetchPlan(activeTimeframe);
+    const reqCount = Math.min(10_000, Math.max(INITIAL_HISTORY_BARS, INITIAL_HISTORY_BARS * plan.ratio));
+
     syncedTfRef.current = null;
     void mt5Client
-      .subscribeStream(allCodes, activeTimeframe)
+      .subscribeStream(allCodes, plan.wireTf)
       .then(() => {
         if (!cancelled) syncedTfRef.current = activeTimeframe;
       })
       .catch(() => {});
 
     void mt5Client
-      .fetchHistory(activeSymbol, activeTimeframe, INITIAL_HISTORY_BARS)
-      .then((bars) => {
+      .fetchHistory(activeSymbol, plan.wireTf, reqCount)
+      .then((rawBars) => {
         if (cancelled) return;
+        const bars = plan.isResampled ? resampleBars(rawBars, activeTimeframe) : rawBars;
         const spec = getSymbolSpec(activeSymbol);
         const ds = setMarketDataset(activeSymbol, activeTimeframe, bars, spec.precision, true);
 

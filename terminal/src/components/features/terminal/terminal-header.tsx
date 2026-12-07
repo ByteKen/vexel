@@ -1,28 +1,20 @@
-import { Activity, BarChart3, Command, Search } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Command, Search } from 'lucide-react';
 import { AlertsHeaderButton } from '@/components/features/alerts/alerts-header-button';
 import { handleTitlebarMouseDown, MacTrafficLights, WindowControls } from '@/components/shared/window-controls';
 import { StatusDot } from '@/components/ui/status-dot';
 import { VexelMark } from '@/components/ui/vexel-mark';
-import { TIMEFRAMES } from '@/constants/symbols';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { IndicatorsHeaderButton } from './indicators-header-button';
 import { SymbolPickerView } from './symbol-picker-view';
-
-const TF_SPRING = { type: 'spring' as const, stiffness: 540, damping: 38, mass: 0.55 };
+import { TimeframePickerView } from './timeframe-picker-view';
 
 export function TerminalHeader() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
-  const showEma = useWorkspaceStore((s) => s.showEma);
-  const showVwap = useWorkspaceStore((s) => s.showVwap);
-  const showVolume = useWorkspaceStore((s) => s.showVolume);
   const bridge = useWorkspaceStore((s) => s.bridge);
   const setSymbol = useWorkspaceStore((s) => s.setSymbol);
   const setTimeframe = useWorkspaceStore((s) => s.setTimeframe);
-  const toggleEma = useWorkspaceStore((s) => s.toggleEma);
-  const toggleVwap = useWorkspaceStore((s) => s.toggleVwap);
-  const toggleVolume = useWorkspaceStore((s) => s.toggleVolume);
   const setConnectModalOpen = useWorkspaceStore((s) => s.setConnectModalOpen);
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
 
@@ -46,77 +38,11 @@ export function TerminalHeader() {
 
         <Divider />
 
-        <nav aria-label="Timeframes" className="flex shrink-0 items-center gap-0.5">
-          {TIMEFRAMES.map((tf) => {
-            const active = tf.id === timeframe;
-            return (
-              <button
-                key={tf.id}
-                type="button"
-                onClick={() => setTimeframe(tf.id)}
-                className={cn(
-                  'relative flex h-[30px] items-center rounded-[4px] px-2.5 font-num text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer',
-                  active ? 'text-accent-bright' : 'text-ink-secondary hover:bg-hover/60 hover:text-ink',
-                )}
-              >
-                {tf.label}
-                {active && (
-                  <motion.span
-                    layoutId="tf-active-bar"
-                    transition={TF_SPRING}
-                    className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-accent"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        <TimeframePickerView timeframe={timeframe} onSelect={setTimeframe} />
 
         <Divider />
 
-        <div className="hidden lg:flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={toggleEma}
-            title="Toggle EMA 21"
-            className={cn(
-              'flex h-[29px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer',
-              showEma
-                ? 'border-accent/40 bg-accent/12 text-accent-bright'
-                : 'border-transparent text-ink-muted hover:border-line hover:text-ink-secondary',
-            )}
-          >
-            <Activity className="h-3.5 w-3.5" />
-            <span>EMA 21</span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleVwap}
-            title="Toggle Session VWAP"
-            className={cn(
-              'flex h-[29px] items-center rounded-[4px] border px-2.5 text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer',
-              showVwap
-                ? 'border-accent-ice/40 bg-accent-ice/12 text-accent-ice'
-                : 'border-transparent text-ink-muted hover:border-line hover:text-ink-secondary',
-            )}
-          >
-            VWAP
-          </button>
-          <button
-            type="button"
-            onClick={toggleVolume}
-            title="Toggle MT5 Volumes Pane"
-            className={cn(
-              'flex h-[29px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer',
-              showVolume
-                ? 'border-accent/40 bg-accent/12 text-accent-bright'
-                : 'border-transparent text-ink-muted hover:border-line hover:text-ink-secondary',
-            )}
-          >
-            <BarChart3 className="h-3.5 w-3.5" />
-            <span>Vol</span>
-          </button>
-        </div>
+        <IndicatorsHeaderButton />
       </div>
 
       <div className="flex h-full shrink-0 items-center gap-1.5">

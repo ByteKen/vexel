@@ -1,3 +1,4 @@
+import { isValidTimeframe } from '@/lib/market/timeframe-utils';
 import type {
   Bar,
   BlotterTab,
@@ -10,9 +11,8 @@ import type {
 const PREFS_KEY = 'vexel.chart.prefs.v1';
 const VIEWPORTS_KEY = 'vexel.chart.viewports.v1';
 const MAX_VIEWPORTS = 48;
-const VALID_TIMEFRAMES: ReadonlySet<string> = new Set(['1m', '5m', '15m', '1H', '4H', '1D', '1W']);
 const VALID_RIGHT_TABS: ReadonlySet<string> = new Set(['trade', 'watchlist', 'agent']);
-const VALID_BLOTTER_TABS: ReadonlySet<string> = new Set(['positions', 'pending', 'history', 'journal', 'economic', 'mt5-log']);
+const VALID_BLOTTER_TABS: ReadonlySet<string> = new Set(['positions', 'pending', 'history', 'journal', 'economic', 'script', 'mt5-log']);
 
 export interface ChartViewportState {
   v?: number;
@@ -50,7 +50,7 @@ export function sanitizeWorkspacePrefs(raw: unknown): Partial<PersistedWorkspace
   const obj = raw as Record<string, unknown>;
   const out: Partial<PersistedWorkspacePrefs> = {};
   if (typeof obj.symbol === 'string' && obj.symbol.trim().length > 0) out.symbol = obj.symbol.trim();
-  if (typeof obj.timeframe === 'string' && VALID_TIMEFRAMES.has(obj.timeframe)) out.timeframe = obj.timeframe as Timeframe;
+  if (typeof obj.timeframe === 'string' && isValidTimeframe(obj.timeframe)) out.timeframe = obj.timeframe as Timeframe;
   if (obj.chartPanMode === 'fixed' || obj.chartPanMode === 'free') out.chartPanMode = obj.chartPanMode;
   if (typeof obj.showEma === 'boolean') out.showEma = obj.showEma;
   if (typeof obj.showVwap === 'boolean') out.showVwap = obj.showVwap;

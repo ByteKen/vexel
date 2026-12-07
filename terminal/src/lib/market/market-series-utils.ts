@@ -1,4 +1,4 @@
-import { TIMEFRAMES } from '@/constants/symbols';
+import { getTimeframeSeconds } from './timeframe-utils';
 import type { Bar, Timeframe } from './market.types';
 
 export interface LinePoint {
@@ -23,7 +23,7 @@ export const EMPTY_DATASET: MarketDataset = {
 };
 
 export function timeframeSeconds(tf: Timeframe): number {
-  return TIMEFRAMES.find((item) => item.id === tf)?.seconds ?? 900;
+  return getTimeframeSeconds(tf);
 }
 
 export function buildMarketDataset(rawBars: Bar[], precision: number): MarketDataset {
@@ -137,13 +137,23 @@ export function barTimeMatchesTimeframe(
   if (barTimeSec <= 0 || stepSec <= 0) return false;
   if (lastBarTimeSec > 0 && barTimeSec < lastBarTimeSec) return false;
 
-  if (stepSec === 604_800) {
-    // MT5 weekly bars open on Sunday 00:00 broker time (1970-01-01 was Thursday)
-    if (lastBarTimeSec > 0) return (barTimeSec - lastBarTimeSec) % 604_800 === 0;
-    return (barTimeSec + 3 * 86_400) % 604_800 === 0;
+  if (stepSec >= 2_592_000) {
+    // Monthly / multi-month bars align to the 1st of a UTC calendar month at 00:00
+    const d = new Date(barTimeSec * 1000);
+    return d.getUTCDate() === 1 && d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0;
   }
 
-  if (barTimeSec % stepSec !== 0) return false;
+  if (stepSec >= 604_800 && stepSec % 604_800 === 0) {
+    // MT5 weekly bars open on Sunday 00:00 broker time (1970-01-01 was Thursday)
+    if (lastBarTimeSec > 0) return (barTimeSec - lastBarTimeSec) % stepSec === 0;
+    return (barTimeSec + 3 * 86_400) % stepSec === 0;
+  }
+
+  const aligned =
+    86_400 % stepSec === 0 || stepSec >= 86_400
+      ? barTimeSec % stepSec === 0
+      : (barTimeSec % 86_400) % stepSec === 0;
+  if (!aligned) return false;
 
   if (brokerNowMs > 0) {
     const nowSec = Math.floor(brokerNowMs / 1000);
@@ -177,10 +187,9 @@ export function formatBarCountdown(remainingSec: number): string {
   const h = Math.floor(s / 3_600);
   const m = Math.floor((s % 3_600) / 60);
   const rem = s % 60;
-  if (h > 0) {
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-  }
-  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  return h > 0
+    ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
+    : `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
 export const BAR_CLOSE_GRACE_SEC = 15;
