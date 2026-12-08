@@ -171,7 +171,7 @@ export interface HighlightSpan {
   cls: string;
 }
 
-const TOKEN_RE = /(\/\/.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[0-9a-fA-F]{3,8}\b|\b(?:if|else|for|to|by|var|varip|and|or|not|true|false|na|int|float|bool|string|series|simple|const)\b|\b(?:indicator|study|plot|hline|fill|plotshape|plotchar|bgcolor|barcolor|nz|fixnan|input|ta|math|color|str|shape|location|size|syminfo|timeframe|barstate|display)\b|\b\d+(?:\.\d+)?\b|:=|=>|==|!=|<=|>=)/;
+const TOKEN_RE = /(\/\/.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[0-9a-fA-F]{3,8}\b|\b(?:if|else|switch|for|to|by|var|varip|and|or|not|true|false|na|int|float|bool|string|series|simple|const)\b|\b(?:indicator|study|strategy|plot|hline|fill|plotshape|plotchar|bgcolor|barcolor|nz|fixnan|input|ta|math|color|str|shape|location|size|syminfo|timeframe|barstate|display)\b|\b\d+(?:\.\d+)?\b|:=|=>|==|!=|<=|>=)/;
 
 export function highlightScriptLine(line: string): HighlightSpan[] {
   if (!line) return [{ text: '', cls: '' }];
@@ -188,7 +188,7 @@ export function highlightScriptLine(line: string): HighlightSpan[] {
     else if (tok.startsWith('#')) cls = 'text-[#e5c07b]';
     else if (/^\d/.test(tok)) cls = 'text-[#d19a66]';
     else if (tok === ':=' || tok === '=>' || tok === '==' || tok === '!=' || tok === '<=' || tok === '>=') cls = 'text-[#56b6c2]';
-    else if (/^(if|else|for|to|by|var|varip|and|or|not|true|false|na|int|float|bool|string|series|simple|const)$/.test(tok)) cls = 'text-[#c678dd]';
+    else if (/^(if|else|switch|for|to|by|var|varip|and|or|not|true|false|na|int|float|bool|string|series|simple|const)$/.test(tok)) cls = 'text-[#c678dd]';
     else cls = 'text-[#61afef]';
     out.push({ text: tok, cls });
     rest = rest.slice(m.index + tok.length);

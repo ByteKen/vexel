@@ -47,16 +47,12 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
     let steps = 0, callDepth = 0, barIdx = 0;
     let callPrefix = 'root';
 
-    const tickStep = (loc: SrcLoc) => {
-      if (++steps > MAX_STEPS) throw new ScriptFailure('Execution limit exceeded (possible infinite loop)', loc.line, loc.col);
-    };
-
+    const tickStep = (loc: SrcLoc) => { if (++steps > MAX_STEPS) throw new ScriptFailure('Execution limit exceeded (possible infinite loop)', loc.line, loc.col); };
     const recordVarBar = (name: string, val: ScriptRuntimeVal) => {
       let arr = varHistory.get(name);
       if (!arr) { arr = new Array<ScriptRuntimeVal>(barIdx).fill(null); varHistory.set(name, arr); }
       arr[barIdx] = val;
     };
-
     const lookupVar = (name: string): ScriptRuntimeVal | undefined => {
       for (let i = scopes.length - 1; i >= 0; i -= 1) if (scopes[i].has(name)) return scopes[i].get(name);
       return undefined;
@@ -141,6 +137,15 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
         case 'ternary': return isTruthyVal(evalExpr(e.cond)) ? evalExpr(e.thenExpr) : evalExpr(e.elseExpr);
         case 'tuple': return { __tuple: e.items.map(evalExpr) };
         case 'if-expr': return isTruthyVal(evalExpr(e.cond)) ? execBlock(e.thenBody) : (e.elseBody ? execBlock(e.elseBody) : null);
+        case 'switch': {
+          const subj = e.subject ? evalExpr(e.subject) : null;
+          for (const arm of e.arms) {
+            if (arm.match === null) return execBlock(arm.body);
+            const mv = evalExpr(arm.match);
+            if (e.subject ? subj === mv : isTruthyVal(mv)) return execBlock(arm.body);
+          }
+          return null;
+        }
         case 'call': {
           const siteKey = `${callPrefix}:${e.callId}`;
           const ns = e.callee.kind === 'member'
@@ -152,14 +157,13 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
           const fn = e.callee.kind === 'member' ? e.callee.prop : e.callee.kind === 'ident' ? e.callee.name : '';
           const evaluated = e.args.map((a) => evalExpr(a.value));
           const getArg = makeArgGetter(e.args, evaluated);
-          let res: ScriptRuntimeVal;
-          if (ns === 'input' && fn === 'source') {
-            const defArg = e.args.find((a) => a.name === 'defval') ?? e.args.find((a) => a.name === null);
-            const title = asStr(getArg(1, 'title')) ?? `Source ${out.inputs.size + 1}`;
-            res = registerInput(out, overrides, `in_${e.callId}`, 'source', defArg ? sourceNameFromExpr(defArg.value) : 'close', title, { options: [...SOURCE_NAMES] }, bars[barIdx]);
-          } else {
-            res = dispatchScriptCall(makeDc(), ns, fn, siteKey, e.callId, evaluated, getArg, e.loc);
-          }
+          const defArg = (ns === 'input' && fn === 'source') || (!ns && fn === 'input')
+            ? (e.args.find((a) => a.name === 'defval') ?? e.args.find((a) => a.name === null)) : undefined;
+          const isSrcInput = (ns === 'input' && fn === 'source')
+            || (!ns && fn === 'input' && defArg?.value.kind === 'ident' && (SOURCE_NAMES as readonly string[]).includes(defArg.value.name));
+          const res: ScriptRuntimeVal = isSrcInput
+            ? registerInput(out, overrides, `in_${e.callId}`, 'source', defArg ? sourceNameFromExpr(defArg.value) : 'close', asStr(getArg(1, 'title')) ?? `Source ${out.inputs.size + 1}`, { options: [...SOURCE_NAMES] }, bars[barIdx])
+            : dispatchScriptCall(makeDc(), ns, fn, siteKey, e.callId, evaluated, getArg, e.loc);
           let hist = callHistory.get(siteKey);
           if (!hist) { hist = new Array<ScriptRuntimeVal>(barIdx).fill(null); callHistory.set(siteKey, hist); }
           hist[barIdx] = res;
@@ -229,16 +233,14 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
       ok: true, title: out.title, shortTitle: out.shortTitle, overlay: out.overlay,
       isStrategy: out.isStrategy, signalCount: out.signalCount,
       inputs: [...out.inputs.values()], plots: [...out.plots.values()], hlines: [...out.hlines.values()],
-      fills: [...out.fills.values()], shapes: [...out.shapes.values()],
-      bgColors: out.bgColors, barColors: out.barColors, error: null, durationMs,
+      fills: [...out.fills.values()], shapes: [...out.shapes.values()], bgColors: out.bgColors, barColors: out.barColors, error: null, durationMs,
     };
   } catch (err) {
     const durationMs = Math.max(0, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
     const sf = err instanceof ScriptFailure ? err : new ScriptFailure(err instanceof Error ? err.message : String(err), 1, 1);
     return {
       ok: false, title: 'Script Error', shortTitle: 'Error', overlay: false, isStrategy: false, signalCount: 0,
-      inputs: [], plots: [], hlines: [], fills: [], shapes: [], bgColors: [], barColors: [],
-      error: { message: sf.message, line: sf.line, col: sf.col }, durationMs,
+      inputs: [], plots: [], hlines: [], fills: [], shapes: [], bgColors: [], barColors: [], error: { message: sf.message, line: sf.line, col: sf.col }, durationMs,
     };
   }
 }

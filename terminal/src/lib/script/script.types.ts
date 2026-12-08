@@ -136,6 +136,7 @@ export interface SavedScript {
   code: string;
   enabled: boolean;
   overlay: boolean;
+  builtin?: boolean;
   inputOverrides: Record<string, ScriptInputValue>;
   updatedAt: number;
 }
@@ -148,6 +149,11 @@ export interface ScriptCallArg {
 export interface SrcLoc {
   line: number;
   col: number;
+}
+
+export interface AstSwitchArm {
+  match: AstExpr | null;
+  body: AstStmt[];
 }
 
 export type AstExpr =
@@ -164,7 +170,8 @@ export type AstExpr =
   | { kind: 'ternary'; cond: AstExpr; thenExpr: AstExpr; elseExpr: AstExpr; loc: SrcLoc }
   | { kind: 'call'; callee: AstExpr; args: ScriptCallArg[]; callId: number; loc: SrcLoc }
   | { kind: 'tuple'; items: AstExpr[]; loc: SrcLoc }
-  | { kind: 'if-expr'; cond: AstExpr; thenBody: AstStmt[]; elseBody: AstStmt[] | null; loc: SrcLoc };
+  | { kind: 'if-expr'; cond: AstExpr; thenBody: AstStmt[]; elseBody: AstStmt[] | null; loc: SrcLoc }
+  | { kind: 'switch'; subject: AstExpr | null; arms: AstSwitchArm[]; loc: SrcLoc };
 
 export interface AstFnParam {
   name: string;

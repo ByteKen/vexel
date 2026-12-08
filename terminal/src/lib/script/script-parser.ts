@@ -1,10 +1,10 @@
 import { parseExpression, ParserCursor, TYPE_ANNOTATIONS } from './script-expr-parser';
 import { tokenizeScript } from './script-lexer';
-import type { AstExpr, AstFnParam, AstStmt } from './script.types';
+import type { AstExpr, AstFnParam, AstStmt, AstSwitchArm } from './script.types';
 
 export function parseScript(source: string): AstStmt[] {
   const cur = new ParserCursor(tokenizeScript(source));
-  const parseExpr = (): AstExpr => parseExpression(cur, parseIfStmt);
+  const parseExpr = (): AstExpr => parseExpression(cur, { parseIf: parseIfStmt, parseSwitch: parseSwitchExpr });
 
   const parseBlock = (): AstStmt[] => {
     cur.skipNewlines();
@@ -69,6 +69,26 @@ export function parseScript(source: string): AstStmt[] {
       elseBody = cur.peek().kind === 'kw' && cur.peek().value === 'if' ? [parseIfStmt()] : parseBlock();
     }
     return { kind: 'if', cond, thenBody, elseBody, loc: cur.loc(start) };
+  };
+
+  const parseSwitchExpr = (): Extract<AstExpr, { kind: 'switch' }> => {
+    const start = cur.expect('kw', 'switch');
+    const subject = cur.peek().kind === 'newline' || cur.peek().kind === 'indent' ? null : parseExpr();
+    cur.skipNewlines();
+    const arms: AstSwitchArm[] = [];
+    if (cur.match('indent')) {
+      cur.skipNewlines();
+      while (cur.peek().kind !== 'dedent' && cur.peek().kind !== 'eof') {
+        const match = cur.match('op', '=>')
+          ? null
+          : (() => { const m = parseExpr(); cur.expect('op', '=>', "'=>' in switch arm"); return m; })();
+        const body = cur.peek().kind === 'newline' ? parseBlock() : [parseStmt()];
+        arms.push({ match, body });
+        cur.skipNewlines();
+      }
+      cur.match('dedent');
+    }
+    return { kind: 'switch', subject, arms, loc: cur.loc(start) };
   };
 
   const parseForStmt = (): AstStmt => {

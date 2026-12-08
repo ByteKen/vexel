@@ -57,10 +57,11 @@ export function recordPlot(
   const lw = Math.max(1, Math.min(4, Math.round(asNum(getArg(3, 'linewidth')) ?? 1)));
   const style = (asStr(getArg(4, 'style')) ?? 'line') as PlotStyleKind;
   const offset = Math.round(asNum(getArg(6, 'offset')) ?? 0);
-  const display = asStr(getArg(10, 'display')) ?? 'all';
+  const rawDisp = getArg(10, 'display');
+  const visible = rawDisp === undefined ? true : typeof rawDisp === 'number' ? (rawDisp & 1) !== 0 : rawDisp !== 'none';
   let plot = out.plots.get(id);
   if (!plot) {
-    plot = { id, title, color: col ?? '#2962ff', linewidth: lw, style, offset, visible: display !== 'none', points: new Array(barCount) };
+    plot = { id, title, color: col ?? '#2962ff', linewidth: lw, style, offset, visible, points: new Array(barCount) };
     out.plots.set(id, plot);
   }
   plot.points[barIdx] = { time: barTime, value: rawCol === null ? null : val, color: col };
@@ -92,7 +93,9 @@ export function recordFill(
     fill = { id, refA: a.__handle, refB: b.__handle, title, colors: new Array<string | null>(barCount).fill(null) };
     out.fills.set(id, fill);
   }
-  fill.colors[barIdx] = color;
+  const rawDisp = getArg(6, 'display');
+  const hidden = typeof rawDisp === 'number' ? (rawDisp & 1) === 0 : rawDisp === 'none';
+  fill.colors[barIdx] = hidden ? null : color;
   return null;
 }
 

@@ -14,7 +14,7 @@ export const NAMESPACE_CONSTANTS: Record<string, Record<string, ScriptRuntimeVal
     style_circles: 'circles', style_cross: 'cross',
   },
   hline: { style_solid: 'solid', style_dashed: 'dashed', style_dotted: 'dotted' },
-  display: { all: 'all', none: 'none', pane: 'pane', data_window: 'data_window' },
+  display: { none: 0, pane: 1, data_window: 2, price_scale: 4, status_line: 8, all: 15 },
   shape: {
     triangleup: 'triangleup', triangledown: 'triangledown', circle: 'circle',
     cross: 'cross', xcross: 'xcross', square: 'square', diamond: 'diamond',

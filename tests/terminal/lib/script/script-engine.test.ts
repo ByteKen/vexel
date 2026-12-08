@@ -180,6 +180,58 @@ plot(strategy.netprofit, "Net")
     expect(synRes.error?.line).toBe(2);
   });
 
+  it('runs the TradingView EMA script with switch arms, input(close), display bitmasks, and trailing commas', () => {
+    const bars = makeBars(45, 2000);
+    const code = `//@version=6
+indicator(title="Moving Average Exponential", shorttitle="EMA", overlay=true, timeframe="", timeframe_gaps=true)
+len = input.int(9, minval=1, title="Length")
+src = input(close, title="Source")
+offset = input.int(title="Offset", defval=0, minval=-500, maxval=500, display = display.data_window)
+out = ta.ema(src, len)
+plot(out, title="EMA", color=color.blue, offset=offset)
+GRP = "Smoothing"
+maTypeInput = input.string("None", "Type", options = ["None", "SMA", "SMA + Bollinger Bands", "EMA", "SMMA (RMA)", "WMA", "VWMA",], group = GRP)
+var isBB = maTypeInput == "SMA + Bollinger Bands"
+maLengthInput = input.int(14, "Length", group = GRP, display = display.all - display.status_line)
+bbMultInput = input.float(2.0, "BB StdDev", minval = 0.001, maxval = 50, step = 0.5, group = GRP)
+var enableMA = maTypeInput != "None"
+ma(source, length, MAtype) =>
+    switch MAtype
+        "SMA"                   => ta.sma(source, length)
+        "SMA + Bollinger Bands" => ta.sma(source, length)
+        "EMA"                   => ta.ema(source, length)
+        "SMMA (RMA)"            => ta.rma(source, length)
+        "WMA"                   => ta.wma(source, length)
+        "VWMA"                  => ta.vwma(source, length)
+        => na
+smoothingMA = enableMA ? ma(out, maLengthInput, maTypeInput) : na
+smoothingStDev = isBB ? ta.stdev(out, maLengthInput) * bbMultInput : na
+plot(smoothingMA, "EMA-based MA", color=color.yellow, display = enableMA ? display.all : display.none)
+bbUpper = plot(smoothingMA + smoothingStDev, title = "Upper BB", color=color.green, display = isBB ? display.all : display.none)
+bbLower = plot(smoothingMA - smoothingStDev, title = "Lower BB", color=color.green, display = isBB ? display.all : display.none)
+fill(bbUpper, bbLower, color = isBB ? color.new(color.green, 90) : na, display = isBB ? display.all : display.none)
+mode = switch
+    close > out => 1
+    => -1
+plot(mode, "Mode", display = display.data_window)
+`;
+    const base = evaluateScript(code, bars, OPTS);
+    expect(base.ok, base.error?.message).toBe(true);
+    expect(base.inputs.find((i) => i.title === 'Source')?.kind).toBe('source');
+    expect(base.plots[0].visible).toBe(true);
+    expect(base.plots[0].points[bars.length - 1].value).not.toBe(bars[0].close);
+    expect(base.plots[1].visible).toBe(false);
+    expect(base.plots[4].visible).toBe(false);
+    expect([1, -1]).toContain(base.plots[4].points[bars.length - 1].value);
+
+    const withBb = evaluateScript(code, bars, { ...OPTS, inputOverrides: { Type: 'SMA + Bollinger Bands' } });
+    expect(withBb.ok, withBb.error?.message).toBe(true);
+    expect(withBb.plots[1].visible).toBe(true);
+    expect(withBb.plots[2].visible).toBe(true);
+    expect(withBb.plots[2].points[bars.length - 1].value).toBeGreaterThan(withBb.plots[3].points[bars.length - 1].value as number);
+    expect(withBb.fills[0].colors[bars.length - 1]).not.toBeNull();
+  });
+
   it('formats colors and syntax highlights lines accurately', () => {
     expect(colorNew('#2962ff', 80)).toBe('rgba(41, 98, 255, 0.2)');
     expect(colorRgb(8, 153, 129, 0)).toBe('#089981');

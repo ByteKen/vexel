@@ -160,7 +160,7 @@ export function dispatchScriptCall(
     const optsVal = getArg(2, 'options');
     const options = isTupleVal(optsVal) ? optsVal.__tuple.map((x) => String(x ?? '')) : undefined;
     const kind = ns === 'input'
-      ? (fn === 'int' || fn === 'float' || fn === 'bool' || fn === 'string' || fn === 'color' ? fn : 'float')
+      ? (fn === 'int' || fn === 'float' || fn === 'bool' || fn === 'string' || fn === 'color' ? fn : fn === 'timeframe' || fn === 'session' || fn === 'symbol' ? 'string' : 'float')
       : typeof defRaw === 'boolean' ? 'bool' : typeof defRaw === 'string' ? (defRaw.startsWith('#') ? 'color' : 'string') : Number.isInteger(defRaw) ? 'int' : 'float';
     const defVal = kind === 'bool' ? Boolean(defRaw) : (kind === 'string' || kind === 'color') ? String(defRaw ?? '') : (asNum(defRaw) ?? 0);
     return registerInput(dc.out, dc.overrides, `in_${callId}`, kind, defVal, title, { min, max, step, options }, dc.bars[dc.barIdx]);

@@ -21,7 +21,7 @@ export interface Token {
 }
 
 const KEYWORDS = new Set([
-  'if', 'else', 'for', 'to', 'by', 'var', 'varip',
+  'if', 'else', 'switch', 'for', 'to', 'by', 'var', 'varip',
   'and', 'or', 'not', 'true', 'false', 'na',
   'int', 'float', 'bool', 'string', 'color', 'series', 'simple', 'const',
 ]);
@@ -237,11 +237,10 @@ function startsBlockHeader(tokens: readonly Token[]): boolean {
     lineStart -= 1;
   }
   const first = tokens[lineStart];
-  if (first.kind === 'kw' && (first.value === 'if' || first.value === 'else' || first.value === 'for')) return true;
-  // Support `x = if cond` block expressions
+  if (first.kind === 'kw' && (first.value === 'if' || first.value === 'else' || first.value === 'switch' || first.value === 'for')) return true;
+  // Support `x = if cond` and `x = switch expr` block expressions
   for (let k = lineStart; k <= i; k += 1) {
-    if (tokens[k].kind === 'kw' && tokens[k].value === 'if') return true;
-    if (tokens[k].kind === 'op' && tokens[k].value === '=>') return true;
+    if (tokens[k].kind === 'kw' && (tokens[k].value === 'if' || tokens[k].value === 'switch')) return true;
   }
   return false;
 }
