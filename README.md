@@ -2,6 +2,11 @@
   <img src="./docs/vexel.png" alt="Vexel logo" width="96" />
   <h1>Vexel</h1>
 </div>
+
+<p align="center">
+  <img src="./docs/preview.png" alt="Vexel desktop charting and MetaTrader 5 execution terminal" width="100%" />
+</p>
+
 <p align="center">
   <a href="https://github.com/ByteKen/vexel/releases">Releases</a> ·
   <a href="#features">Features</a> ·
@@ -15,10 +20,6 @@
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2962ff?style=flat-square" alt="Platform Windows macOS Linux" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-2962ff?style=flat-square" alt="GPL-3.0 License" />
   <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
-</p>
-
-<p align="center">
-  <img src="./docs/preview.png" alt="Vexel desktop charting and MetaTrader 5 execution terminal" width="100%" />
 </p>
 
 ## About
