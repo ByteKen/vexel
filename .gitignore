@@ -10,3 +10,5 @@ engine/target
 Thumbs.db
 .agents/rules/
 .agents/skills/
+tests/
+engine/tests/

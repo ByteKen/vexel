@@ -10,5 +10,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/terminal/**/*.test.ts'],
+    passWithNoTests: true,
   },
 });

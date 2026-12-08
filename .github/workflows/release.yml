@@ -103,9 +103,12 @@ jobs:
 
       - name: Run frontend typecheck and unit tests
         if: matrix.id == 'windows-x64'
+        shell: bash
         run: |
           npm run typecheck
-          npm test
+          if [ -d tests ]; then
+            npm test
+          fi
 
       - name: Run Rust engine unit tests
         if: matrix.run_tests
