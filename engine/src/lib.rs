@@ -15,6 +15,7 @@ use adapters::mt5_listeners::spawn_bridge_listeners;
 use adapters::mt5_log_tail::spawn_log_watcher;
 use adapters::mt5_supervisor::WindowsMt5Supervisor;
 use adapters::mtf_cache::spawn_mtf_prewarm;
+use adapters::single_instance::{acquire_single_instance, SingleInstanceOutcome};
 use adapters::sqlite_repo::SqliteWorkspaceRepo;
 use adapters::tray::{ensure_main_window, setup_system_tray_with_retry};
 use adapters::win_autostart::WindowsAutostartAdapter;
@@ -57,6 +58,11 @@ use ports::supervisor::TerminalSupervisorPort;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let start_hidden = std::env::args().any(|a| a == "--background");
+    let instance_guard = match acquire_single_instance(start_hidden) {
+        SingleInstanceOutcome::Primary(guard) => Some(guard),
+        SingleInstanceOutcome::SecondaryNotified => return,
+        SingleInstanceOutcome::Unavailable => None,
+    };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -64,6 +70,13 @@ pub fn run() {
             // Register system tray icon first so `--background` boot appears in the notification area immediately,
             // before SQLite I/O or Chromium WebView2 initialization.
             setup_system_tray_with_retry(app.handle());
+            if let Some(guard) = instance_guard {
+                let wake_handle = app.handle().clone();
+                guard.spawn_listener(move || {
+                    let inner = wake_handle.clone();
+                    let _ = wake_handle.run_on_main_thread(move || { let _ = ensure_main_window(&inner, true); });
+                });
+            }
 
             let app_dir = app.path().app_data_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
             let repo: Arc<dyn WorkspaceRepositoryPort> = Arc::new(
@@ -178,58 +191,18 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            calculate_lot_size,
-            detect_mt5_terminals,
-            pick_mt5_folder,
-            scan_mt5_folder,
-            set_close_to_tray,
-            set_window_mode,
-            check_app_update,
-            install_app_update,
-            open_external_url,
-            load_price_alerts,
-            upsert_price_alert,
-            delete_price_alert,
-            toggle_price_alert,
-            clear_alert_logs,
-            test_desktop_alert,
-            get_bridge_telemetry,
-            get_mt5_symbols,
-            search_mt5_symbols,
-            fetch_economic_calendar,
-            fetch_mt5_history,
-            subscribe_mt5_stream,
-            connect_mt5_account,
-            disconnect_mt5_account,
-            delete_mt5_credentials,
-            install_mt5_ea,
-            show_mt5_window,
-            minimize_mt5_window,
-            ping_mt5_bridge,
-            get_risk_guards,
-            update_risk_guards,
-            get_autostart_enabled,
-            set_autostart_enabled,
-            submit_broker_order,
-            modify_broker_position,
-            close_broker_position,
-            cancel_broker_order,
-            sync_mt5_deals,
-            load_workspace_snapshot,
-            upsert_drawing,
-            delete_drawing,
-            clear_symbol_drawings,
-            insert_trade_history,
-            upsert_journal_entry,
-            delete_journal_entry,
-            get_market_context,
-            get_agent_telemetry,
-            update_agent_config,
-            propose_ghost_setup,
-            clear_ghost_setup,
-            submit_chart_snapshot,
-            get_latest_snapshot,
-            emit_test_trigger,
+            calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, scan_mt5_folder, set_close_to_tray, set_window_mode,
+            check_app_update, install_app_update, open_external_url,
+            load_price_alerts, upsert_price_alert, delete_price_alert, toggle_price_alert, clear_alert_logs, test_desktop_alert,
+            get_bridge_telemetry, get_mt5_symbols, search_mt5_symbols, fetch_economic_calendar, fetch_mt5_history,
+            subscribe_mt5_stream, connect_mt5_account, disconnect_mt5_account, delete_mt5_credentials, install_mt5_ea,
+            show_mt5_window, minimize_mt5_window, ping_mt5_bridge, get_risk_guards, update_risk_guards,
+            get_autostart_enabled, set_autostart_enabled,
+            submit_broker_order, modify_broker_position, close_broker_position, cancel_broker_order, sync_mt5_deals,
+            load_workspace_snapshot, upsert_drawing, delete_drawing, clear_symbol_drawings,
+            insert_trade_history, upsert_journal_entry, delete_journal_entry,
+            get_market_context, get_agent_telemetry, update_agent_config, propose_ghost_setup, clear_ghost_setup,
+            submit_chart_snapshot, get_latest_snapshot, emit_test_trigger,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Vexel desktop shell")

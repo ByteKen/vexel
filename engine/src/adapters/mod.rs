@@ -16,6 +16,7 @@ pub mod mt5_servers;
 pub mod mt5_supervisor;
 pub mod mt5_wine;
 pub mod mtf_cache;
+pub mod single_instance;
 pub mod sqlite_repo;
 pub mod tray;
 pub mod unix_credentials;

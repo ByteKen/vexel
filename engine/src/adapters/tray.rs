@@ -25,8 +25,8 @@ pub fn ensure_main_window(app: &AppHandle, show: bool) -> tauri::Result<()> {
             .build()?
     };
     if show {
-        let _ = win.show();
         let _ = win.unminimize();
+        let _ = win.show();
         let _ = win.set_focus();
     }
     Ok(())
