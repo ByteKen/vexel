@@ -1,9 +1,11 @@
 import { memo, useId } from 'react';
 import { stripBrokerSuffix } from '@/constants/symbols';
 import { KNOWN_FLAG_CODES, renderCurrencyFlag } from './currency-flag-svgs';
+import { RemoteSymbolBadge } from './remote-symbol-badge';
 
 interface SymbolIconProps {
   symbol: string;
+  description?: string;
   size?: 'xs' | 'sm' | 'md';
   className?: string;
 }
@@ -62,7 +64,7 @@ function FlagCircle({
 export const CurrencyFlagBadge = memo(FlagCircle);
 
 /** TradingView-style crisp offline SVG icons for FX pairs, metals, oil, indices, and crypto. */
-export const SymbolIcon = memo(function SymbolIcon({ symbol, size = 'sm', className }: SymbolIconProps) {
+export const SymbolIcon = memo(function SymbolIcon({ symbol, description, size = 'sm', className }: SymbolIconProps) {
   const uid = useId();
   const base = stripBrokerSuffix(symbol);
   const px = SIZE_PX[size];
@@ -225,13 +227,14 @@ export const SymbolIcon = memo(function SymbolIcon({ symbol, size = 'sm', classN
     }
   }
 
-  // Clean monochrome fallback monogram for custom MT5 symbols
+  // Fetch online logo for stocks, ETFs, and altcoins with automatic monogram fallback
   return (
-    <SingleBadge px={px} className={className}>
-      <circle cx="12" cy="12" r="11" fill="#222222" stroke="#3F3F46" strokeWidth="1" />
-      <text x="12" y="15.2" textAnchor="middle" fontSize="8.8" fontWeight="700" fill="#E4E4E7" fontFamily="monospace">
-        {base.slice(0, 2) || '?'}
-      </text>
-    </SingleBadge>
+    <RemoteSymbolBadge
+      symbol={symbol}
+      description={description}
+      fallbackLetters={base.slice(0, 2) || '?'}
+      px={px}
+      className={className}
+    />
   );
 });

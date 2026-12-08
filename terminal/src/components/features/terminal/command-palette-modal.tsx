@@ -195,7 +195,7 @@ export function CommandPaletteModal() {
                       )}
                     >
                       <button type="button" onClick={item.run} className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-[11.5px] cursor-pointer">
-                        {item.symbolCode ? <SymbolIcon symbol={item.symbolCode} size="sm" /> : <ActionIcon id={item.id} />}
+                        {item.symbolCode ? <SymbolIcon symbol={item.symbolCode} description={item.sublabel} size="sm" /> : <ActionIcon id={item.id} />}
                         <span className="flex min-w-0 items-baseline gap-1.5 truncate">
                           <span className={item.symbolCode ? 'font-semibold text-ink' : ''}>{item.label}</span>
                           {item.sublabel && <span className="truncate text-[10.5px] text-ink-muted">{item.sublabel}</span>}

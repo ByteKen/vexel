@@ -105,7 +105,15 @@ External software, fonts, and runtime feeds (not distributed with Vexel)
   No AI models, model weights, or third-party AI SDKs are bundled or
   distributed with Vexel.
 
+- Optional ticker icons: Stock, ETF, and altcoin logos are NOT bundled in the
+  source tree or release installers. When online, the UI optionally fetches
+  ticker images at runtime via jsDelivr (cdn.jsdelivr.net) from community icon
+  repositories (nvstly/icons, davidepalazzo/ticker-logos, and
+  spothq/cryptocurrency-icons) with no Referer header, falling back
+  automatically to built-in offline SVGs and monochrome letter monograms.
+
 - Outbound network requests: Vexel collects no analytics or telemetry. The only
   external network requests made directly by the desktop app are loading the
-  Inter and JetBrains Mono stylesheets/fonts from Google Fonts and checking
-  GitHub Releases (github.com/ByteKen/vexel) for signed application updates.
+  Inter and JetBrains Mono stylesheets/fonts from Google Fonts, optionally
+  loading ticker icons via jsDelivr (cdn.jsdelivr.net), and checking GitHub
+  Releases (github.com/ByteKen/vexel) for signed application updates.
