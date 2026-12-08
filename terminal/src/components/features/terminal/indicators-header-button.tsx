@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ChevronDown, Code2, Plus, Search, X } from 'lucide-react';
 import { SCRIPT_TEMPLATES } from '@/lib/script/script-templates';
 import { cn } from '@/lib/utils';
+import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
 import { useScriptStore } from '@/stores/script-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { IndicatorsPopoverList } from './indicators-popover-list';
 import type { BuiltinIndicatorItem } from './indicators-popover-list';
 
 const MIN_SCRIPT_BLOTTER_HEIGHT = 268;
+const BUILTIN_SUMMARY = new Map(SCRIPT_TEMPLATES.map((t) => [`builtin:${t.id}`, t.summary]));
 
 function openScriptTab(scriptId?: string): void {
   if (scriptId) useScriptStore.getState().selectScript(scriptId);
@@ -29,12 +31,12 @@ export function IndicatorsHeaderButton() {
   const diagnostics = useScriptStore((s) => s.diagnostics);
   const toggleScriptEnabled = useScriptStore((s) => s.toggleScriptEnabled);
   const createBlankScript = useScriptStore((s) => s.createBlankScript);
-  const createFromTemplate = useScriptStore((s) => s.createFromTemplate);
   const deleteScript = useScriptStore((s) => s.deleteScript);
+  const emaLength = useIndicatorSettingsStore((s) => s.ema.length);
+  const openIndicatorSettings = useIndicatorSettingsStore((s) => s.openSettings);
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [templatesOpen, setTemplatesOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -56,23 +58,23 @@ export function IndicatorsHeaderButton() {
   }, [open]);
 
   const builtins: BuiltinIndicatorItem[] = useMemo(() => [
-    { id: 'ema', label: 'EMA 21', hint: 'Exponential moving average', badge: 'Overlay', active: showEma, tone: 'accent', toggle: toggleEma },
-    { id: 'vwap', label: 'VWAP', hint: 'Session volume-weighted avg', badge: 'Overlay', active: showVwap, tone: 'ice', toggle: toggleVwap },
+    { id: 'ema', label: `EMA ${emaLength}`, hint: 'Exponential moving average', badge: 'Overlay', active: showEma, tone: 'accent', toggle: toggleEma },
+    { id: 'vwap', label: 'VWAP', hint: 'Session / weekly weighted avg', badge: 'Overlay', active: showVwap, tone: 'ice', toggle: toggleVwap },
     { id: 'vol', label: 'Volume', hint: 'MT5 tick volume histogram', badge: 'Pane', active: showVolume, tone: 'accent', toggle: toggleVolume },
-  ], [showEma, showVwap, showVolume, toggleEma, toggleVwap, toggleVolume]);
+  ], [emaLength, showEma, showVwap, showVolume, toggleEma, toggleVwap, toggleVolume]);
 
   const q = query.trim().toLowerCase();
   const filteredBuiltins = useMemo(
     () => (q ? builtins.filter((b) => `${b.label} ${b.hint} ${b.badge}`.toLowerCase().includes(q)) : builtins),
     [builtins, q],
   );
-  const filteredScripts = useMemo(
-    () => (q ? scripts.filter((s) => `${s.name} ${s.overlay ? 'overlay' : 'pane'}`.toLowerCase().includes(q)) : scripts),
+  const filteredBuiltinScripts = useMemo(
+    () => scripts.filter((s) => s.builtin && (!q || `${s.name} ${BUILTIN_SUMMARY.get(s.id) ?? ''} ${s.overlay ? 'overlay' : 'pane'}`.toLowerCase().includes(q))),
     [scripts, q],
   );
-  const filteredTemplates = useMemo(
-    () => (q ? SCRIPT_TEMPLATES.filter((t) => `${t.name} ${t.summary} ${t.overlay ? 'overlay' : 'pane'}`.toLowerCase().includes(q)) : SCRIPT_TEMPLATES),
-    [q],
+  const filteredMyScripts = useMemo(
+    () => scripts.filter((s) => !s.builtin && (!q || `${s.name} ${s.overlay ? 'overlay' : 'pane'}`.toLowerCase().includes(q))),
+    [scripts, q],
   );
 
   const activeCount = (showEma ? 1 : 0) + (showVwap ? 1 : 0) + (showVolume ? 1 : 0) + scripts.filter((s) => s.enabled).length;
@@ -140,16 +142,22 @@ export function IndicatorsHeaderButton() {
             query={query.trim()}
             activeCount={activeCount}
             builtins={filteredBuiltins}
-            scripts={filteredScripts}
+            builtinScripts={filteredBuiltinScripts}
+            builtinSummaries={BUILTIN_SUMMARY}
+            myScripts={filteredMyScripts}
             diagnostics={diagnostics}
-            templates={filteredTemplates}
-            showTemplates={templatesOpen || q.length > 0}
-            onToggleTemplates={() => setTemplatesOpen((v) => !v)}
             onHideAll={hideAll}
+            onConfigureBuiltin={(id) => {
+              openIndicatorSettings({ kind: id === 'vol' ? 'volume' : id });
+              setOpen(false);
+            }}
             onToggleScript={toggleScriptEnabled}
+            onConfigureScript={(id) => {
+              openIndicatorSettings({ kind: 'script', scriptId: id });
+              setOpen(false);
+            }}
             onEditScript={(id) => { openScriptTab(id); setOpen(false); }}
             onDeleteScript={deleteScript}
-            onAddTemplate={(tid) => createFromTemplate(tid, true)}
           />
 
           <div className="flex items-center justify-between border-t border-line bg-black/50 px-2.5 py-2 text-[10.5px]">

@@ -73,10 +73,10 @@ export function ScriptEditorView() {
       isStrategy: res.isStrategy, signalCount: res.signalCount,
       durationMs: res.durationMs, plotCount: res.plots.length, inputs: res.inputs, error: res.error,
     });
-    if (res.ok && /^Script \d+$/.test(active.name) && res.title && res.title !== 'Untitled Script') {
+    if (!active.builtin && res.ok && /^Script \d+$/.test(active.name) && res.title && res.title !== 'Untitled Script') {
       renameScript(active.id, res.title);
     }
-    saveScript(res.ok ? true : active.enabled);
+    saveScript(res.ok ? true : active.enabled, res.ok ? res.title : undefined);
   };
 
   return (
@@ -87,9 +87,10 @@ export function ScriptEditorView() {
             <input
               type="text"
               value={nameDraft}
+              readOnly={Boolean(active.builtin)}
               aria-label="Script name"
               onChange={(e) => setNameDraft(e.target.value)}
-              onBlur={() => { if (nameDraft.trim() && nameDraft !== active.name) renameScript(active.id, nameDraft); }}
+              onBlur={() => { if (!active.builtin && nameDraft.trim() && nameDraft !== active.name) renameScript(active.id, nameDraft); }}
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
               className="h-[20px] w-[168px] truncate rounded-[3px] border border-transparent bg-transparent px-1 text-[11px] font-medium text-ink outline-none hover:border-line focus:border-line-focus focus:bg-[#161616]"
             />
@@ -101,6 +102,11 @@ export function ScriptEditorView() {
               onCreateBlank={createBlankScript}
             />
             {isDirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" title="Unsaved changes" />}
+            {active.builtin && (
+              <span className="hidden sm:inline rounded-[2px] border border-line px-1 font-num text-[8.5px] uppercase text-ink-secondary">
+                Built-in
+              </span>
+            )}
             <span className="hidden sm:inline rounded-[2px] border border-line px-1 font-num text-[8.5px] uppercase text-ink-muted">
               {active.overlay ? 'Overlay' : 'Pane'}
             </span>

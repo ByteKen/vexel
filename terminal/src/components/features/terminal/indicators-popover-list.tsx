@@ -1,6 +1,5 @@
-import { Activity, AlertCircle, BarChart3, Check, ChevronDown, ChevronRight, Code2, Plus, Trash2 } from 'lucide-react';
+import { Activity, AlertCircle, BarChart3, Check, Code2, Settings, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { ScriptTemplate } from '@/lib/script/script-templates';
 import type { SavedScript } from '@/lib/script/script.types';
 import type { ScriptDiagnostic } from '@/stores/script-state';
 
@@ -18,31 +17,35 @@ interface IndicatorsPopoverListProps {
   query: string;
   activeCount: number;
   builtins: readonly BuiltinIndicatorItem[];
-  scripts: readonly SavedScript[];
+  builtinScripts: readonly SavedScript[];
+  builtinSummaries: ReadonlyMap<string, string>;
+  myScripts: readonly SavedScript[];
   diagnostics: Record<string, ScriptDiagnostic>;
-  templates: readonly ScriptTemplate[];
-  showTemplates: boolean;
-  onToggleTemplates: () => void;
   onHideAll: () => void;
+  onConfigureBuiltin: (id: BuiltinIndicatorItem['id']) => void;
   onToggleScript: (id: string) => void;
+  onConfigureScript: (id: string) => void;
   onEditScript: (id: string) => void;
   onDeleteScript: (id: string) => void;
-  onAddTemplate: (templateId: string) => void;
 }
 
-/** Scrollable indicator sections (Built-in, My Scripts, starter Templates) inside the header popover. */
+/** Scrollable Built-in and My Scripts sections inside the topbar Indicators popover. */
 export function IndicatorsPopoverList({
-  query, activeCount, builtins, scripts, diagnostics, templates,
-  showTemplates, onToggleTemplates, onHideAll, onToggleScript, onEditScript, onDeleteScript, onAddTemplate,
+  query, activeCount, builtins, builtinScripts, builtinSummaries, myScripts, diagnostics,
+  onHideAll, onConfigureBuiltin, onToggleScript, onConfigureScript, onEditScript, onDeleteScript,
 }: IndicatorsPopoverListProps) {
-  const noMatches = builtins.length === 0 && scripts.length === 0 && templates.length === 0;
+  const builtinTotal = builtins.length + builtinScripts.length;
+  const noMatches = builtinTotal === 0 && myScripts.length === 0;
 
   return (
-    <div className="max-h-[360px] overflow-y-auto p-1.5 space-y-2">
-      {builtins.length > 0 && (
+    <div className="max-h-[400px] overflow-y-auto p-1.5 space-y-2.5">
+      {builtinTotal > 0 && (
         <div>
           <div className="flex items-center justify-between px-2 pb-1">
-            <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Built-in</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Built-in</span>
+              <span className="font-num text-[9px] text-ink-muted">{builtinTotal}</span>
+            </span>
             {activeCount > 0 && !query && (
               <button
                 type="button"
@@ -60,125 +63,67 @@ export function IndicatorsPopoverList({
                 ? (item.tone === 'ice' ? 'text-accent-ice' : 'text-accent-bright')
                 : 'text-ink-muted';
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={item.toggle}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-[4px] px-2 py-1.5 text-left transition-colors cursor-pointer',
+                    'group flex items-center gap-1 rounded-[4px] pr-1.5 transition-colors',
                     item.active ? 'bg-hover/90 text-ink' : 'text-ink-secondary hover:bg-hover/60 hover:text-ink',
                   )}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Icon className={cn('h-3.5 w-3.5 shrink-0', iconTone)} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[11.5px] font-medium text-ink">{item.label}</span>
-                      <span className="block truncate text-[9.5px] text-ink-muted">{item.hint}</span>
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <BadgeTag label={item.badge} />
-                    <ToggleBox active={item.active} tone={item.tone} />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {scripts.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between px-2 pb-1">
-            <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">My Scripts</span>
-            <span className="font-num text-[9px] text-ink-muted">{scripts.length}</span>
-          </div>
-          <div className="space-y-0.5">
-            {scripts.map((scr) => {
-              const diag = diagnostics[scr.id];
-              const hasErr = Boolean(diag && !diag.ok);
-              return (
-                <div
-                  key={scr.id}
-                  className={cn(
-                    'group flex items-center gap-1 rounded-[4px] pr-1.5 transition-colors',
-                    scr.enabled ? 'bg-hover/90 text-ink' : 'text-ink-secondary hover:bg-hover/60 hover:text-ink',
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onToggleScript(scr.id)}
-                    className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left cursor-pointer"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      {hasErr && <AlertCircle className="h-3 w-3 shrink-0 text-bear-bright" />}
-                      <span className="truncate text-[11.5px] font-medium text-ink">{scr.name}</span>
+                  <button type="button" onClick={item.toggle} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left cursor-pointer">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Icon className={cn('h-3.5 w-3.5 shrink-0', iconTone)} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[11.5px] font-medium text-ink">{item.label}</span>
+                        <span className="block truncate text-[9.5px] text-ink-muted">{item.hint}</span>
+                      </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5">
-                      {diag?.isStrategy && (
-                        <span className="rounded-[2px] border border-amber-500/40 bg-amber-500/12 px-1 font-num text-[8px] font-semibold uppercase text-amber-300">SIM</span>
-                      )}
-                      <BadgeTag label={scr.overlay ? 'Overlay' : 'Pane'} />
-                      <ToggleBox active={scr.enabled} tone="accent" />
+                      <BadgeTag label={item.badge} />
+                      <ToggleBox active={item.active} tone={item.tone} />
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    title="Edit in Script tab"
-                    onClick={() => onEditScript(scr.id)}
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] text-ink-muted opacity-0 transition-opacity hover:bg-white/10 hover:text-ink group-hover:opacity-100 cursor-pointer"
-                  >
-                    <Code2 className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Delete script"
-                    onClick={() => onDeleteScript(scr.id)}
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] text-ink-muted opacity-0 transition-opacity hover:bg-bear/15 hover:text-bear-bright group-hover:opacity-100 cursor-pointer"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
+                  <RowIconBtn title={`${item.label} settings`} onClick={() => onConfigureBuiltin(item.id)}>
+                    <Settings className="h-3 w-3" />
+                  </RowIconBtn>
                 </div>
               );
             })}
+
+            {builtinScripts.map((scr) => (
+              <ScriptIndicatorRow
+                key={scr.id}
+                script={scr}
+                hint={builtinSummaries.get(scr.id)}
+                diag={diagnostics[scr.id]}
+                onToggle={() => onToggleScript(scr.id)}
+                onConfigure={() => onConfigureScript(scr.id)}
+                onEdit={() => onEditScript(scr.id)}
+              />
+            ))}
           </div>
         </div>
       )}
 
-      {templates.length > 0 && (
+      {myScripts.length > 0 && (
         <div>
-          <button
-            type="button"
-            onClick={onToggleTemplates}
-            className="flex w-full items-center justify-between px-2 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted hover:text-ink-secondary cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-1">
-              {showTemplates ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-              <span>Templates</span>
-            </span>
-            <span className="font-num text-[9px]">{templates.length}</span>
-          </button>
-          {showTemplates && (
-            <div className="space-y-0.5">
-              {templates.map((tpl) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => onAddTemplate(tpl.id)}
-                  className="flex w-full items-center justify-between gap-2 rounded-[4px] px-2 py-1.5 text-left text-ink-secondary transition-colors hover:bg-hover/60 hover:text-ink cursor-pointer"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-[11px] font-medium text-ink">{tpl.name}</span>
-                    <span className="block truncate text-[9.5px] text-ink-muted">{tpl.summary}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <BadgeTag label={tpl.overlay ? 'Overlay' : 'Pane'} />
-                    <Plus className="h-3 w-3 text-ink-muted" />
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex items-center justify-between px-2 pb-1">
+            <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">My Scripts</span>
+            <span className="font-num text-[9px] text-ink-muted">{myScripts.length}</span>
+          </div>
+          <div className="space-y-0.5">
+            {myScripts.map((scr) => (
+              <ScriptIndicatorRow
+                key={scr.id}
+                script={scr}
+                diag={diagnostics[scr.id]}
+                onToggle={() => onToggleScript(scr.id)}
+                onConfigure={() => onConfigureScript(scr.id)}
+                onEdit={() => onEditScript(scr.id)}
+                onDelete={() => onDeleteScript(scr.id)}
+              />
+            ))}
+          </div>
         </div>
       )}
 
@@ -191,12 +136,67 @@ export function IndicatorsPopoverList({
   );
 }
 
-function BadgeTag({ label }: { label: string }) {
+function ScriptIndicatorRow({
+  script, hint, diag, onToggle, onConfigure, onEdit, onDelete,
+}: {
+  script: SavedScript; hint?: string; diag?: ScriptDiagnostic;
+  onToggle: () => void; onConfigure: () => void; onEdit: () => void; onDelete?: () => void;
+}) {
+  const hasErr = Boolean(diag && !diag.ok);
   return (
-    <span className="rounded-[2px] border border-line px-1 font-num text-[8.5px] uppercase text-ink-muted">
-      {label}
-    </span>
+    <div
+      className={cn(
+        'group flex items-center gap-1 rounded-[4px] pr-1.5 transition-colors',
+        script.enabled ? 'bg-hover/90 text-ink' : 'text-ink-secondary hover:bg-hover/60 hover:text-ink',
+      )}
+    >
+      <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left cursor-pointer">
+        <span className="min-w-0">
+          <span className="flex items-center gap-1.5">
+            {hasErr && <AlertCircle className="h-3 w-3 shrink-0 text-bear-bright" />}
+            <span className="truncate text-[11.5px] font-medium text-ink">{script.name}</span>
+          </span>
+          {hint && <span className="block truncate text-[9.5px] text-ink-muted">{hint}</span>}
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {diag?.isStrategy && (
+            <span className="rounded-[2px] border border-amber-500/40 bg-amber-500/12 px-1 font-num text-[8px] font-semibold uppercase text-amber-300">SIM</span>
+          )}
+          <BadgeTag label={script.overlay ? 'Overlay' : 'Pane'} />
+          <ToggleBox active={script.enabled} tone="accent" />
+        </span>
+      </button>
+      <RowIconBtn title="Indicator settings" onClick={onConfigure}>
+        <Settings className="h-3 w-3" />
+      </RowIconBtn>
+      <RowIconBtn title={script.builtin ? 'View source in Script tab' : 'Edit in Script tab'} onClick={onEdit}>
+        <Code2 className="h-3 w-3" />
+      </RowIconBtn>
+      {onDelete && (
+        <RowIconBtn title="Delete script" danger onClick={onDelete}>
+          <Trash2 className="h-3 w-3" />
+        </RowIconBtn>
+      )}
+    </div>
   );
+}
+
+function RowIconBtn({ title, danger, onClick, children }: { title: string; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button" title={title} onClick={onClick}
+      className={cn(
+        'flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] text-ink-muted opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer',
+        danger ? 'hover:bg-bear/15 hover:text-bear-bright' : 'hover:bg-white/10 hover:text-ink',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function BadgeTag({ label }: { label: string }) {
+  return <span className="rounded-[2px] border border-line px-1 font-num text-[8.5px] uppercase text-ink-muted">{label}</span>;
 }
 
 function ToggleBox({ active, tone }: { active: boolean; tone: 'accent' | 'ice' }) {
@@ -205,9 +205,7 @@ function ToggleBox({ active, tone }: { active: boolean; tone: 'accent' | 'ice' }
       className={cn(
         'flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border transition-colors',
         active
-          ? tone === 'ice'
-            ? 'border-accent-ice/60 bg-accent-ice/20 text-accent-ice'
-            : 'border-accent/60 bg-accent/20 text-accent-bright'
+          ? tone === 'ice' ? 'border-accent-ice/60 bg-accent-ice/20 text-accent-ice' : 'border-accent/60 bg-accent/20 text-accent-bright'
           : 'border-line bg-transparent',
       )}
     >

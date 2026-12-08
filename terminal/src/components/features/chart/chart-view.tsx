@@ -15,8 +15,10 @@ import { useWorkspaceStore } from '@/stores/workspace-state';
 import { ChartContextMenu } from './chart-context-menu';
 import { ChartNewsMarkers } from './chart-news-markers';
 import { ChartOhlcHeader } from './chart-ohlc-header';
+import { ChartSubpaneOverlays } from './chart-subpane-overlays';
 import { DrawingToolbarView } from './drawing-toolbar-view';
 import { FibSettingsModal } from './fib-settings/fib-settings-modal';
+import { IndicatorSettingsModal } from './indicator-settings/indicator-settings-modal';
 import { armedToolHint } from './multi-point-draft-utils';
 import { usePositionBarStore } from './position-bar-state';
 import { PositionChartBarView } from './position-chart-bar-view';
@@ -186,13 +188,9 @@ export function ChartView() {
 
       {/* Top HUD Overlay Layer */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5">
-        <ChartOhlcHeader
-          hoveredRef={hoveredRef}
-          onHoverBinder={(fn) => {
-            hoverCallbackRef.current = fn;
-          }}
-        />
+        <ChartOhlcHeader hoveredRef={hoveredRef} onHoverBinder={(fn) => { hoverCallbackRef.current = fn; }} />
       </div>
+      <ChartSubpaneOverlays wrapperRef={wrapperRef} containerRef={containerRef} chart={chart} />
 
       {/* Draggable Floating Favorite Drawing Toolbar */}
       <QuickDrawBarView boundsRef={wrapperRef} />
@@ -242,6 +240,7 @@ export function ChartView() {
         )}
       </AnimatePresence>
       <FibSettingsModal />
+      <IndicatorSettingsModal />
     </div>
   );
 }

@@ -4,43 +4,55 @@ import type { SavedScript, ScriptEvalError, ScriptInputDef, ScriptInputValue } f
 
 const STORAGE_KEY = 'vexel.scripts.v1';
 
+export interface ScriptPlotMeta {
+  id: string; title: string; color: string; linewidth: number; visible: boolean; lastValue: number | null;
+}
+
 export interface ScriptDiagnostic {
-  ok: boolean;
-  title: string;
-  shortTitle: string;
-  overlay: boolean;
-  isStrategy?: boolean;
-  signalCount?: number;
-  durationMs: number;
-  plotCount: number;
-  inputs: ScriptInputDef[];
-  error: ScriptEvalError | null;
+  ok: boolean; title: string; shortTitle: string; overlay: boolean; isStrategy?: boolean;
+  signalCount?: number; durationMs: number; plotCount: number; plotMeta?: ScriptPlotMeta[];
+  inputs: ScriptInputDef[]; error: ScriptEvalError | null;
 }
 
-function makeId(): string {
-  return `scr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+function makeId(): string { return `scr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
+
+function buildBuiltinScripts(): SavedScript[] {
+  return SCRIPT_TEMPLATES.map((tpl) => ({
+    id: `builtin:${tpl.id}`, name: tpl.name, code: tpl.code,
+    enabled: false, overlay: tpl.overlay, builtin: true, inputOverrides: {}, updatedAt: 0,
+  }));
 }
 
-function defaultScripts(): SavedScript[] {
-  const now = Date.now();
-  return [
-    { id: 'starter-ema-cloud', name: SCRIPT_TEMPLATES[0].name, code: SCRIPT_TEMPLATES[0].code, enabled: false, overlay: true, inputOverrides: {}, updatedAt: now },
-    { id: 'starter-rsi', name: SCRIPT_TEMPLATES[3].name, code: SCRIPT_TEMPLATES[3].code, enabled: false, overlay: false, inputOverrides: {}, updatedAt: now - 1000 },
-  ];
+function isLegacyUntouchedStarter(s: SavedScript): boolean {
+  if (s.enabled) return false;
+  if (s.id === 'starter-ema-cloud' && s.code === SCRIPT_TEMPLATES[0].code) return true;
+  if (s.id === 'starter-rsi' && s.code === SCRIPT_TEMPLATES[3].code) return true;
+  return false;
 }
 
 function readStored(): { scripts: SavedScript[]; activeId: string } {
-  const fallback = defaultScripts();
-  if (typeof window === 'undefined') return { scripts: fallback, activeId: fallback[0].id };
+  const builtins = buildBuiltinScripts();
+  if (typeof window === 'undefined') return { scripts: builtins, activeId: builtins[0].id };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { scripts: fallback, activeId: fallback[0].id };
+    if (!raw) return { scripts: builtins, activeId: builtins[0].id };
     const parsed = JSON.parse(raw) as { scripts?: SavedScript[]; activeId?: string };
-    const list = Array.isArray(parsed.scripts) && parsed.scripts.length > 0 ? parsed.scripts : fallback;
+    const saved = Array.isArray(parsed.scripts) ? parsed.scripts : [];
+    const savedById = new Map(saved.map((s) => [s.id, s]));
+    const mergedBuiltins = builtins.map((b) => {
+      const prev = savedById.get(b.id);
+      return prev
+        ? { ...b, enabled: Boolean(prev.enabled), inputOverrides: prev.inputOverrides ?? {}, updatedAt: prev.updatedAt ?? 0 }
+        : b;
+    });
+    const custom = saved
+      .filter((s) => !s.builtin && !s.id.startsWith('builtin:') && !isLegacyUntouchedStarter(s))
+      .map((s) => ({ ...s, builtin: false }));
+    const list = [...custom, ...mergedBuiltins];
     const activeId = parsed.activeId && list.some((s) => s.id === parsed.activeId) ? parsed.activeId : list[0].id;
     return { scripts: list, activeId };
   } catch {
-    return { scripts: fallback, activeId: fallback[0].id };
+    return { scripts: builtins, activeId: builtins[0].id };
   }
 }
 
@@ -64,15 +76,15 @@ interface ScriptStore {
   requestOpenInputs: (id: string) => void;
   clearOpenInputs: () => void;
   updateDraft: (code: string) => void;
-  saveScript: (enableOnChart?: boolean) => void;
+  saveScript: (enableOnChart?: boolean, resolvedTitle?: string) => void;
   toggleScriptEnabled: (id: string) => void;
   createBlankScript: () => void;
-  createFromTemplate: (templateId: string, enableOnChart?: boolean) => void;
   importScript: (name: string, code: string) => void;
   duplicateScript: (id: string) => void;
   renameScript: (id: string, name: string) => void;
   deleteScript: (id: string) => void;
   setInputOverride: (scriptId: string, inputId: string, value: ScriptInputValue) => void;
+  setInputOverridesBatch: (scriptId: string, overrides: Record<string, ScriptInputValue>) => void;
   resetInputOverrides: (scriptId: string) => void;
   setDiagnostic: (scriptId: string, diag: ScriptDiagnostic) => void;
 }
@@ -94,29 +106,32 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
     set({ activeId: id, draftCode: target.code });
     writeStored(get().scripts, id);
   },
-
   requestOpenInputs: (id) => {
     const target = get().scripts.find((s) => s.id === id);
     if (!target) return;
     set((s) => ({ activeId: id, draftCode: target.code, openInputsSeq: s.openInputsSeq + 1 }));
     writeStored(get().scripts, id);
   },
-
   clearOpenInputs: () => set({ openInputsSeq: 0 }),
-
   updateDraft: (draftCode) => set({ draftCode }),
-
-  saveScript: (enableOnChart) => {
+  saveScript: (enableOnChart, resolvedTitle) => {
     const { scripts, activeId, draftCode, revision } = get();
-    const next = scripts.map((s) =>
-      s.id === activeId
-        ? { ...s, code: draftCode, enabled: enableOnChart !== undefined ? enableOnChart : s.enabled, updatedAt: Date.now() }
-        : s,
-    );
+    const cur = scripts.find((s) => s.id === activeId);
+    if (cur?.builtin && draftCode !== cur.code) {
+      const customName = resolvedTitle && resolvedTitle !== 'Untitled Script' && resolvedTitle !== cur.name ? resolvedTitle : `${cur.name} (custom)`;
+      const copy: SavedScript = {
+        id: makeId(), name: customName, code: draftCode, enabled: enableOnChart ?? true,
+        overlay: /overlay\s*=\s*true/i.test(draftCode), builtin: false, inputOverrides: { ...cur.inputOverrides }, updatedAt: Date.now(),
+      };
+      const next = [copy, ...scripts];
+      set({ scripts: next, activeId: copy.id, draftCode: copy.code, revision: revision + 1 });
+      writeStored(next, copy.id);
+      return;
+    }
+    const next = scripts.map((s) => (s.id === activeId ? { ...s, code: s.builtin ? s.code : draftCode, enabled: enableOnChart !== undefined ? enableOnChart : s.enabled, updatedAt: Date.now() } : s));
     set({ scripts: next, revision: revision + 1 });
     writeStored(next, activeId);
   },
-
   toggleScriptEnabled: (id) => {
     const { scripts, activeId, revision } = get();
     const next = scripts.map((s) => (s.id === id ? { ...s, enabled: !s.enabled, updatedAt: Date.now() } : s));
@@ -126,33 +141,8 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
 
   createBlankScript: () => {
     const { scripts, revision } = get();
-    const item: SavedScript = {
-      id: makeId(),
-      name: `Script ${scripts.length + 1}`,
-      code: BLANK_SCRIPT_CODE,
-      enabled: false,
-      overlay: true,
-      inputOverrides: {},
-      updatedAt: Date.now(),
-    };
-    const next = [item, ...scripts];
-    set({ scripts: next, activeId: item.id, draftCode: item.code, revision: revision + 1 });
-    writeStored(next, item.id);
-  },
-
-  createFromTemplate: (templateId, enableOnChart = false) => {
-    const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
-    if (!tpl) return;
-    const { scripts, revision } = get();
-    const item: SavedScript = {
-      id: makeId(),
-      name: tpl.name,
-      code: tpl.code,
-      enabled: enableOnChart,
-      overlay: tpl.overlay,
-      inputOverrides: {},
-      updatedAt: Date.now(),
-    };
+    const customCount = scripts.filter((s) => !s.builtin).length;
+    const item: SavedScript = { id: makeId(), name: `Script ${customCount + 1}`, code: BLANK_SCRIPT_CODE, enabled: false, overlay: true, builtin: false, inputOverrides: {}, updatedAt: Date.now() };
     const next = [item, ...scripts];
     set({ scripts: next, activeId: item.id, draftCode: item.code, revision: revision + 1 });
     writeStored(next, item.id);
@@ -160,15 +150,10 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
 
   importScript: (name, code) => {
     const { scripts, revision } = get();
-    const cleanName = name.replace(/\.(pine|txt|vs)$/i, '').trim() || `Imported ${scripts.length + 1}`;
+    const cleanName = name.replace(/\.(pine|txt|vs)$/i, '').trim() || `Imported ${scripts.filter((s) => !s.builtin).length + 1}`;
     const item: SavedScript = {
-      id: makeId(),
-      name: cleanName,
-      code,
-      enabled: true,
-      overlay: /overlay\s*=\s*true/i.test(code),
-      inputOverrides: {},
-      updatedAt: Date.now(),
+      id: makeId(), name: cleanName, code, enabled: true, overlay: /overlay\s*=\s*true/i.test(code),
+      builtin: false, inputOverrides: {}, updatedAt: Date.now(),
     };
     const next = [item, ...scripts];
     set({ scripts: next, activeId: item.id, draftCode: item.code, revision: revision + 1 });
@@ -180,12 +165,8 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
     const src = scripts.find((s) => s.id === id);
     if (!src) return;
     const copy: SavedScript = {
-      ...src,
-      id: makeId(),
-      name: `${src.name} (copy)`,
-      enabled: false,
-      inputOverrides: { ...src.inputOverrides },
-      updatedAt: Date.now(),
+      ...src, id: makeId(), name: `${src.name} (copy)`, enabled: false, builtin: false,
+      inputOverrides: { ...src.inputOverrides }, updatedAt: Date.now(),
     };
     const next = [copy, ...scripts];
     set({ scripts: next, activeId: copy.id, draftCode: copy.code, revision: revision + 1 });
@@ -196,6 +177,7 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
     const name = rawName.trim();
     if (!name) return;
     const { scripts, activeId } = get();
+    if (scripts.find((s) => s.id === id)?.builtin) return;
     const next = scripts.map((s) => (s.id === id ? { ...s, name, updatedAt: Date.now() } : s));
     set({ scripts: next });
     writeStored(next, activeId);
@@ -203,8 +185,9 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
 
   deleteScript: (id) => {
     const { scripts, activeId, revision, diagnostics } = get();
+    if (scripts.find((s) => s.id === id)?.builtin) return;
     const filtered = scripts.filter((s) => s.id !== id);
-    const next = filtered.length > 0 ? filtered : defaultScripts();
+    const next = filtered.length > 0 ? filtered : buildBuiltinScripts();
     const nextActive = activeId === id ? next[0].id : activeId;
     const nextDraft = next.find((s) => s.id === nextActive)?.code ?? BLANK_SCRIPT_CODE;
     const nextDiag = { ...diagnostics };
@@ -218,6 +201,13 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
     const next = scripts.map((s) =>
       s.id === scriptId ? { ...s, inputOverrides: { ...s.inputOverrides, [inputId]: value }, updatedAt: Date.now() } : s,
     );
+    set({ scripts: next, revision: revision + 1 });
+    writeStored(next, activeId);
+  },
+
+  setInputOverridesBatch: (scriptId, overrides) => {
+    const { scripts, activeId, revision } = get();
+    const next = scripts.map((s) => (s.id === scriptId ? { ...s, inputOverrides: { ...overrides }, updatedAt: Date.now() } : s));
     set({ scripts: next, revision: revision + 1 });
     writeStored(next, activeId);
   },

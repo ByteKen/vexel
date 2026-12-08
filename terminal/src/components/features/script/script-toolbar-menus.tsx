@@ -40,6 +40,7 @@ export function ScriptSwitcherMenu({
 }: ScriptSwitcherMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = usePopoverDismiss(open, () => setOpen(false));
+  const userScripts = scripts.filter((s) => !s.builtin);
 
   return (
     <div ref={ref} className="relative shrink-0">
@@ -58,34 +59,38 @@ export function ScriptSwitcherMenu({
 
       {open && (
         <div className="absolute left-0 top-[26px] z-40 w-[236px] overflow-hidden rounded-[5px] border border-line-focus bg-elevated shadow-[0_12px_28px_rgba(0,0,0,0.85)]">
-          <div className="max-h-[176px] overflow-y-auto p-1 space-y-0.5">
-            {scripts.map((scr) => {
-              const diag = diagnostics[scr.id];
-              const isCur = scr.id === activeId;
-              return (
-                <button
-                  key={scr.id}
-                  type="button"
-                  onClick={() => { onSelect(scr.id); setOpen(false); }}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-[3px] px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer',
-                    isCur ? 'bg-hover text-ink' : 'text-ink-secondary hover:bg-hover/60 hover:text-ink',
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', scr.enabled ? 'bg-accent-bright' : 'bg-zinc-700')} />
-                    <span className="truncate font-medium">{scr.name}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    {diag?.isStrategy && (
-                      <span className="rounded-[2px] border border-amber-500/40 bg-amber-500/12 px-1 font-num text-[8px] font-semibold text-amber-300">SIM</span>
+          <div className="max-h-[196px] overflow-y-auto p-1 space-y-0.5">
+            {userScripts.length === 0 ? (
+              <div className="px-2 py-2.5 text-center text-[10.5px] text-ink-muted">No custom scripts yet</div>
+            ) : (
+              userScripts.map((scr) => {
+                const diag = diagnostics[scr.id];
+                const isCur = scr.id === activeId;
+                return (
+                  <button
+                    key={scr.id}
+                    type="button"
+                    onClick={() => { onSelect(scr.id); setOpen(false); }}
+                    className={cn(
+                      'flex w-full items-center justify-between gap-2 rounded-[3px] px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer',
+                      isCur ? 'bg-hover text-ink' : 'text-ink-secondary hover:bg-hover/60 hover:text-ink',
                     )}
-                    <span className="font-num text-[8.5px] uppercase text-ink-muted">{scr.overlay ? 'OV' : 'PN'}</span>
-                    {isCur && <Check className="h-2.5 w-2.5 text-ink" />}
-                  </span>
-                </button>
-              );
-            })}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', scr.enabled ? 'bg-accent-bright' : 'bg-zinc-700')} />
+                      <span className="truncate font-medium">{scr.name}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1">
+                      {diag?.isStrategy && (
+                        <span className="rounded-[2px] border border-amber-500/40 bg-amber-500/12 px-1 font-num text-[8px] font-semibold text-amber-300">SIM</span>
+                      )}
+                      <span className="font-num text-[8.5px] uppercase text-ink-muted">{scr.overlay ? 'OV' : 'PN'}</span>
+                      {isCur && <Check className="h-2.5 w-2.5 text-ink" />}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
           <button
             type="button"
@@ -178,15 +183,19 @@ export function ScriptOverflowMenu({
             <Copy className="h-3 w-3" />
             <span>Duplicate</span>
           </button>
-          <div className="my-1 h-px bg-line" />
-          <button
-            type="button"
-            onClick={() => { onDelete(active.id); setOpen(false); }}
-            className="flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-ink-secondary hover:bg-bear/15 hover:text-bear-bright cursor-pointer"
-          >
-            <Trash2 className="h-3 w-3" />
-            <span>Delete script</span>
-          </button>
+          {!active.builtin && (
+            <>
+              <div className="my-1 h-px bg-line" />
+              <button
+                type="button"
+                onClick={() => { onDelete(active.id); setOpen(false); }}
+                className="flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-ink-secondary hover:bg-bear/15 hover:text-bear-bright cursor-pointer"
+              >
+                <Trash2 className="h-3 w-3" />
+                <span>Delete script</span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

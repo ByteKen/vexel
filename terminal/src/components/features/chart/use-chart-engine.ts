@@ -4,20 +4,17 @@ import { buildChartOptions, buildTimeFormatOptions, CHART_THEME } from '@/consta
 import { getSymbolSpec } from '@/constants/symbols';
 import { getMarketDataset, subscribeMarketDataset } from '@/hooks/use-market-stream';
 import { futureBarCount, getBrokerOffsetSec, subscribeBrokerOffset } from '@/lib/market/chart-time-utils';
+import { isVisibleOnTimeframe } from '@/lib/market/indicator-settings-utils';
 import { barTimeMatchesTimeframe, timeframeSeconds } from '@/lib/market/market-series-utils';
 import { tickBus } from '@/lib/market/tick-bus';
 import { loadChartViewport } from '@/lib/persistence/chart-state-storage';
 import { resolveTimezoneOffsetMin, useChartAppearanceStore } from '@/stores/chart-appearance-state';
+import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
-import {
-  advanceFutureWhitespaceTail, createFutureWhitespaceSeries,
-  restoreChartViewport, setFutureWhitespaceTail,
-} from './chart-viewport-utils';
+import { advanceFutureWhitespaceTail, createFutureWhitespaceSeries, restoreChartViewport, setFutureWhitespaceTail } from './chart-viewport-utils';
 import { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
-import {
-  attachVolumeSubPane, buildVolumeSeriesPoints, isVolumeRising,
-  mt5VolumeBarColor, VolumeLabelPrimitive,
-} from './primitives/volume-label-primitive';
+import { attachVolumeSubPane, buildVolumeSeriesPoints, isVolumeRising, mt5VolumeBarColor, VolumeLabelPrimitive } from './primitives/volume-label-primitive';
+import { useBuiltinIndicatorSync } from './use-builtin-indicator-sync';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import type { DatasetUpdateMeta } from '@/lib/market/market-history-cache';
 import type { MarketDataset } from '@/lib/market/market-series-utils';
@@ -143,20 +140,27 @@ export function useChartEngine({
     });
   }, [handles.chart, handles.candleSeries, precision]);
 
-  // Mount / unmount dedicated MT5-style lower Volumes sub-pane (pane index 1)
+  const volumePaneActive = useIndicatorSettingsStore(
+    (s) => showVolume && isVisibleOnTimeframe(s.volume.visibility, timeframe),
+  );
+
   useEffect(() => {
     const { chart } = handles;
     if (!chart) return;
-    if (!showVolume) {
+    if (!volumePaneActive) {
       chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.14, bottom: 0.12 } });
       return;
     }
     const ds = getMarketDataset(activeKeyRef.current.symbol, activeKeyRef.current.timeframe);
-    const sub = attachVolumeSubPane(chart, CHART_THEME.axisBorder, ds.bars);
+    const v = useIndicatorSettingsStore.getState().volume;
+    const sub = attachVolumeSubPane(chart, CHART_THEME.axisBorder, ds.bars, {
+      upColor: v.upColor, downColor: v.downColor, visible: !v.hidden,
+      lastValueVisible: !v.hidden && v.priceScaleLabel, showValue: v.statusLineValue,
+    });
     volumeSeriesRef.current = sub.series;
     volumeLabelRef.current = sub.label;
     return () => { sub.dispose(); volumeSeriesRef.current = null; volumeLabelRef.current = null; };
-  }, [handles, showVolume]);
+  }, [handles, volumePaneActive]);
 
   useEffect(() => {
     const { chart, candleSeries, primitive } = handles;
@@ -188,10 +192,9 @@ export function useChartEngine({
       if (!isPrepend || (last?.time ?? 0) !== prevLastTime) {
         lastFutureTimeRef.current = setFutureWhitespaceTail(futureSeriesRef.current, last?.time ?? 0, stepSec, fCount);
       }
-      volumeSeriesRef.current?.setData(buildVolumeSeriesPoints(ds.bars).map((p) => ({ ...p, time: p.time as UTCTimestamp })));
+      const vc = useIndicatorSettingsStore.getState().volume;
+      volumeSeriesRef.current?.setData(buildVolumeSeriesPoints(ds.bars, vc.upColor, vc.downColor).map((p) => ({ ...p, time: p.time as UTCTimestamp })));
       volumeLabelRef.current?.setReadout(last ? last.volume : null, last ? isVolumeRising(last.volume, prevVol) : true);
-      emaSeriesRef.current?.setData(ds.ema21.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
-      vwapSeriesRef.current?.setData(ds.vwap.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
       primitive.updateState({ spec: getSymbolSpec(symbol), stepSec, getBars: () => getMarketDataset(symbol, timeframe).bars });
       setHasBars(ds.bars.length > 0);
       if (ds.bars.length > 0) {
@@ -227,10 +230,9 @@ export function useChartEngine({
       if (isNewBar) {
         lastFutureTimeRef.current = advanceFutureWhitespaceTail(futureSeriesRef.current, b.time, lastFutureTimeRef.current, stepSec, fCount);
       }
-      volumeSeriesRef.current?.update({ time: b.time as UTCTimestamp, value: b.volume, color: mt5VolumeBarColor(b.volume, prevVol) });
+      const vc = useIndicatorSettingsStore.getState().volume;
+      volumeSeriesRef.current?.update({ time: b.time as UTCTimestamp, value: b.volume, color: mt5VolumeBarColor(b.volume, prevVol, vc.upColor, vc.downColor) });
       if (!hoveringRef.current) volumeLabelRef.current?.setReadout(b.volume, isVolumeRising(b.volume, prevVol));
-      emaSeriesRef.current?.update({ time: b.time as UTCTimestamp, value: quote.ema21 });
-      vwapSeriesRef.current?.update({ time: b.time as UTCTimestamp, value: quote.vwap });
       primitive.requestRedraw();
       setHasBars((prev) => (prev ? prev : true));
     });
@@ -238,8 +240,10 @@ export function useChartEngine({
     return () => { cancelRestore?.(); unsubDs(); unsubTick(); };
   }, [handles, symbol, timeframe]);
 
-  useEffect(() => { emaSeriesRef.current?.applyOptions({ visible: showEma }); }, [showEma, handles.candleSeries]);
-  useEffect(() => { vwapSeriesRef.current?.applyOptions({ visible: showVwap }); }, [showVwap, handles.candleSeries]);
+  useBuiltinIndicatorSync({
+    emaSeries: emaSeriesRef.current, vwapSeries: vwapSeriesRef.current,
+    volumeSeriesRef, volumeLabelRef, volumePaneActive, symbol, timeframe, precision, showEma, showVwap,
+  });
 
   return { ...handles, hasBars };
 }
