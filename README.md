@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./engine/icons/128x128.png" alt="Vexel logo" width="96" />
+  <img src="./docs/vexel.png" alt="Vexel logo" width="96" />
   <h1>Vexel</h1>
 </div>
 <p align="center">
@@ -17,12 +17,16 @@
   <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
 </p>
 
+<p align="center">
+  <img src="./docs/preview.png" alt="Vexel desktop charting and MetaTrader 5 execution terminal" width="100%" />
+</p>
+
 ## About
 
 Vexel is a free, open-source charting and trading app for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a clean, distraction-free dark workspace connected straight to your own MT5 terminal — fast, minimal, and private.
 
 > [!NOTE]
-> **Your data stays on your computer.** No accounts, no subscriptions, and no tracking. Broker passwords are saved in your operating system's built-in password vault, and your drawings, trade history, and journal stay local. Vexel only goes online to load fonts (Google Fonts) and check GitHub for updates.
+> **Your data stays on your computer.** No accounts, no subscriptions, and no tracking. Broker passwords are saved in your operating system's built-in password vault, and your drawings, trade history, and journal stay local. Vexel only goes online to load fonts (Google Fonts), optional symbol icons (jsDelivr), and check GitHub for updates.
 
 ## Features
 
@@ -90,8 +94,6 @@ npm install
 npm run tauri:dev                                        # Run desktop app in dev mode
 npm run tauri:build                                      # Build native installer for current OS
 npm run typecheck                                        # TypeScript check
-npm test                                                 # Run frontend unit tests (Vitest)
-npm run test:scripts                                     # Run release script tests
 cargo test --manifest-path engine/Cargo.toml --locked    # Run Rust engine unit tests
 ```
 
@@ -110,9 +112,9 @@ Point your local MCP client (Claude Desktop, Cursor, Antigravity, Gemini CLI) to
 ```text
 vexel/
 ├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.46)
+├── docs/      # Documentation & preview screenshots
 ├── engine/    # Rust Tauri v2 desktop backend (MT5 bridge, SQLite, MCP/WS, OS adapters)
-├── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI
-└── tests/     # Dedicated test suite (tests/terminal & tests/scripts; Rust tests in engine/tests)
+└── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI
 ```
 
 </details>
