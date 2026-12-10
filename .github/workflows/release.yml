@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -54,7 +54,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Verify precompiled MT5 bridge EA exists
         shell: bash
@@ -82,18 +82,18 @@ jobs:
             patchelf
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
 
       - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.rust_target }}
 
       - name: Cache Cargo artifacts
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: engine -> target
           key: ${{ matrix.id }}
@@ -107,7 +107,7 @@ jobs:
         run: |
           npm run typecheck
           if [ -d tests ]; then
-            npm test
+            npm test && npm run test:scripts
           fi
 
       - name: Run Rust engine unit tests
@@ -121,13 +121,17 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPIMAGE_EXTRACT_AND_RUN: '1'
           MACOSX_DEPLOYMENT_TARGET: '11.0'
+          REF_FULL: ${{ github.ref }}
         run: |
           ARGS=(--target "${{ matrix.rust_target }}" --bundles "${{ matrix.bundles }}")
           if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
             echo "TAURI_SIGNING_PRIVATE_KEY detected — building signed in-app updater artifacts."
             npm run tauri:build -- --config tauri.updater.conf.json "${ARGS[@]}"
+          elif [[ "$REF_FULL" == refs/tags/v* ]]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY secret is required for tagged releases (cannot publish unsigned release without latest.json)."
+            exit 1
           else
-            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is unset — building without updater signatures."
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is unset — building unsigned dry-run artifacts."
             npm run tauri:build -- "${ARGS[@]}"
           fi
 
@@ -150,7 +154,7 @@ jobs:
             --out-dir staged-assets
 
       - name: Upload platform artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vexel-${{ matrix.id }}
           path: staged-assets/*
@@ -161,20 +165,22 @@ jobs:
     needs: build
     if: always() && (needs.build.result == 'success')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
 
       - name: Download all platform artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: vexel-*
           path: downloaded-artifacts
@@ -208,7 +214,7 @@ jobs:
           ls -lh release-assets
 
       - name: Upload combined release bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vexel-release-bundle
           path: release-assets/*
