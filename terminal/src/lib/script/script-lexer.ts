@@ -1,17 +1,10 @@
 import { ScriptFailure } from './script.types';
 
 export type TokenKind =
-  | 'number'
-  | 'string'
-  | 'color'
-  | 'ident'
-  | 'kw'
-  | 'op'
-  | 'punct'
-  | 'newline'
-  | 'indent'
-  | 'dedent'
-  | 'eof';
+  | 'number' | 'string' | 'color' | 'ident' | 'kw' | 'op' | 'punct'
+  | 'newline' | 'indent' | 'dedent' | 'eof';
+
+export const MAX_SCRIPT_SOURCE_BYTES = 256 * 1024;
 
 export interface Token {
   kind: TokenKind;
@@ -65,6 +58,9 @@ function measureIndent(lineText: string): { spaces: number; firstIdx: number } {
  * bracket-depth line continuation.
  */
 export function tokenizeScript(source: string): Token[] {
+  if (source.length > MAX_SCRIPT_SOURCE_BYTES) {
+    throw new ScriptFailure(`Script exceeds maximum size (${MAX_SCRIPT_SOURCE_BYTES / 1024} KiB)`, 1, 1);
+  }
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const tokens: Token[] = [];
   const indentStack = [0];

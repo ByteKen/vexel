@@ -12,6 +12,22 @@ fn norm_symbol(symbol: &str) -> String {
     symbol.trim().to_ascii_uppercase()
 }
 
+pub(crate) fn sanitize_filename_segment(raw: &str) -> Option<String> {
+    let mut mapped: String = raw
+        .trim()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' })
+        .collect();
+    while mapped.contains("..") {
+        mapped = mapped.replace("..", "_");
+    }
+    let trimmed = mapped.trim_matches(|c| c == '.' || c == '_');
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        return None;
+    }
+    Some(trimmed.chars().take(64).collect())
+}
+
 #[derive(Default)]
 pub struct SnapshotStore {
     by_symbol: Mutex<HashMap<String, SnapshotMeta>>,
@@ -51,8 +67,11 @@ impl SnapshotStore {
         let raw = base64_decode(b64)
             .ok_or_else(|| ApiError::new("INVALID_PNG_B64", "Invalid base64 PNG snapshot."))?;
         let saved_path = self.dir.lock().ok().and_then(|d| d.clone()).and_then(|dir| {
+            let safe_sym = sanitize_filename_segment(&symbol)?;
+            let safe_tf = sanitize_filename_segment(&timeframe)?;
             let _ = std::fs::create_dir_all(&dir);
-            let p = dir.join(format!("vexel_{symbol}_{timeframe}.png"));
+            let p = dir.join(format!("vexel_{safe_sym}_{safe_tf}.png"));
+            if p.parent() != Some(dir.as_path()) { return None; }
             std::fs::write(&p, &raw).ok().map(|_| p.to_string_lossy().into_owned())
         });
         let key = norm_symbol(&symbol);
@@ -150,5 +169,16 @@ mod tests {
             .await
             .expect_err("must reject GOLD live capture when BTCUSD was requested");
         assert_eq!(err2.code, "SNAPSHOT_SYMBOL_MISMATCH");
+    }
+
+    #[test]
+    fn sanitizes_snapshot_filename_segments_against_path_traversal() {
+        assert_eq!(sanitize_filename_segment("EUR/USD").as_deref(), Some("EUR_USD"));
+        assert_eq!(sanitize_filename_segment("GOLD.pro").as_deref(), Some("GOLD.pro"));
+        assert_eq!(sanitize_filename_segment("../etc/passwd").as_deref(), Some("etc_passwd"));
+        assert_eq!(sanitize_filename_segment("..\\..\\evil").as_deref(), Some("evil"));
+        assert_eq!(sanitize_filename_segment(".."), None);
+        assert_eq!(sanitize_filename_segment("///"), None);
+        assert_eq!(sanitize_filename_segment(""), None);
     }
 }

@@ -80,7 +80,10 @@ export function evalBinaryNum(op: string, l: ScriptRuntimeVal, r: ScriptRuntimeV
 
 export function resolveMemberAccess(dc: DispatchContext, obj: AstExpr, prop: string, loc: SrcLoc): ScriptRuntimeVal {
   if (obj.kind === 'ident') {
-    if (NAMESPACE_CONSTANTS[obj.name] && prop in NAMESPACE_CONSTANTS[obj.name]) return NAMESPACE_CONSTANTS[obj.name][prop];
+    if (Object.prototype.hasOwnProperty.call(NAMESPACE_CONSTANTS, obj.name)) {
+      const nsTable = NAMESPACE_CONSTANTS[obj.name];
+      if (Object.prototype.hasOwnProperty.call(nsTable, prop)) return nsTable[prop];
+    }
     if (obj.name === 'syminfo') {
       if (prop === 'ticker' || prop === 'tickerid' || prop === 'root') return dc.symbol;
       return prop === 'mintick' ? dc.mintick : '';

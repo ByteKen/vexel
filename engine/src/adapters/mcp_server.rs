@@ -2,7 +2,9 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tokio::net::{TcpListener, TcpStream};
 use crate::adapters::agent_hub::AgentHub;
-use crate::adapters::mcp_http::{read_http_request, write_http};
+use crate::adapters::mcp_http::{
+    is_allowed_host, is_allowed_origin, read_http_request, write_http,
+};
 use crate::adapters::mcp_tools::{handle_tool_call, tool_definitions};
 use crate::adapters::mt5_bridge::Mt5BridgeServer;
 use crate::adapters::mtf_cache::ensure_mtf_warm;
@@ -42,7 +44,7 @@ pub async fn build_warm_context_json(
     }
     ensure_mtf_warm(&deps.hub, &deps.bridge, &eff_sym, &targets).await;
 
-    let drawings = deps.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
+    let drawings = deps.repo.load_drawings().unwrap_or_default();
     let stats = deps.bridge.stats();
     let digits = deps.bridge.symbol_digits(&eff_sym);
     let snap = deps.hub.build_context_json(
@@ -107,36 +109,44 @@ fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
 
 async fn handle_http_conn(mut stream: TcpStream, deps: Arc<McpDeps>) {
     let Some(req) = read_http_request(&mut stream).await else { return; };
+    if !is_allowed_host(req.host.as_deref()) || !is_allowed_origin(req.origin.as_deref()) {
+        write_http(
+            &mut stream, "403 Forbidden", "application/json", "", None,
+            r#"{"error":true,"code":"FORBIDDEN_ORIGIN","message":"Cross-origin or non-loopback requests are rejected."}"#,
+        ).await;
+        return;
+    }
+    let cors_origin = req.origin.as_deref().filter(|s| !s.trim().is_empty());
     match (req.method.as_str(), req.path.as_str()) {
-        ("OPTIONS", _) | ("DELETE", "/mcp" | "/") => write_http(&mut stream, "204 No Content", "application/json", "", "").await,
-        ("HEAD", "/mcp" | "/" | "/health") => write_http(&mut stream, "200 OK", "application/json", "", "").await,
+        ("OPTIONS", _) | ("DELETE", "/mcp" | "/") => write_http(&mut stream, "204 No Content", "application/json", "", cors_origin, "").await,
+        ("HEAD", "/mcp" | "/" | "/health") => write_http(&mut stream, "200 OK", "application/json", "", cors_origin, "").await,
         ("GET", "/health") => {
             let body = json!({ "status": "ok", "server": "vexel-mcp", "version": "2.0.0", "mt5Connected": deps.bridge.is_connected(), "executionMode": "READ_ONLY_GHOST_ONLY" }).to_string();
-            write_http(&mut stream, "200 OK", "application/json", "", &body).await;
+            write_http(&mut stream, "200 OK", "application/json", "", cors_origin, &body).await;
         }
         ("GET", "/context") => {
             let sym = query_param(&req.query, "symbol");
             let tf = query_param(&req.query, "timeframe");
             let schema_ov = ContextSchemaVersion::parse_opt(query_param(&req.query, "schema").or_else(|| query_param(&req.query, "schemaVersion")));
             let (snap, _) = build_warm_context_json(&deps, sym, tf, None, schema_ov).await;
-            write_http(&mut stream, "200 OK", "application/json", "", &serde_json::to_string(&snap).unwrap_or_default()).await;
+            write_http(&mut stream, "200 OK", "application/json", "", cors_origin, &serde_json::to_string(&snap).unwrap_or_default()).await;
         }
         ("GET", "/mcp" | "/") => {
-            write_http(&mut stream, "405 Method Not Allowed", "application/json", "Allow: POST, DELETE, OPTIONS\r\n", r#"{"error":true,"code":"SSE_NOT_SUPPORTED","message":"Send JSON-RPC 2.0 via POST /mcp"}"#).await;
+            write_http(&mut stream, "405 Method Not Allowed", "application/json", "Allow: POST, DELETE, OPTIONS\r\n", cors_origin, r#"{"error":true,"code":"SSE_NOT_SUPPORTED","message":"Send JSON-RPC 2.0 via POST /mcp"}"#).await;
         }
         ("POST", "/mcp" | "/") => match dispatch_mcp_json_rpc(&deps, &req.body).await {
             Some(v) => {
                 let payload = v.to_string();
                 let sse_only = req.accept.contains("text/event-stream") && !req.accept.contains("application/json");
                 if sse_only {
-                    write_http(&mut stream, "200 OK", "text/event-stream", "", &format!("event: message\ndata: {payload}\n\n")).await;
+                    write_http(&mut stream, "200 OK", "text/event-stream", "", cors_origin, &format!("event: message\ndata: {payload}\n\n")).await;
                 } else {
-                    write_http(&mut stream, "200 OK", "application/json", "", &payload).await;
+                    write_http(&mut stream, "200 OK", "application/json", "", cors_origin, &payload).await;
                 }
             }
-            None => write_http(&mut stream, "202 Accepted", "application/json", "", "").await,
+            None => write_http(&mut stream, "202 Accepted", "application/json", "", cors_origin, "").await,
         },
-        _ => write_http(&mut stream, "404 Not Found", "application/json", "", r#"{"error":true,"code":"NOT_FOUND","message":"Use POST /mcp, GET /context, or GET /health"}"#).await,
+        _ => write_http(&mut stream, "404 Not Found", "application/json", "", cors_origin, r#"{"error":true,"code":"NOT_FOUND","message":"Use POST /mcp, GET /context, or GET /health"}"#).await,
     }
 }
 

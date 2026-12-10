@@ -1,5 +1,17 @@
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
 use crate::domain::market::ApiError;
+
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
+pub(crate) fn validate_credential_key<'a>(server: &'a str, login: &'a str) -> Result<(&'a str, &'a str), ApiError> {
+    let (srv, usr) = (server.trim(), login.trim());
+    if srv.is_empty() || usr.is_empty() {
+        return Err(ApiError::new("CRED_INVALID_KEY", "Server and MT5 login ID are required."));
+    }
+    if srv.chars().any(char::is_control) || usr.chars().any(char::is_control) {
+        return Err(ApiError::new("CRED_INVALID_KEY", "Server and MT5 login ID cannot contain control characters."));
+    }
+    Ok((srv, usr))
+}
 
 #[cfg(any(target_os = "macos", test))]
 pub(crate) fn encode_hex(bytes: &[u8]) -> String {
@@ -13,7 +25,8 @@ pub(crate) fn encode_hex(bytes: &[u8]) -> String {
 
 #[cfg(any(target_os = "macos", test))]
 pub(crate) fn quote_security_arg(raw: &str) -> String {
-    let escaped = raw.replace('\\', "\\\\").replace('"', "\\\"");
+    let clean: String = raw.chars().filter(|c| !c.is_control()).collect();
+    let escaped = clean.replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{escaped}\"")
 }
 
@@ -22,10 +35,7 @@ pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), Ap
     use std::io::Write;
     use std::process::{Command, Stdio};
 
-    let (srv, usr) = (server.trim(), login.trim());
-    if srv.is_empty() || usr.is_empty() {
-        return Err(ApiError::new("CRED_INVALID_KEY", "Server and MT5 login ID are required."));
-    }
+    let (srv, usr) = validate_credential_key(server, login)?;
     let service = super::win_credentials::target_key(srv, usr);
     let hex_secret = encode_hex(password.as_bytes());
     let line = format!(
@@ -55,10 +65,7 @@ pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), Ap
 
 #[cfg(target_os = "macos")]
 pub fn load_password(server: &str, login: &str) -> Result<Option<String>, ApiError> {
-    let (srv, usr) = (server.trim(), login.trim());
-    if srv.is_empty() || usr.is_empty() {
-        return Ok(None);
-    }
+    let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(None); };
     let service = super::win_credentials::target_key(srv, usr);
     let out = std::process::Command::new("/usr/bin/security")
         .args(["find-generic-password", "-s", &service, "-a", usr, "-w"])
@@ -74,10 +81,7 @@ pub fn load_password(server: &str, login: &str) -> Result<Option<String>, ApiErr
 
 #[cfg(target_os = "macos")]
 pub fn delete_password(server: &str, login: &str) -> Result<(), ApiError> {
-    let (srv, usr) = (server.trim(), login.trim());
-    if srv.is_empty() || usr.is_empty() {
-        return Ok(());
-    }
+    let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(()); };
     let service = super::win_credentials::target_key(srv, usr);
     let _ = std::process::Command::new("/usr/bin/security")
         .args(["delete-generic-password", "-s", &service, "-a", usr])
@@ -90,10 +94,7 @@ pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), Ap
     use std::io::Write;
     use std::process::{Command, Stdio};
 
-    let (srv, usr) = (server.trim(), login.trim());
-    if srv.is_empty() || usr.is_empty() {
-        return Err(ApiError::new("CRED_INVALID_KEY", "Server and MT5 login ID are required."));
-    }
+    let (srv, usr) = validate_credential_key(server, login)?;
     let label = format!("Vexel MT5 ({usr} @ {srv})");
     let mut child = Command::new("secret-tool")
         .args(["store", "--label", &label, "service", "vexel-mt5", "server", srv, "login", usr])
@@ -121,10 +122,7 @@ pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), Ap
 
 #[cfg(target_os = "linux")]
 pub fn load_password(server: &str, login: &str) -> Result<Option<String>, ApiError> {
-    let (srv, usr) = (server.trim(), login.trim());
-    if srv.is_empty() || usr.is_empty() {
-        return Ok(None);
-    }
+    let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(None); };
     let Ok(out) = std::process::Command::new("secret-tool")
         .args(["lookup", "service", "vexel-mt5", "server", srv, "login", usr])
         .output()
@@ -141,10 +139,7 @@ pub fn load_password(server: &str, login: &str) -> Result<Option<String>, ApiErr
 
 #[cfg(target_os = "linux")]
 pub fn delete_password(server: &str, login: &str) -> Result<(), ApiError> {
-    let (srv, usr) = (server.trim(), login.trim());
-    if srv.is_empty() || usr.is_empty() {
-        return Ok(());
-    }
+    let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(()); };
     let _ = std::process::Command::new("secret-tool")
         .args(["clear", "service", "vexel-mt5", "server", srv, "login", usr])
         .output();
@@ -159,5 +154,9 @@ mod tests {
     fn encodes_hex_and_quotes_keychain_args() {
         assert_eq!(encode_hex(b"Ab9!"), "41623921");
         assert_eq!(quote_security_arg("a\"b\\c"), "\"a\\\"b\\\\c\"");
+        assert_eq!(quote_security_arg("ok\nadd-generic-password"), "\"okadd-generic-password\"");
+        assert!(validate_credential_key("Broker-Live", "12345").is_ok());
+        assert!(validate_credential_key("Broker\nEvil", "12345").is_err());
+        assert!(validate_credential_key("Broker", "123\r\n45").is_err());
     }
 }

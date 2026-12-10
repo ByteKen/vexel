@@ -1,10 +1,12 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::Duration;
 
 const DEFAULT_ADDR: &str = "127.0.0.1:47419";
 const HELLO_PREFIX: &str = "VEXEL-HELLO:";
 const IO_TIMEOUT: Duration = Duration::from_millis(1200);
+const PEER_IO_TIMEOUT: Duration = Duration::from_millis(300);
+const MAX_CMD_BYTES: u64 = 64;
 
 pub enum SingleInstanceOutcome {
     Primary(SingleInstanceGuard),
@@ -54,8 +56,8 @@ fn acquire_on(addr: SocketAddr, start_hidden: bool) -> SingleInstanceOutcome {
 }
 
 fn handle_peer<F: Fn()>(mut stream: TcpStream, on_show: &F) {
-    let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
-    let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
+    let _ = stream.set_read_timeout(Some(PEER_IO_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(PEER_IO_TIMEOUT));
     let hello = format!("{}{}\n", HELLO_PREFIX, std::process::id());
     if stream.write_all(hello.as_bytes()).is_err() {
         return;
@@ -63,7 +65,7 @@ fn handle_peer<F: Fn()>(mut stream: TcpStream, on_show: &F) {
     let _ = stream.flush();
 
     let mut line = String::new();
-    let mut reader = BufReader::new(&stream);
+    let mut reader = BufReader::new((&stream).take(MAX_CMD_BYTES));
     if reader.read_line(&mut line).is_err() {
         return;
     }

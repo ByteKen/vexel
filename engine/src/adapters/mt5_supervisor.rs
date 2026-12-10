@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Child;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use crate::adapters::mt5_discovery::{
     discover_mt5_terminals, install_ea_into_terminal, resolve_data_dir, write_ea_transport_preset,
@@ -33,7 +33,8 @@ struct Inner {
 
 pub struct WindowsMt5Supervisor {
     inner: Mutex<Inner>, keep_hidden: Arc<AtomicBool>,
-    job: Option<ManagedProcessJob>, pid_file: Option<PathBuf>,
+    job: Option<ManagedProcessJob>, state_dir: Option<PathBuf>,
+    pid_file: Option<PathBuf>, ini_seq: AtomicU64,
 }
 
 impl Inner {
@@ -51,19 +52,17 @@ impl Default for WindowsMt5Supervisor {
 }
 
 impl WindowsMt5Supervisor {
-    pub fn with_state_dir(app_dir: PathBuf) -> Self { Self::build(Some(pid_marker_path(&app_dir))) }
+    pub fn with_state_dir(app_dir: PathBuf) -> Self { Self::build(Some(app_dir)) }
 
-    fn build(pid_file: Option<PathBuf>) -> Self {
+    fn build(state_dir: Option<PathBuf>) -> Self {
+        let pid_file = state_dir.as_deref().map(pid_marker_path);
         let job = ManagedProcessJob::new();
         let adopted_pid = pid_file.as_deref().and_then(|marker| {
             let pid = read_pid_marker(marker)?;
             if is_process_alive(pid) && has_mt5_window_for_pid(pid) {
                 if let Some(ref j) = job { let _ = j.assign_pid(pid); }
                 Some(pid)
-            } else {
-                clear_pid_marker(marker);
-                None
-            }
+            } else { clear_pid_marker(marker); None }
         });
         Self {
             inner: Mutex::new(Inner {
@@ -72,8 +71,14 @@ impl WindowsMt5Supervisor {
                 log_cursor: LogCursor::default(), temp_ini_path: None, passwordless_ini: None,
                 password_stripped: true, last_error: None,
             }),
-            keep_hidden: Arc::new(AtomicBool::new(true)), job, pid_file,
+            keep_hidden: Arc::new(AtomicBool::new(true)), job, state_dir, pid_file, ini_seq: AtomicU64::new(0),
         }
+    }
+
+    fn next_startup_ini_path(&self) -> PathBuf {
+        let dir = self.state_dir.as_deref().map(|d| { let _ = std::fs::create_dir_all(d); d.to_path_buf() }).unwrap_or_else(std::env::temp_dir);
+        let seq = self.ini_seq.fetch_add(1, Ordering::Relaxed) + 1;
+        dir.join(format!("vexel_mt5_{}_{seq}.ini", std::process::id()))
     }
 
     fn bind_managed_pid(&self, pid: u32) {
@@ -148,7 +153,7 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
         let log_cursor = data_dir.as_ref().map(|d| capture_log_cursor(d)).unwrap_or_default();
         let safe_ini = build_startup_ini(launch_profile, None, "EURUSD", "M15", preset_name.as_deref())?;
         let boot_ini = build_startup_ini(launch_profile, password, "EURUSD", "M15", preset_name.as_deref())?;
-        let ini_path = std::env::temp_dir().join(format!("vexel_mt5_{}.ini", std::process::id()));
+        let ini_path = self.next_startup_ini_path();
         write_private_ini(&ini_path, boot_ini.as_bytes())?;
         let mut cmd = crate::adapters::mt5_wine::build_mt5_launch_command(exe, &ini_path, launch_profile.isolated_portable)
             .inspect_err(|_| delete_ini(&ini_path))?;
@@ -176,9 +181,10 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
         }
 
         let mut g = self.inner.lock().map_err(|_| ApiError::new("SUPERVISOR_LOCK_ERROR", "Lock poisoned."))?;
+        if let Some(old_ini) = g.temp_ini_path.replace(ini_path) { delete_ini(&old_ini); }
         g.child = Some(child); g.managed_pid = Some(pid); g.launched_by_vexel = true;
         g.terminal_path = Some(profile.terminal_path.clone()); g.data_dir = data_dir;
-        g.log_cursor = log_cursor; g.temp_ini_path = Some(ini_path); g.passwordless_ini = Some(safe_ini);
+        g.log_cursor = log_cursor; g.passwordless_ini = Some(safe_ini);
         g.password_stripped = !has_pwd; g.state = SupervisorState::WaitingHandshake; g.last_error = None;
         Ok(g.snapshot())
     }
@@ -218,27 +224,14 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
         };
         if owned || pid.is_some() { close_mt5_graceful_then_kill(pid); }
         if let Some(ref marker) = self.pid_file { clear_pid_marker(marker); }
-        if let Some(mut c) = child {
-            if matches!(c.try_wait(), Ok(None)) { let _ = c.kill(); }
-            let _ = c.wait();
-        }
+        if let Some(mut c) = child { if matches!(c.try_wait(), Ok(None)) { let _ = c.kill(); } let _ = c.wait(); }
         if let Some(ref d) = data_dir { let _ = prune_startup_bridge_charts(d, "EURUSD", 15); }
         Ok(())
     }
 
-    fn stop_if_managed(&self) {
-        if self.inner.lock().map(|g| g.launched_by_vexel).unwrap_or(false) { let _ = self.stop_managed(); }
-    }
-
-    fn show_window(&self) -> Result<bool, ApiError> {
-        self.keep_hidden.store(false, Ordering::Relaxed);
-        Ok(set_mt5_windows_state(self.inner.lock().ok().and_then(|g| g.managed_pid), true))
-    }
-
-    fn minimize_window(&self) -> Result<bool, ApiError> {
-        self.keep_hidden.store(true, Ordering::Relaxed);
-        Ok(set_mt5_windows_state(self.inner.lock().ok().and_then(|g| g.managed_pid), false))
-    }
+    fn stop_if_managed(&self) { if self.inner.lock().map(|g| g.launched_by_vexel).unwrap_or(false) { let _ = self.stop_managed(); } }
+    fn show_window(&self) -> Result<bool, ApiError> { self.keep_hidden.store(false, Ordering::Relaxed); Ok(set_mt5_windows_state(self.inner.lock().ok().and_then(|g| g.managed_pid), true)) }
+    fn minimize_window(&self) -> Result<bool, ApiError> { self.keep_hidden.store(true, Ordering::Relaxed); Ok(set_mt5_windows_state(self.inner.lock().ok().and_then(|g| g.managed_pid), false)) }
 
     fn status(&self) -> SupervisorStatus {
         self.inner.lock().map(|g| g.snapshot()).unwrap_or_else(|_| SupervisorStatus {

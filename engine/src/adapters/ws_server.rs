@@ -2,23 +2,37 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use crate::adapters::mcp_http::{
+    extract_http_header, is_allowed_host, is_allowed_origin, HTTP_IO_TIMEOUT,
+};
 use crate::adapters::mcp_server::{build_warm_context_json, McpDeps};
 use crate::adapters::ws_codec::{compute_ws_accept_key, encode_ws_frame, read_ws_frame, WsFrame};
 use crate::domain::context_v2::ContextSchemaVersion;
 use crate::domain::structure::DEFAULT_WS_ADDR;
 
+async fn read_ws_handshake(stream: &mut TcpStream) -> Option<String> {
+    let mut buf = Vec::with_capacity(1024);
+    let mut tmp = [0u8; 1024];
+    loop {
+        let n = stream.read(&mut tmp).await.ok()?;
+        if n == 0 { return None; }
+        buf.extend_from_slice(&tmp[..n]);
+        if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+            return Some(String::from_utf8_lossy(&buf).into_owned());
+        }
+        if buf.len() > 8192 { return None; }
+    }
+}
+
 async fn handle_ws_client(mut stream: TcpStream, deps: Arc<McpDeps>) {
-    let mut buf = [0u8; 4096];
-    let n = match stream.read(&mut buf).await {
-        Ok(n) if n > 0 => n,
-        _ => return,
+    let Ok(Some(req)) = tokio::time::timeout(HTTP_IO_TIMEOUT, read_ws_handshake(&mut stream)).await else {
+        return;
     };
-    let req = String::from_utf8_lossy(&buf[..n]);
-    let key = req.lines().find_map(|line| {
-        let (k, v) = line.split_once(':')?;
-        k.eq_ignore_ascii_case("sec-websocket-key").then(|| v.trim().to_string())
-    });
-    let Some(client_key) = key else {
+    if !is_allowed_host(extract_http_header(&req, "host")) || !is_allowed_origin(extract_http_header(&req, "origin")) {
+        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n").await;
+        return;
+    }
+    let Some(client_key) = extract_http_header(&req, "sec-websocket-key").map(str::to_string) else {
         let _ = stream.write_all(b"HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n").await;
         return;
     };
