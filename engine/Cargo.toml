@@ -1,6 +1,6 @@
 [package]
 name = "vexel"
-version = "0.2.1"
+version = "0.2.2"
 description = "Vexel — Low-latency MT5 charting and execution terminal"
 license = "GPL-3.0-only"
 edition = "2021"
