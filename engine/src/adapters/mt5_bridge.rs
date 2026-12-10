@@ -22,32 +22,18 @@ pub enum OrderReply {
 
 #[derive(Default)]
 struct SessionState {
-    connected: bool,
-    transport: String,
-    ea_version: Option<String>,
-    login: String,
-    server: String,
-    outbound_tx: Option<mpsc::UnboundedSender<String>>,
-    last_rx: Option<Instant>,
-    rtt: RttTracker,
-    last_account: Option<AccountSnapshot>,
-    last_positions: Vec<Position>,
-    last_orders: Vec<PendingOrder>,
-    last_deals: Vec<TradeHistoryRecord>,
-    last_symbols: BrokerSymbolsCatalog,
+    session_id: u64, connected: bool, transport: String, ea_version: Option<String>,
+    login: String, server: String, outbound_tx: Option<mpsc::UnboundedSender<String>>,
+    last_rx: Option<Instant>, rtt: RttTracker, last_account: Option<AccountSnapshot>,
+    last_positions: Vec<Position>, last_orders: Vec<PendingOrder>,
+    last_deals: Vec<TradeHistoryRecord>, last_symbols: BrokerSymbolsCatalog,
 }
 
 #[derive(Debug, Clone)]
 pub struct LiveBridgeStats {
-    pub connected: bool,
-    pub transport: String,
-    pub ea_version: Option<String>,
-    pub login: String,
-    pub server: String,
-    pub rtt_ms: f64,
-    pub p99_rtt_ms: f64,
-    pub recent_rtts: Vec<f64>,
-    pub ticks_per_sec: u32,
+    pub connected: bool, pub transport: String, pub ea_version: Option<String>,
+    pub login: String, pub server: String, pub rtt_ms: f64, pub p99_rtt_ms: f64,
+    pub recent_rtts: Vec<f64>, pub ticks_per_sec: u32,
 }
 
 #[derive(Default)]
@@ -59,6 +45,7 @@ pub struct Mt5BridgeServer {
     pending_calendar: Mutex<HashMap<String, oneshot::Sender<Vec<EconomicCalendarEvent>>>>,
     pending_pings: Mutex<HashMap<u64, Instant>>,
     seq: AtomicU64,
+    session_seq: AtomicU64,
     ticks_window: AtomicU32,
     ticks_per_sec: AtomicU32,
     sink: Mutex<Option<EventSink>>,
@@ -78,19 +65,39 @@ impl Mt5BridgeServer {
         if let Ok(g) = self.sink.lock() { if let Some(sink) = g.as_ref() { sink(event, payload); } }
     }
 
-    pub fn attach_session(&self, transport: &str, tx: mpsc::UnboundedSender<String>) {
-        if let Ok(mut g) = self.state.lock() {
-            g.connected = true; g.transport = transport.to_string(); g.outbound_tx = Some(tx); g.last_rx = Some(Instant::now());
-        }
+    pub fn attach_session(&self, transport: &str, tx: mpsc::UnboundedSender<String>) -> u64 {
+        let sid = self.session_seq.fetch_add(1, Ordering::Relaxed) + 1;
+        let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        g.session_id = sid; g.connected = true; g.transport = transport.to_string();
+        g.outbound_tx = Some(tx); g.last_rx = Some(Instant::now());
+        drop(g);
         let _ = self.send_raw(&EaOutboundMsg::Welcome { protocol: BRIDGE_PROTOCOL_VERSION.into(), server_version: env!("CARGO_PKG_VERSION").into() });
+        sid
     }
 
-    pub fn detach_session(&self) {
-        if let Ok(mut g) = self.state.lock() {
+    pub fn detach_session(&self, expected_session_id: Option<u64>) -> bool {
+        {
+            let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(sid) = expected_session_id {
+                if g.session_id != sid { return false; }
+            }
+            if !g.connected && g.outbound_tx.is_none() { return false; }
             g.connected = false; g.outbound_tx = None; g.transport = "none".into();
-            g.last_orders.clear();
-            g.last_symbols = BrokerSymbolsCatalog::default();
+            g.last_orders.clear(); g.last_symbols = BrokerSymbolsCatalog::default();
         }
+        self.clear_pending_and_notify();
+        true
+    }
+
+    pub fn detach_if_stale(&self, max_silence: Duration) -> bool {
+        let stale_sid = {
+            let g = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            (g.connected && g.last_rx.map(|t| t.elapsed() > max_silence).unwrap_or(false)).then_some(g.session_id)
+        };
+        stale_sid.map(|sid| self.detach_session(Some(sid))).unwrap_or(false)
+    }
+
+    fn clear_pending_and_notify(&self) {
         if let Ok(mut p) = self.pending_orders.lock() { p.clear(); }
         if let Ok(mut h) = self.pending_history.lock() { h.clear(); }
         if let Ok(mut s) = self.pending_symbols.lock() { s.clear(); }
@@ -101,9 +108,6 @@ impl Mt5BridgeServer {
     }
 
     pub fn roll_tick_counter(&self) { self.ticks_per_sec.store(self.ticks_window.swap(0, Ordering::Relaxed), Ordering::Relaxed); }
-    pub fn is_stale(&self, max_silence: Duration) -> bool {
-        self.state.lock().map(|g| g.connected && g.last_rx.map(|t| t.elapsed() > max_silence).unwrap_or(false)).unwrap_or(false)
-    }
     pub fn is_connected(&self) -> bool { self.state.lock().map(|g| g.connected).unwrap_or(false) }
     pub fn cached_orders(&self) -> Vec<PendingOrder> { self.state.lock().map(|g| g.last_orders.clone()).unwrap_or_default() }
     pub fn cached_deals(&self) -> Vec<TradeHistoryRecord> { self.state.lock().map(|g| g.last_deals.clone()).unwrap_or_default() }
@@ -118,7 +122,7 @@ impl Mt5BridgeServer {
     }
 
     pub fn stats(&self) -> LiveBridgeStats {
-        let g = self.state.lock().expect("bridge lock");
+        let g = self.state.lock().unwrap_or_else(|e| e.into_inner());
         LiveBridgeStats {
             connected: g.connected,
             transport: if g.transport.is_empty() { "none".into() } else { g.transport.clone() },

@@ -8,37 +8,61 @@ use crate::domain::bridge_protocol::{decode_inbound_frame, DEFAULT_TCP_ADDR};
 #[cfg(windows)]
 use crate::domain::bridge_protocol::DEFAULT_PIPE_NAME;
 
+const MAX_BRIDGE_FRAME_BYTES: usize = 4 * 1024 * 1024;
+
+async fn read_bounded_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>, out: &mut Vec<u8>) -> std::io::Result<bool> {
+    out.clear();
+    loop {
+        let avail = reader.fill_buf().await?;
+        if avail.is_empty() { return Ok(!out.is_empty()); }
+        if let Some(pos) = avail.iter().position(|&b| b == b'\n') {
+            if out.len().saturating_add(pos + 1) > MAX_BRIDGE_FRAME_BYTES {
+                return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "bridge frame exceeds 4 MiB"));
+            }
+            out.extend_from_slice(&avail[..pos]);
+            reader.consume(pos + 1);
+            if out.last() == Some(&b'\r') { out.pop(); }
+            return Ok(true);
+        }
+        let n = avail.len();
+        if out.len().saturating_add(n) > MAX_BRIDGE_FRAME_BYTES {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "bridge frame exceeds 4 MiB"));
+        }
+        out.extend_from_slice(avail);
+        reader.consume(n);
+    }
+}
+
 pub async fn serve_stream<S>(bridge: Arc<Mt5BridgeServer>, transport: &str, stream: S)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let (reader, mut writer) = tokio::io::split(stream);
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-    bridge.attach_session(transport, tx);
+    let session_id = bridge.attach_session(transport, tx);
 
     let write_task = tokio::spawn(async move {
         while let Some(line) = rx.recv().await {
-            if writer.write_all(line.as_bytes()).await.is_err() {
-                break;
-            }
-            if writer.flush().await.is_err() {
+            if writer.write_all(line.as_bytes()).await.is_err() || writer.flush().await.is_err() {
                 break;
             }
         }
     });
 
-    let mut lines = BufReader::new(reader).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
-        if line.trim().is_empty() {
-            continue;
-        }
-        if let Ok(msg) = decode_inbound_frame(&line) {
-            bridge.handle_inbound(msg);
+    let mut buf_reader = BufReader::new(reader);
+    let mut line_buf = Vec::with_capacity(4096);
+    while let Ok(true) = read_bounded_line(&mut buf_reader, &mut line_buf).await {
+        if let Ok(line) = std::str::from_utf8(&line_buf) {
+            if !line.trim().is_empty() {
+                if let Ok(msg) = decode_inbound_frame(line) {
+                    bridge.handle_inbound(msg);
+                }
+            }
         }
     }
 
     write_task.abort();
-    bridge.detach_session();
+    bridge.detach_session(Some(session_id));
 }
 
 pub fn spawn_bridge_listeners(bridge: Arc<Mt5BridgeServer>) {
@@ -124,9 +148,7 @@ pub fn spawn_bridge_listeners(bridge: Arc<Mt5BridgeServer>) {
             secs += 1;
             wd_bridge.roll_tick_counter();
             if wd_bridge.is_connected() {
-                if wd_bridge.is_stale(Duration::from_secs(15)) {
-                    wd_bridge.detach_session();
-                } else if secs % 2 == 0 {
+                if !wd_bridge.detach_if_stale(Duration::from_secs(15)) && secs % 2 == 0 {
                     let _ = wd_bridge.send_ping();
                 }
             }

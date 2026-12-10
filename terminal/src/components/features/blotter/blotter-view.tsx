@@ -31,6 +31,7 @@ export function BlotterView() {
   const height = useWorkspaceStore((s) => s.blotterHeight);
   const tab = useWorkspaceStore((s) => s.blotterTab);
   const positions = useWorkspaceStore((s) => s.positions);
+  const closingPositionIds = useWorkspaceStore((s) => s.closingPositionIds);
   const pendingOrders = useWorkspaceStore((s) => s.pendingOrders);
   const history = useWorkspaceStore((s) => s.history);
   const historyLoadedDays = useWorkspaceStore((s) => s.historyLoadedDays);
@@ -43,6 +44,7 @@ export function BlotterView() {
   const liveEquity = useWorkspaceStore((s) => s.equity);
   const connected = useWorkspaceStore((s) => s.bridge.connected);
   const eaVersion = useWorkspaceStore((s) => s.bridge.eaVersion);
+  const bundledEaVersion = useWorkspaceStore((s) => s.bridge.bundledEaVersion);
   const realizedDayPnl = useWorkspaceStore((s) => s.realizedDayPnl);
   const maxDd = useWorkspaceStore((s) => s.maxDailyDrawdownPct);
   const setTab = useWorkspaceStore((s) => s.setBlotterTab);
@@ -182,6 +184,7 @@ export function BlotterView() {
           {tab === 'positions' && (
             <PositionsTableView
               positions={positions}
+              closingIds={closingPositionIds}
               onBe={moveToBe}
               onHalf={(id) => closeByFraction(id, 0.5)}
               onClose={(id) => closeByFraction(id, 1)}
@@ -191,6 +194,7 @@ export function BlotterView() {
             <PendingOrdersTableView
               orders={pendingOrders}
               eaOutdated={eaOutdated}
+              bundledEaVersion={bundledEaVersion}
               onCancel={cancelPending}
               onUpdateEa={() => setConnectModalOpen(true)}
             />

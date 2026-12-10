@@ -77,6 +77,28 @@ export function computeTodayRealizedPnl(
   return Number(sum.toFixed(2));
 }
 
+export function computeCloseLots(target: Position, fraction: number, volStep = 0.01, volMin = 0.01): number {
+  if (fraction >= 1) return target.lots;
+  const step = volStep > 0 ? volStep : 0.01;
+  const minLot = volMin > 0 ? volMin : step;
+  const snapped = Math.round((target.lots * fraction) / step) * step;
+  const clamped = Math.min(target.lots, Math.max(minLot, snapped));
+  return Number(clamped.toFixed(6));
+}
+
+export function applyConfirmedClosePositions(
+  positions: Position[],
+  id: string,
+  closedLots: number,
+): Position[] {
+  return positions.flatMap((p) => {
+    if (p.id !== id) return [p];
+    const remaining = Number((p.lots - closedLots).toFixed(6));
+    if (remaining <= 1e-6) return [];
+    return [{ ...p, lots: remaining, riskUsd: p.lots > 0 ? p.riskUsd * (remaining / p.lots) : 0 }];
+  });
+}
+
 export function applyClosePosition(
   positions: Position[],
   id: string,
@@ -93,9 +115,7 @@ export function applyClosePosition(
   if (!target) return null;
 
   const spec = getSymbolSpec(target.symbol);
-  const closeLots =
-    fraction >= 1 ? target.lots : Math.max(0.01, Math.round(target.lots * fraction * 100) / 100);
-  const remaining = Math.round((target.lots - closeLots) * 100) / 100;
+  const closeLots = computeCloseLots(target, fraction);
   const closedRatio = target.lots > 0 ? closeLots / target.lots : 1;
   const closedRisk = target.riskUsd * closedRatio;
 
@@ -105,15 +125,7 @@ export function applyClosePosition(
     spec,
   );
   const rMultiple = calculateRMultiple(realized, closedRisk);
-
-  const nextPositions =
-    remaining < 0.01
-      ? positions.filter((p) => p.id !== id)
-      : positions.map((p) =>
-          p.id === id
-            ? { ...p, lots: remaining, riskUsd: p.riskUsd * (remaining / target.lots) }
-            : p,
-        );
+  const nextPositions = applyConfirmedClosePositions(positions, id, closeLots);
 
   const isoTs = utcIsoTimestamp();
   const historyRecord: TradeHistoryRecord = {

@@ -20,8 +20,8 @@
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2962ff?style=flat-square" alt="Platform Windows macOS Linux" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-2962ff?style=flat-square" alt="GPL-3.0 License" />
   <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
-  <a href="https://m8ven.ai/badge/mcp/byteken/vexel">
-    <img src="https://m8ven.ai/mcp/byteken/vexel?s=readme" alt="M8ven Score" />
+  <a href="https://m8ven.ai/mcp/byteken/vexel?s=readme">
+    <img src="https://m8ven.ai/badge/mcp/byteken/vexel" alt="M8ven Score" />
   </a>
 </p>
 
@@ -115,7 +115,7 @@ Point your local MCP client (Claude Desktop, Cursor, Antigravity, Gemini CLI) to
 
 ```text
 vexel/
-├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.46)
+├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.47)
 ├── docs/      # Documentation & preview screenshots
 ├── engine/    # Rust Tauri v2 desktop backend (MT5 bridge, SQLite, MCP/WS, OS adapters)
 └── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI

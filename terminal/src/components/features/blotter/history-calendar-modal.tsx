@@ -138,26 +138,18 @@ export function HistoryCalendarModal() {
             className="flex h-[min(780px,90vh)] w-[min(1180px,95vw)] flex-col overflow-hidden rounded-[8px] border border-line bg-surface shadow-2xl"
           >
             <HistoryCalendarHeader
-              connected={bridge.connected}
-              accountLabel={bridge.accountLabel}
-              totalCount={history.length}
+              connected={bridge.connected} accountLabel={bridge.accountLabel} totalCount={history.length}
               loadedRangeLabel={formatHistoryRangeLabel(historyLoadedDays)}
-              symbolOptions={symbolOptions}
-              symbolFilter={symbolFilter}
-              scope={scope}
-              view={view}
+              symbolOptions={symbolOptions} symbolFilter={symbolFilter} scope={scope} view={view}
               syncing={syncing || historySyncing}
-              onScopeChange={setScope}
-              onSymbolChange={setSymbolFilter}
-              onViewChange={setView}
-              onSync={() => void handleSync()}
-              onClose={() => setOpen(false)}
+              onScopeChange={setScope} onSymbolChange={setSymbolFilter} onViewChange={setView}
+              onSync={() => void handleSync()} onClose={() => setOpen(false)}
             />
 
             {eaOutdated && (
               <div className="flex items-center justify-between gap-2 border-b border-line bg-hover/60 px-4 py-1.5 text-[10.5px] text-ink-secondary">
                 <span>
-                  Running VexelBridge EA <span className="font-num text-ink">v{bridge.eaVersion}</span>. Update &amp; reconnect MT5 to load <span className="font-num text-ink">v1.40</span> for automatic closed-deal &amp; pending-order sync.
+                  Running VexelBridge EA <span className="font-num text-ink">v{bridge.eaVersion}</span>. Update &amp; reconnect MT5 to load <span className="font-num text-ink">v{bridge.bundledEaVersion ?? '1.47'}</span> for automatic closed-deal &amp; pending-order sync.
                 </span>
                 <button
                   type="button"
@@ -169,34 +161,18 @@ export function HistoryCalendarModal() {
               </div>
             )}
 
-            <HistoryKpiStrip
-              summary={activeSummary}
-              curve={equityCurve}
-              scopeLabel={scope === 'month' ? 'Month' : 'All'}
-            />
+            <HistoryKpiStrip summary={activeSummary} curve={equityCurve} scopeLabel={scope === 'month' ? 'Month' : 'All'} />
 
             {view === 'calendar' ? (
               <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_292px]">
                 <HistoryCalendarGrid
-                  data={calendar}
-                  selectedDateKey={selectedDateKey}
-                  onSelectDay={setSelectedDateKey}
-                  onPrevMonth={() => stepMonth(-1)}
-                  onNextMonth={() => stepMonth(1)}
-                  onJumpToday={() => {
-                    const t = new Date();
-                    setYear(t.getFullYear());
-                    setMonthIndex(t.getMonth());
-                    setSelectedDateKey(toLocalDateKey(t));
-                  }}
+                  data={calendar} selectedDateKey={selectedDateKey} onSelectDay={setSelectedDateKey}
+                  onPrevMonth={() => stepMonth(-1)} onNextMonth={() => stepMonth(1)}
+                  onJumpToday={() => { const t = new Date(); setYear(t.getFullYear()); setMonthIndex(t.getMonth()); setSelectedDateKey(toLocalDateKey(t)); }}
                 />
                 <HistoryDayDetailPanel
-                  selectedDateKey={selectedDateKey}
-                  dayTrades={dayTrades}
-                  dayJournal={dayJournal}
-                  bestDay={activeSummary.bestDay}
-                  worstDay={activeSummary.worstDay}
-                  onJumpDate={jumpToDate}
+                  selectedDateKey={selectedDateKey} dayTrades={dayTrades} dayJournal={dayJournal}
+                  bestDay={activeSummary.bestDay} worstDay={activeSummary.worstDay} onJumpDate={jumpToDate}
                 />
               </div>
             ) : (

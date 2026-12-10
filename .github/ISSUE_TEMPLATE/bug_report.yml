@@ -107,7 +107,7 @@ body:
     attributes:
       label: VexelBridge EA Version
       description: Found in **Settings → About** or MT5 Experts log (if connected to MT5).
-      placeholder: v1.46
+      placeholder: v1.47
 
   - type: dropdown
     id: os

@@ -16,12 +16,13 @@ import type { BridgeLogEntry, PendingOrder, Position } from '@/lib/market/market
 
 interface PositionsTableProps {
   positions: Position[];
+  closingIds?: string[];
   onBe: (id: string) => void;
   onHalf: (id: string) => void;
   onClose: (id: string) => void;
 }
 
-export function PositionsTableView({ positions, onBe, onHalf, onClose }: PositionsTableProps) {
+export function PositionsTableView({ positions, closingIds = [], onBe, onHalf, onClose }: PositionsTableProps) {
   return (
     <table className="w-full border-collapse text-left font-num text-[11px]">
       <thead className="sticky top-0 bg-surface font-sans text-[9.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
@@ -50,6 +51,7 @@ export function PositionsTableView({ positions, onBe, onHalf, onClose }: Positio
             <PositionRow
               key={pos.id}
               pos={pos}
+              closing={closingIds.includes(pos.id)}
               onBe={() => onBe(pos.id)}
               onHalf={() => onHalf(pos.id)}
               onClose={() => onClose(pos.id)}
@@ -62,15 +64,9 @@ export function PositionsTableView({ positions, onBe, onHalf, onClose }: Positio
 }
 
 export function PendingOrdersTableView({
-  orders,
-  eaOutdated,
-  onCancel,
-  onUpdateEa,
+  orders, eaOutdated, bundledEaVersion, onCancel, onUpdateEa,
 }: {
-  orders: PendingOrder[];
-  eaOutdated?: boolean;
-  onCancel: (id: string) => void;
-  onUpdateEa?: () => void;
+  orders: PendingOrder[]; eaOutdated?: boolean; bundledEaVersion?: string; onCancel: (id: string) => void; onUpdateEa?: () => void;
 }) {
   return (
     <table className="w-full border-collapse text-left font-num text-[11px]">
@@ -92,7 +88,7 @@ export function PendingOrdersTableView({
             <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
               {eaOutdated ? (
                 <span>
-                  No pending orders synced — update VexelBridge EA to v1.40 to stream live MT5 Limit &amp; Stop orders.{' '}
+                  No pending orders synced — update VexelBridge EA to v{bundledEaVersion ?? '1.47'} to stream live MT5 Limit &amp; Stop orders.{' '}
                   {onUpdateEa && (
                     <button type="button" onClick={onUpdateEa} className="underline text-ink hover:text-white cursor-pointer">
                       Update EA
@@ -179,9 +175,9 @@ export function BridgeLogListView({ logs }: { logs: BridgeLogEntry[] }) {
 }
 
 function PositionRow({
-  pos, onBe, onHalf, onClose,
+  pos, closing, onBe, onHalf, onClose,
 }: {
-  pos: Position; onBe: () => void; onHalf: () => void; onClose: () => void;
+  pos: Position; closing: boolean; onBe: () => void; onHalf: () => void; onClose: () => void;
 }) {
   const spec = getSymbolSpec(pos.symbol);
   const markRef = useRef<HTMLTableCellElement>(null);
@@ -235,9 +231,9 @@ function PositionRow({
       <td ref={pnlRef} className="px-2 py-1.5 text-right font-semibold text-bull-bright">+$0.00</td>
       <td className="px-3 py-1.5 text-right">
         <div className="inline-flex items-center gap-1">
-          <button type="button" title="Move SL to breakeven" onClick={onBe} className="h-[20px] rounded-[3px] border border-line bg-elevated px-1.5 text-[9.5px] font-medium text-ink-secondary hover:border-accent/60 hover:text-accent-bright cursor-pointer">BE</button>
-          <button type="button" title="Close half position" onClick={onHalf} className="h-[20px] rounded-[3px] border border-line bg-elevated px-1.5 text-[9.5px] font-medium text-ink-secondary hover:border-accent/60 hover:text-accent-bright cursor-pointer">50%</button>
-          <button type="button" title="Close position" onClick={onClose} className="flex h-[20px] w-[20px] items-center justify-center rounded-[3px] border border-line bg-elevated text-ink-secondary hover:border-bear/60 hover:text-bear-bright cursor-pointer"><X className="h-2.5 w-2.5" /></button>
+          <button type="button" disabled={closing} title="Move SL to breakeven" onClick={onBe} className="h-[20px] rounded-[3px] border border-line bg-elevated px-1.5 text-[9.5px] font-medium text-ink-secondary hover:border-accent/60 hover:text-accent-bright disabled:opacity-40 cursor-pointer">BE</button>
+          <button type="button" disabled={closing} title="Close half position" onClick={onHalf} className="h-[20px] rounded-[3px] border border-line bg-elevated px-1.5 text-[9.5px] font-medium text-ink-secondary hover:border-accent/60 hover:text-accent-bright disabled:opacity-40 cursor-pointer">50%</button>
+          <button type="button" disabled={closing} title={closing ? 'Closing position…' : 'Close position'} onClick={onClose} className="flex h-[20px] w-[20px] items-center justify-center rounded-[3px] border border-line bg-elevated text-ink-secondary hover:border-bear/60 hover:text-bear-bright disabled:opacity-40 cursor-pointer"><X className="h-2.5 w-2.5" /></button>
         </div>
       </td>
     </tr>

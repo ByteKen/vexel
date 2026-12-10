@@ -9,6 +9,7 @@ use crate::domain::bridge_protocol::{EaOutboundMsg, BUNDLED_EA_VERSION};
 use crate::domain::market::{ApiError, Bar, BridgeTelemetry, BrokerSymbolsCatalog, RiskGuardConfig};
 use crate::domain::supervisor::{Mt5AccountProfile, SupervisorStatus};
 use crate::handlers::terminal_handler::AppState;
+use crate::use_cases::risk::validate_risk_guard_config;
 
 #[tauri::command]
 pub fn get_bridge_telemetry(state: State<'_, AppState>) -> BridgeTelemetry {
@@ -120,7 +121,7 @@ pub async fn connect_mt5_account(
     tokio::task::spawn_blocking(move || {
         if was_connected {
             let _ = sup.stop_managed();
-            bridge.detach_session();
+            bridge.detach_session(None);
         }
         sup.launch_background(&profile, effective_password.as_deref())
     })
@@ -132,7 +133,7 @@ pub async fn connect_mt5_account(
 pub fn disconnect_mt5_account(state: State<'_, AppState>, stop_terminal: bool) -> Result<(), ApiError> {
     if stop_terminal {
         state.supervisor.stop_managed()?;
-        state.bridge.detach_session();
+        state.bridge.detach_session(None);
     }
     Ok(())
 }
@@ -173,9 +174,7 @@ pub fn update_risk_guards(
     state: State<'_, AppState>,
     config: RiskGuardConfig,
 ) -> Result<RiskGuardConfig, ApiError> {
-    if config.max_lots <= 0.0 || config.max_spread_pips <= 0.0 || config.max_daily_drawdown_pct <= 0.0 {
-        return Err(ApiError::new("INVALID_RISK_GUARD", "All risk guard limits must be greater than zero."));
-    }
+    validate_risk_guard_config(&config)?;
     let mut g = state.risk_guards.lock().map_err(|_| ApiError::new("LOCK_ERR", "Guard lock poisoned."))?;
     *g = config.clone();
     Ok(config)

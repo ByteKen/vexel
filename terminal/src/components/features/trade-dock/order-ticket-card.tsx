@@ -24,6 +24,7 @@ const ORDER_TABS: { id: OrderType; label: string }[] = [
 export function OrderTicketCard() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const balance = useWorkspaceStore((s) => s.balance);
+  const equity = useWorkspaceStore((s) => s.equity);
   const ticketPreset = useWorkspaceStore((s) => s.ticketPreset);
   const clearTicketPreset = useWorkspaceStore((s) => s.clearTicketPreset);
   const submitOptimisticOrder = useWorkspaceStore((s) => s.submitOptimisticOrder);
@@ -52,6 +53,8 @@ export function OrderTicketCard() {
   const sellPriceRef = useRef<HTMLSpanElement>(null);
   const seededSymbolRef = useRef<string | null>(null);
   const lastSnapMsRef = useRef(0);
+  const submitLockRef = useRef(false);
+  useEffect(() => { if (!submitting) submitLockRef.current = false; }, [submitting, symbol]);
 
   const seedLevels = (mid: number) => {
     const defaults = defaultProtectionLevels(mid, 'LONG', spec);
@@ -126,8 +129,8 @@ export function OrderTicketCard() {
     const refEntry = orderType === 'MARKET' ? (liveMid || parsedEntry) : (parsedEntry || liveMid);
     const sl = parsedSl || (refEntry > 0 ? refEntry - spec.pipSize * 45 : 0);
     const tp = parsedTp || (refEntry > 0 ? refEntry + spec.pipSize * 145 : 0);
-    return calculateRiskMetrics({ equity: balance, riskPct: riskPct ?? 0.5, entry: refEntry, stopLoss: sl, takeProfit: tp, spec });
-  }, [orderType, quoteSnap, parsedEntry, parsedSl, parsedTp, balance, riskPct, spec]);
+    return calculateRiskMetrics({ equity: equity ?? balance, riskPct: riskPct ?? 0.5, entry: refEntry, stopLoss: sl, takeProfit: tp, spec });
+  }, [orderType, quoteSnap, parsedEntry, parsedSl, parsedTp, balance, equity, riskPct, spec]);
 
   const effectiveLots = riskPct === null ? lots : metrics.suggestedLots;
   const effectiveRiskUsd = metrics.stopPips * spec.pipValuePerLot * effectiveLots;
@@ -139,16 +142,15 @@ export function OrderTicketCard() {
   const directionHint = useMemo(() => inferPendingDirectionHint(orderType, parsedEntry, quoteSnap.bid, quoteSnap.ask, spec), [orderType, parsedEntry, quoteSnap, spec]);
 
   const submitOrder = (side: OrderSide) => {
+    if (submitting || submitLockRef.current) return;
     if (!(side === 'LONG' ? buyCheck : sellCheck).valid) return;
     if (requireConfirmation && confirmSide !== side) { setConfirmSide(side); return; }
+    submitLockRef.current = true;
     setConfirmSide(null);
     const latest = tickBus.getLatest(symbol);
-    const levels = resolveOrderLevels({
-      orderType, side, entryInput: entryPrice, slInput: slEnabled ? slInput : '', tpInput: tpEnabled ? tpInput : '',
-      bid: latest?.bid ?? quoteSnap.bid, ask: latest?.ask ?? quoteSnap.ask,
-      stopPips: metrics.stopPips, targetPips: metrics.targetPips, spec,
-    });
+    const levels = resolveOrderLevels({ orderType, side, entryInput: entryPrice, slInput: slEnabled ? slInput : '', tpInput: tpEnabled ? tpInput : '', bid: latest?.bid ?? quoteSnap.bid, ask: latest?.ask ?? quoteSnap.ask, stopPips: metrics.stopPips, targetPips: metrics.targetPips, spec });
     submitOptimisticOrder({ symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp });
+    if (!useWorkspaceStore.getState().ghostOrders.some((g) => g.symbol === symbol)) submitLockRef.current = false;
     setLoadedPreset(null);
   };
 

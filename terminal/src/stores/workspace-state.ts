@@ -11,7 +11,10 @@ import { loadWorkspacePrefs } from '@/lib/persistence/chart-state-storage';
 import { workspaceStorage } from '@/lib/persistence/workspace-storage';
 import { checkRiskGuards } from '@/lib/risk/risk-utils';
 import { checkPreTradeChecklistGuard, resetChecklistAfterOrder } from './trade-checklist-state';
-import { applyClosePosition, computeTodayRealizedPnl, mergeMt5Deals, utcClock, utcIsoTimestamp } from './workspace-actions-utils';
+import {
+  applyClosePosition, applyConfirmedClosePositions, computeCloseLots, computeTodayRealizedPnl,
+  mergeMt5Deals, utcClock, utcIsoTimestamp,
+} from './workspace-actions-utils';
 import type { GhostOrderLine, JournalEntry, TradeHistoryRecord } from '@/lib/drawings/drawing.types';
 import type {
   AgentContextChip, BlotterTab, BridgeLogEntry, BridgeStatus, ChartPanMode, DrawingToolId,
@@ -32,7 +35,7 @@ interface WorkspaceStore {
   connectModalOpen: boolean; commandPaletteOpen: boolean; historyModalOpen: boolean; settingsModalOpen: boolean; settingsModalTab: SettingsModalTab; ticketPreset: TicketPreset | null;
   balance: number; equity: number | null; realizedDayPnl: number; maxDailyDrawdownPct: number;
   riskGuards: RiskGuardConfig; guardError: string | null; orderNotice: string | null;
-  positions: Position[]; pendingOrders: PendingOrder[]; ghostOrders: GhostOrderLine[];
+  positions: Position[]; pendingOrders: PendingOrder[]; ghostOrders: GhostOrderLine[]; closingPositionIds: string[];
   history: TradeHistoryRecord[]; historyLoadedDays: number; historySyncing: boolean; journal: JournalEntry[]; logs: BridgeLogEntry[];
   bridge: BridgeStatus; contextChips: AgentContextChip[]; mt5Profile: Mt5AccountProfile;
 
@@ -55,10 +58,8 @@ interface WorkspaceStore {
   submitOptimisticOrder: (params: OrderOpenParams) => void;
   previewPositionProtection: (id: string, field: 'sl' | 'tp', price: number) => void;
   commitPositionProtection: (id: string, field: 'sl' | 'tp', price: number) => void;
-  movePositionToBreakeven: (id: string) => void;
-  closePosition: (id: string, markPrice: number, fraction?: number) => void;
-  cancelPendingOrder: (id: string) => void;
-  addJournalEntry: (entry: Omit<JournalEntry, 'id' | 'createdAtUtc'>) => void;
+  movePositionToBreakeven: (id: string) => void; closePosition: (id: string, markPrice: number, fraction?: number) => void;
+  cancelPendingOrder: (id: string) => void; addJournalEntry: (entry: Omit<JournalEntry, 'id' | 'createdAtUtc'>) => void;
   deleteJournalEntry: (id: string) => void;
 }
 
@@ -73,58 +74,37 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   connectModalOpen: false, commandPaletteOpen: false, historyModalOpen: false, settingsModalOpen: false, settingsModalTab: 'appearance', ticketPreset: null,
   balance: 0, equity: null, realizedDayPnl: 0, maxDailyDrawdownPct: 3.0,
   riskGuards: INITIAL_RISK_GUARDS, guardError: null, orderNotice: null,
-  positions: INITIAL_POSITIONS, pendingOrders: INITIAL_PENDING_ORDERS, ghostOrders: [],
+  positions: INITIAL_POSITIONS, pendingOrders: INITIAL_PENDING_ORDERS, ghostOrders: [], closingPositionIds: [],
   history: INITIAL_TRADE_HISTORY, historyLoadedDays: 90, historySyncing: false, journal: INITIAL_JOURNAL_ENTRIES, logs: INITIAL_BRIDGE_LOGS,
   bridge: INITIAL_BRIDGE_STATUS, contextChips: INITIAL_CONTEXT_CHIPS, mt5Profile: INITIAL_MT5_PROFILE,
 
-  hydrateRecords: (history, journal) =>
-    set((s) => {
-      const mergedHistory = mergeMt5Deals([], [...(history ?? []), ...s.history]);
-      return {
-        history: mergedHistory,
-        realizedDayPnl: computeTodayRealizedPnl(mergedHistory),
-        journal: (journal ?? []).filter((j) => !j.id.startsWith('jrn-seed-')),
-      };
-    }),
-  setSymbol: (symbol) => set({ symbol }),
-  setTimeframe: (timeframe) => set({ timeframe }),
-  setRightDockTab: (rightDockTab) => set({ rightDockTab }),
-  setBlotterTab: (blotterTab) => set({ blotterTab, blotterOpen: true }),
-  toggleBlotter: () => set((s) => ({ blotterOpen: !s.blotterOpen })),
-  setBlotterHeight: (h) => set({ blotterHeight: Math.min(620, Math.max(108, h)) }),
-  setActiveTool: (activeTool) => set({ activeTool }),
-  toggleMagnet: () => set((s) => ({ magnetSnap: !s.magnetSnap })),
-  toggleDrawingsLocked: () => set((s) => ({ drawingsLocked: !s.drawingsLocked })),
-  toggleDrawingsVisible: () => set((s) => ({ drawingsVisible: !s.drawingsVisible })),
-  toggleEma: () => set((s) => ({ showEma: !s.showEma })),
-  toggleVwap: () => set((s) => ({ showVwap: !s.showVwap })),
-  toggleVolume: () => set((s) => ({ showVolume: !s.showVolume })),
-  toggleAgentOverlay: () => set((s) => ({ agentOverlayOn: !s.agentOverlayOn })),
+  hydrateRecords: (history, journal) => set((s) => {
+    const mergedHistory = mergeMt5Deals([], [...(history ?? []), ...s.history]);
+    return { history: mergedHistory, realizedDayPnl: computeTodayRealizedPnl(mergedHistory), journal: (journal ?? []).filter((j) => !j.id.startsWith('jrn-seed-')) };
+  }),
+  setSymbol: (symbol) => set({ symbol }), setTimeframe: (timeframe) => set({ timeframe }),
+  setRightDockTab: (rightDockTab) => set({ rightDockTab }), setBlotterTab: (blotterTab) => set({ blotterTab, blotterOpen: true }),
+  toggleBlotter: () => set((s) => ({ blotterOpen: !s.blotterOpen })), setBlotterHeight: (h) => set({ blotterHeight: Math.min(620, Math.max(108, h)) }),
+  setActiveTool: (activeTool) => set({ activeTool }), toggleMagnet: () => set((s) => ({ magnetSnap: !s.magnetSnap })),
+  toggleDrawingsLocked: () => set((s) => ({ drawingsLocked: !s.drawingsLocked })), toggleDrawingsVisible: () => set((s) => ({ drawingsVisible: !s.drawingsVisible })),
+  toggleEma: () => set((s) => ({ showEma: !s.showEma })), toggleVwap: () => set((s) => ({ showVwap: !s.showVwap })),
+  toggleVolume: () => set((s) => ({ showVolume: !s.showVolume })), toggleAgentOverlay: () => set((s) => ({ agentOverlayOn: !s.agentOverlayOn })),
   toggleGhostSetup: () => set((s) => ({ ghostSetupVisible: !s.ghostSetupVisible })),
   setChartPanMode: (chartPanMode) => set((s) => (s.chartPanMode === chartPanMode ? s : { chartPanMode })),
   toggleChartPanMode: () => set((s) => ({ chartPanMode: s.chartPanMode === 'free' ? 'fixed' : 'free' })),
   requestChartViewReset: () => set((s) => ({ resetChartViewSeq: s.resetChartViewSeq + 1 })),
-  setConnectModalOpen: (connectModalOpen) => set({ connectModalOpen }),
-  setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
+  setConnectModalOpen: (connectModalOpen) => set({ connectModalOpen }), setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
   setHistoryModalOpen: (historyModalOpen) => set({ historyModalOpen }),
-  openSettingsModal: (tab) => set((s) => ({ settingsModalOpen: true, settingsModalTab: tab ?? s.settingsModalTab })),
-  closeSettingsModal: () => set({ settingsModalOpen: false }),
-  loadTicketPreset: (ticketPreset) => set({ ticketPreset, symbol: ticketPreset.symbol, rightDockTab: 'trade' }),
-  clearTicketPreset: () => set({ ticketPreset: null }),
-  clearGuardError: () => set({ guardError: null }),
-  clearOrderNotice: () => set({ orderNotice: null }),
+  openSettingsModal: (tab) => set((s) => ({ settingsModalOpen: true, settingsModalTab: tab ?? s.settingsModalTab })), closeSettingsModal: () => set({ settingsModalOpen: false }),
+  loadTicketPreset: (ticketPreset) => set({ ticketPreset, symbol: ticketPreset.symbol, rightDockTab: 'trade' }), clearTicketPreset: () => set({ ticketPreset: null }),
+  clearGuardError: () => set({ guardError: null }), clearOrderNotice: () => set({ orderNotice: null }),
   toggleContextChip: (id) => set((s) => ({ contextChips: s.contextChips.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c)) })),
   updateRiskGuards: (riskGuards) => set({ riskGuards, maxDailyDrawdownPct: riskGuards.maxDailyDrawdownPct }),
   setBridgeTelemetry: (bridge) =>
-    set((s) => (bridge.connected ? { bridge } : { bridge, positions: s.bridge.connected ? [] : s.positions, pendingOrders: s.bridge.connected ? [] : s.pendingOrders })),
+    set((s) => (bridge.connected ? { bridge } : { bridge, closingPositionIds: [], positions: s.bridge.connected ? [] : s.positions, pendingOrders: s.bridge.connected ? [] : s.pendingOrders })),
   syncLiveAccount: (balance, equity) => set({ balance, equity: equity ?? balance }),
-  syncLivePositions: (positions) => set({ positions }),
-  syncLiveOrders: (pendingOrders) => set({ pendingOrders }),
-  syncLiveDeals: (deals) =>
-    set((s) => {
-      const merged = mergeMt5Deals(s.history, deals);
-      return { history: merged, historySyncing: false, realizedDayPnl: computeTodayRealizedPnl(merged) };
-    }),
+  syncLivePositions: (positions) => set({ positions }), syncLiveOrders: (pendingOrders) => set({ pendingOrders }),
+  syncLiveDeals: (deals) => set((s) => { const m = mergeMt5Deals(s.history, deals); return { history: m, historySyncing: false, realizedDayPnl: computeTodayRealizedPnl(m) }; }),
   requestMt5DealsSync: async (days = 90) => {
     if (!mt5Client.isNative() || !get().bridge.connected) return;
     const expanding = days > get().historyLoadedDays;
@@ -148,6 +128,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     })),
   submitOptimisticOrder: (params) => {
     const s = get();
+    if (s.ghostOrders.some((g) => g.symbol === params.symbol)) return;
     if (!mt5Client.isNative() || !s.bridge.connected) {
       const msg = 'Connect MetaTrader 5 before placing orders.';
       set({ guardError: msg }); s.appendBridgeLog('WARN', msg); return;
@@ -170,16 +151,12 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     }).then((filled) => {
       resetChecklistAfterOrder();
       if (orderType === 'LIMIT' || orderType === 'STOP') {
-        const pending: PendingOrder = {
-          id: filled.id, symbol: filled.symbol, side: filled.side, orderType, lots: filled.lots,
-          price: filled.entry, sl: filled.sl, tp: filled.tp, createdAtUtc: utcIsoTimestamp(),
-        };
+        const pending: PendingOrder = { id: filled.id, symbol: filled.symbol, side: filled.side, orderType, lots: filled.lots, price: filled.entry, sl: filled.sl, tp: filled.tp, createdAtUtc: utcIsoTimestamp() };
         const label = `${params.side === 'LONG' ? 'BUY' : 'SELL'} ${orderType}`;
         set((cur) => ({
           ghostOrders: cur.ghostOrders.filter((g) => g.id !== ghostId),
           pendingOrders: [pending, ...cur.pendingOrders.filter((o) => o.id !== pending.id)],
-          orderNotice: `Placed ${label} #${filled.id} @ ${filled.entry.toFixed(spec.precision)}`,
-          blotterOpen: true, blotterTab: 'pending',
+          orderNotice: `Placed ${label} #${filled.id} @ ${filled.entry.toFixed(spec.precision)}`, blotterOpen: true, blotterTab: 'pending',
         }));
         get().appendBridgeLog('INFO', `MT5 pending ${label} ${filled.lots.toFixed(2)} ${filled.symbol} #${filled.id} @ ${filled.entry.toFixed(spec.precision)}`, get().bridge.rttMs);
         return;
@@ -187,8 +164,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       set((cur) => ({
         ghostOrders: cur.ghostOrders.filter((g) => g.id !== ghostId),
         positions: [filled, ...cur.positions.filter((p) => p.id !== filled.id)],
-        orderNotice: `Filled ${params.side} ${filled.lots.toFixed(2)} ${filled.symbol} @ ${filled.entry.toFixed(spec.precision)}`,
-        blotterOpen: true, blotterTab: 'positions',
+        orderNotice: `Filled ${params.side} ${filled.lots.toFixed(2)} ${filled.symbol} @ ${filled.entry.toFixed(spec.precision)}`, blotterOpen: true, blotterTab: 'positions',
       }));
       get().appendBridgeLog('FILL', `MT5 ${params.side} ${filled.lots.toFixed(2)} ${filled.symbol} #${filled.id}`, get().bridge.rttMs);
     }).catch((err) => {
@@ -202,26 +178,51 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   commitPositionProtection: (id, field, price) => {
     const target = get().positions.find((p) => p.id === id);
     if (!target || !get().bridge.connected) return;
-    const nextSl = field === 'sl' ? price : target.sl;
-    const nextTp = field === 'tp' ? price : target.tp;
+    const prevSl = target.sl, prevTp = target.tp;
+    const nextSl = field === 'sl' ? price : target.sl, nextTp = field === 'tp' ? price : target.tp;
     set((s) => ({ positions: s.positions.map((p) => (p.id === id ? { ...p, sl: nextSl, tp: nextTp } : p)) }));
     void mt5Client.modifyPosition(id, nextSl, nextTp)
       .then(() => get().appendBridgeLog('INFO', `Modified ${field.toUpperCase()} on ${target.symbol} → ${price.toFixed(getSymbolSpec(target.symbol).precision)}`, get().bridge.rttMs))
-      .catch((err) => get().appendBridgeLog('WARN', `Modify failed: ${extractErrorMessage(err)}`));
+      .catch((err) => {
+        const msg = extractErrorMessage(err);
+        set((s) => ({ positions: s.positions.map((p) => (p.id === id ? { ...p, sl: prevSl, tp: prevTp } : p)), guardError: msg }));
+        get().appendBridgeLog('WARN', `Modify failed: ${msg}`);
+      });
   },
   movePositionToBreakeven: (id) => {
     const target = get().positions.find((p) => p.id === id);
     if (target) get().commitPositionProtection(id, 'sl', target.entry);
   },
   closePosition: (id, markPrice, fraction = 1) => {
-    if (!get().bridge.connected) return;
-    const res = applyClosePosition(get().positions, id, markPrice, fraction, get().bridge.rttMs);
-    if (!res) return;
-    const nextHistory = [res.historyRecord, ...get().history];
-    set((s) => ({ realizedDayPnl: computeTodayRealizedPnl(nextHistory), positions: res.nextPositions, history: nextHistory, logs: [res.log, ...s.logs] }));
-    void workspaceStorage.appendTradeHistory(res.historyRecord, nextHistory);
-    void mt5Client.closePosition(id, fraction >= 1 ? 0 : res.historyRecord.lots)
-      .catch((err) => get().appendBridgeLog('WARN', `Close failed: ${extractErrorMessage(err)}`));
+    const s = get();
+    if (!s.bridge.connected || s.closingPositionIds.includes(id)) return;
+    const target = s.positions.find((p) => p.id === id);
+    if (!target) return;
+    if (!mt5Client.isNative()) {
+      const res = applyClosePosition(s.positions, id, markPrice, fraction, s.bridge.rttMs);
+      if (!res) return;
+      const nextHistory = [res.historyRecord, ...s.history];
+      set((cur) => ({ realizedDayPnl: computeTodayRealizedPnl(nextHistory), positions: res.nextPositions, history: nextHistory, logs: [res.log, ...cur.logs] }));
+      void workspaceStorage.appendTradeHistory(res.historyRecord, nextHistory);
+      return;
+    }
+    const closeLots = computeCloseLots(target, fraction);
+    const spec = getSymbolSpec(target.symbol);
+    set((cur) => ({ guardError: null, closingPositionIds: [...cur.closingPositionIds, id] }));
+    void mt5Client.closePosition(id, fraction >= 1 ? 0 : closeLots)
+      .then(() => {
+        set((cur) => ({
+          closingPositionIds: cur.closingPositionIds.filter((x) => x !== id),
+          positions: applyConfirmedClosePositions(cur.positions, id, fraction >= 1 ? target.lots : closeLots),
+          orderNotice: `Closed ${closeLots.toFixed(2)} ${target.symbol} #${id}`,
+        }));
+        get().appendBridgeLog('FILL', `MT5 closed ${closeLots.toFixed(2)} ${target.symbol} #${id} @ ~${markPrice.toFixed(spec.precision)}`, get().bridge.rttMs);
+      })
+      .catch((err) => {
+        const msg = extractErrorMessage(err);
+        set((cur) => ({ closingPositionIds: cur.closingPositionIds.filter((x) => x !== id), guardError: msg }));
+        get().appendBridgeLog('WARN', `Close failed: ${msg}`);
+      });
   },
   cancelPendingOrder: (id) => {
     const prev = get().pendingOrders;
@@ -230,20 +231,15 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     if (!mt5Client.isNative() || !get().bridge.connected) return;
     void mt5Client.cancelOrder(id)
       .then(() => get().appendBridgeLog('INFO', `Cancelled pending order #${id}${target ? ` (${target.symbol})` : ''}`, get().bridge.rttMs))
-      .catch((err) => {
-        set({ pendingOrders: prev });
-        get().appendBridgeLog('WARN', `Cancel failed: ${extractErrorMessage(err)}`);
-      });
+      .catch((err) => { set({ pendingOrders: prev }); get().appendBridgeLog('WARN', `Cancel failed: ${extractErrorMessage(err)}`); });
   },
   addJournalEntry: (draft) => {
     const entry: JournalEntry = { ...draft, id: `jrn-${Date.now()}`, createdAtUtc: utcIsoTimestamp() };
     const next = [entry, ...get().journal];
-    set({ journal: next });
-    void workspaceStorage.saveJournalEntry(entry, next);
+    set({ journal: next }); void workspaceStorage.saveJournalEntry(entry, next);
   },
   deleteJournalEntry: (id) => {
     const next = get().journal.filter((j) => j.id !== id);
-    set({ journal: next });
-    void workspaceStorage.deleteJournalEntry(id, next);
+    set({ journal: next }); void workspaceStorage.deleteJournalEntry(id, next);
   },
 }));

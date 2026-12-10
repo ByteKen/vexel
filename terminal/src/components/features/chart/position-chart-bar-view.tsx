@@ -18,6 +18,7 @@ interface PositionChartBarViewProps {
 
 export function PositionChartBarView({ position, spec, chart }: PositionChartBarViewProps) {
   const requireConfirmation = useWorkspaceStore((s) => s.riskGuards.requireConfirmation);
+  const closing = useWorkspaceStore((s) => s.closingPositionIds.includes(position.id));
   const closePosition = useWorkspaceStore((s) => s.closePosition);
   const appendBridgeLog = useWorkspaceStore((s) => s.appendBridgeLog);
 
@@ -96,9 +97,10 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
   };
 
   const handleClose = () => {
+    if (closing) return;
     if (requireConfirmation && !confirmClose) { setConfirmClose(true); return; }
+    setConfirmClose(false);
     closePosition(position.id, mark, 1);
-    clear();
   };
 
   const statusLine = error ?? validationErr ?? (dirty ? 'Drag SL / TP line on chart, then press → to apply' : null);
@@ -126,15 +128,16 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
       <div className="flex items-center gap-2 rounded-full border border-[#343434] bg-[#0a0a0a]/96 px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.9)] backdrop-blur-md">
         <button
           type="button"
+          disabled={closing}
           onClick={handleClose}
           className={cn(
-            'inline-flex h-[32px] items-center gap-1.5 rounded-full border px-3.5 font-num text-[11px] font-semibold tracking-[0.03em] transition-colors whitespace-nowrap cursor-pointer',
+            'inline-flex h-[32px] items-center gap-1.5 rounded-full border px-3.5 font-num text-[11px] font-semibold tracking-[0.03em] transition-colors whitespace-nowrap disabled:opacity-50 cursor-pointer',
             confirmClose
               ? 'border-bear bg-bear text-white'
               : 'border-[#c9973b]/70 bg-[#c9973b]/12 text-[#f0c56d] hover:bg-[#c9973b]/22',
           )}
         >
-          <span>{confirmClose ? `CONFIRM CLOSE ${position.lots.toFixed(2)}` : `CLOSE ${sideWord} ${position.lots.toFixed(2)}`}</span>
+          <span>{closing ? 'CLOSING…' : confirmClose ? `CONFIRM CLOSE ${position.lots.toFixed(2)}` : `CLOSE ${sideWord} ${position.lots.toFixed(2)}`}</span>
           <span className={cn('text-[10.5px]', confirmClose ? 'text-white/90' : livePnl >= 0 ? 'text-bull-bright' : 'text-bear-bright')}>
             {formatSignedMoney(livePnl)}
           </span>

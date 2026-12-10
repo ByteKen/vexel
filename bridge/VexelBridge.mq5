@@ -8,7 +8,7 @@
 #property strict
 #property copyright "Copyright 2026 ByteKen (Apache-2.0)"
 #property link      "https://github.com/ByteKen/vexel"
-#property version   "1.46"
+#property version   "1.47"
 #property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for Vexel over Named Pipe or Local TCP."
 
 enum ENUM_VEXEL_TRANSPORT {
@@ -51,7 +51,11 @@ ulong           g_lastHeartbeatMs = 0;
 ulong           g_lastAccountMs   = 0;
 ulong           g_lastTickPushMs  = 0;
 ulong           g_lastDiagLogMs   = 0;
+ulong           g_lastDealsPushMs = 0;
+bool            g_dealsDirty      = false;
 #define VEXEL_MAX_SYMBOLS    32
+#define VEXEL_MAX_RX_BUFFER  1048576
+#define VEXEL_MAX_READ_CHUNK 65536
 
 string          g_canonSymbols[];
 string          g_brokerSymbols[];
@@ -81,16 +85,55 @@ double ExtractJsonNumber(const string json, const string key, const double fallb
    string needle = "\"" + key + "\":";
    int p = StringFind(json, needle);
    if(p < 0) return fallback;
-   int start = p + StringLen(needle);
    int len = StringLen(json);
+   int start = p + StringLen(needle);
+   while(start < len && StringGetCharacter(json, start) == ' ') start++;
    int i = start;
    while(i < len) {
       ushort ch = StringGetCharacter(json, i);
-      if((ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == '+') i++;
+      if((ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == '+' || ch == 'e' || ch == 'E') i++;
       else break;
    }
    if(i == start) return fallback;
-   return StringToDouble(StringSubstr(json, start, i - start));
+   double val = StringToDouble(StringSubstr(json, start, i - start));
+   if(!MathIsValidNumber(val)) return fallback;
+   return val;
+}
+
+int VolumeDecimals(const string sym) {
+   double step = SymbolInfoDouble(sym, SYMBOL_VOLUME_STEP);
+   if(!MathIsValidNumber(step) || step <= 0.0) return 2;
+   int dec = 0;
+   double scaled = step;
+   while(dec < 8 && MathAbs(scaled - MathRound(scaled)) > 1e-6) {
+      scaled *= 10.0;
+      dec++;
+   }
+   return dec;
+}
+
+double NormalizeVolume(const string sym, const double rawLots) {
+   if(!MathIsValidNumber(rawLots) || rawLots <= 0.0) return 0.0;
+   double vmin  = SymbolInfoDouble(sym, SYMBOL_VOLUME_MIN);
+   double vmax  = SymbolInfoDouble(sym, SYMBOL_VOLUME_MAX);
+   double vstep = SymbolInfoDouble(sym, SYMBOL_VOLUME_STEP);
+   if(!MathIsValidNumber(vmin) || vmin <= 0.0) vmin = 0.01;
+   if(!MathIsValidNumber(vstep) || vstep <= 0.0) vstep = 0.01;
+   double vol = MathRound(rawLots / vstep) * vstep;
+   if(vol < vmin) vol = vmin;
+   if(MathIsValidNumber(vmax) && vmax > 0.0 && vol > vmax) vol = vmax;
+   return NormalizeDouble(vol, VolumeDecimals(sym));
+}
+
+double NormalizePriceTick(const string sym, const double rawPrice) {
+   if(!MathIsValidNumber(rawPrice) || rawPrice <= 0.0) return 0.0;
+   int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+   if(digits < 0) digits = 2;
+   double tick = SymbolInfoDouble(sym, SYMBOL_TRADE_TICK_SIZE);
+   if(MathIsValidNumber(tick) && tick > 0.0) {
+      return NormalizeDouble(MathRound(rawPrice / tick) * tick, digits);
+   }
+   return NormalizeDouble(rawPrice, digits);
 }
 
 int ParseJsonStringArray(const string json, const string key, string &out[]) {
@@ -420,12 +463,13 @@ void SendPositionsSnapshot() {
       string bsym = PositionGetString(POSITION_SYMBOL);
       string sym = ToCanonicalSymbol(bsym);
       int digits = (int)SymbolInfoInteger(bsym, SYMBOL_DIGITS);
+      int vdec = VolumeDecimals(bsym);
       string side = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? "LONG" : "SHORT";
       if(StringLen(rows) > 0) rows += ",";
       rows += StringFormat(
-         "{\"id\":\"%I64u\",\"symbol\":\"%s\",\"side\":\"%s\",\"lots\":%.2f,\"entry\":%.*f,\"stopLoss\":%.*f,\"takeProfit\":%.*f,\"profit\":%.2f}",
+         "{\"id\":\"%I64u\",\"symbol\":\"%s\",\"side\":\"%s\",\"lots\":%.*f,\"entry\":%.*f,\"stopLoss\":%.*f,\"takeProfit\":%.*f,\"profit\":%.2f}",
          ticket, JsonEscape(sym), side,
-         PositionGetDouble(POSITION_VOLUME),
+         vdec, PositionGetDouble(POSITION_VOLUME),
          digits, PositionGetDouble(POSITION_PRICE_OPEN),
          digits, PositionGetDouble(POSITION_SL),
          digits, PositionGetDouble(POSITION_TP),
@@ -482,12 +526,13 @@ void SendPendingOrdersSnapshot() {
       string sym = ToCanonicalSymbol(bsym);
       int digits = (int)SymbolInfoInteger(bsym, SYMBOL_DIGITS);
       if(digits <= 0) digits = 2;
+      int vdec = VolumeDecimals(bsym);
       datetime setupTime = (datetime)OrderGetInteger(ORDER_TIME_SETUP);
       if(StringLen(rows) > 0) StringAdd(rows, ",");
       StringAdd(rows, StringFormat(
-         "{\"id\":\"%I64u\",\"symbol\":\"%s\",\"side\":\"%s\",\"orderType\":\"%s\",\"lots\":%.2f,\"price\":%.*f,\"sl\":%.*f,\"tp\":%.*f,\"createdAtUtc\":\"%s\"}",
+         "{\"id\":\"%I64u\",\"symbol\":\"%s\",\"side\":\"%s\",\"orderType\":\"%s\",\"lots\":%.*f,\"price\":%.*f,\"sl\":%.*f,\"tp\":%.*f,\"createdAtUtc\":\"%s\"}",
          ticket, JsonEscape(sym), side, kind,
-         OrderGetDouble(ORDER_VOLUME_CURRENT),
+         vdec, OrderGetDouble(ORDER_VOLUME_CURRENT),
          digits, OrderGetDouble(ORDER_PRICE_OPEN),
          digits, OrderGetDouble(ORDER_SL),
          digits, OrderGetDouble(ORDER_TP),
@@ -508,34 +553,23 @@ void SendDealsSnapshot(const int daysBack = 90) {
    }
 
    int total = HistoryDealsTotal();
-   ulong posIds[];
-   double posEntries[];
-   int posCount = 0;
+   const int HT_SIZE = 2048;
+   const int HT_MASK = HT_SIZE - 1;
+   ulong  htKey[];
+   double htEntry[];
+   bool   htHasEntry[];
+   ArrayResize(htKey, HT_SIZE);
+   ArrayResize(htEntry, HT_SIZE);
+   ArrayResize(htHasEntry, HT_SIZE);
+   ArrayInitialize(htKey, 0);
+   ArrayInitialize(htEntry, 0.0);
+   ArrayInitialize(htHasEntry, false);
 
-   // First pass: capture opening prices by position ID for accurate entry prices
-   for(int i = 0; i < total; i++) {
-      ulong d = HistoryDealGetTicket(i);
-      if(d == 0) continue;
-      long entryKind = HistoryDealGetInteger(d, DEAL_ENTRY);
-      if(entryKind != DEAL_ENTRY_IN && entryKind != DEAL_ENTRY_INOUT) continue;
-      ulong pid = (ulong)HistoryDealGetInteger(d, DEAL_POSITION_ID);
-      if(pid == 0) continue;
-      int found = -1;
-      for(int k = posCount - 1; k >= 0; k--) {
-         if(posIds[k] == pid) { found = k; break; }
-      }
-      if(found < 0) {
-         ArrayResize(posIds, posCount + 1, 64);
-         ArrayResize(posEntries, posCount + 1, 64);
-         posIds[posCount] = pid;
-         posEntries[posCount] = HistoryDealGetDouble(d, DEAL_PRICE);
-         posCount++;
-      }
-   }
-
-   // Second pass: collect up to maxEmit most recent closed exit deals (newest first)
-   string rows = "";
+   // Pass 1: collect up to maxEmit newest exit deals & index their position IDs in O(1)
+   ulong exitTickets[];
+   ArrayResize(exitTickets, maxEmit);
    int emitted = 0;
+   int neededEntries = 0;
    for(int i = total - 1; i >= 0 && emitted < maxEmit; i--) {
       ulong d = HistoryDealGetTicket(i);
       if(d == 0) continue;
@@ -543,20 +577,75 @@ void SendDealsSnapshot(const int daysBack = 90) {
       if(entryKind != DEAL_ENTRY_OUT && entryKind != DEAL_ENTRY_INOUT && entryKind != DEAL_ENTRY_OUT_BY) continue;
       long dtype = HistoryDealGetInteger(d, DEAL_TYPE);
       if(dtype != DEAL_TYPE_BUY && dtype != DEAL_TYPE_SELL) continue;
+      if(HistoryDealGetString(d, DEAL_SYMBOL) == "") continue;
 
+      exitTickets[emitted] = d;
+      emitted++;
+      ulong pid = (ulong)HistoryDealGetInteger(d, DEAL_POSITION_ID);
+      if(pid != 0) {
+         int slot = (int)((pid * 2654435761) & (ulong)HT_MASK);
+         for(int step = 0; step < HT_SIZE; step++) {
+            int idx = (slot + step) & HT_MASK;
+            if(htKey[idx] == 0) {
+               htKey[idx] = pid;
+               neededEntries++;
+               break;
+            }
+            if(htKey[idx] == pid) break;
+         }
+      }
+   }
+
+   // Pass 2: resolve opening entry prices in a single bounded O(N) reverse pass (stops early once all found)
+   int foundEntries = 0;
+   for(int i = total - 1; i >= 0 && foundEntries < neededEntries; i--) {
+      ulong d = HistoryDealGetTicket(i);
+      if(d == 0) continue;
+      long entryKind = HistoryDealGetInteger(d, DEAL_ENTRY);
+      if(entryKind != DEAL_ENTRY_IN && entryKind != DEAL_ENTRY_INOUT) continue;
+      ulong pid = (ulong)HistoryDealGetInteger(d, DEAL_POSITION_ID);
+      if(pid == 0) continue;
+      int slot = (int)((pid * 2654435761) & (ulong)HT_MASK);
+      for(int step = 0; step < HT_SIZE; step++) {
+         int idx = (slot + step) & HT_MASK;
+         if(htKey[idx] == 0) break;
+         if(htKey[idx] == pid) {
+            if(!htHasEntry[idx]) {
+               htEntry[idx] = HistoryDealGetDouble(d, DEAL_PRICE);
+               htHasEntry[idx] = true;
+               foundEntries++;
+            }
+            break;
+         }
+      }
+   }
+
+   // Pass 3: serialize collected exit deals with O(1) entry lookup and dynamic volume precision
+   string rows = "";
+   StringReserve(rows, emitted * 220 + 64);
+   for(int i = 0; i < emitted; i++) {
+      ulong d = exitTickets[i];
+      long dtype = HistoryDealGetInteger(d, DEAL_TYPE);
       string bsym = HistoryDealGetString(d, DEAL_SYMBOL);
-      if(bsym == "") continue;
       string sym = ToCanonicalSymbol(bsym);
       int digits = (int)SymbolInfoInteger(bsym, SYMBOL_DIGITS);
       if(digits <= 0) digits = 2;
+      int vdec = VolumeDecimals(bsym);
 
-      // Exiting a LONG executes a SELL deal; exiting a SHORT executes a BUY deal
       string side = (dtype == DEAL_TYPE_SELL) ? "LONG" : "SHORT";
       double exitPrice = HistoryDealGetDouble(d, DEAL_PRICE);
       double entryPrice = exitPrice;
       ulong pid = (ulong)HistoryDealGetInteger(d, DEAL_POSITION_ID);
-      for(int k = posCount - 1; k >= 0; k--) {
-         if(posIds[k] == pid) { entryPrice = posEntries[k]; break; }
+      if(pid != 0) {
+         int slot = (int)((pid * 2654435761) & (ulong)HT_MASK);
+         for(int step = 0; step < HT_SIZE; step++) {
+            int idx = (slot + step) & HT_MASK;
+            if(htKey[idx] == 0) break;
+            if(htKey[idx] == pid) {
+               if(htHasEntry[idx]) entryPrice = htEntry[idx];
+               break;
+            }
+         }
       }
 
       double vol = HistoryDealGetDouble(d, DEAL_VOLUME);
@@ -572,17 +661,16 @@ void SendDealsSnapshot(const int daysBack = 90) {
       string note = DealReasonLabel(HistoryDealGetInteger(d, DEAL_REASON));
       string closedIso = FormatUtcIso((datetime)HistoryDealGetInteger(d, DEAL_TIME));
 
-      if(emitted > 0) StringAdd(rows, ",");
+      if(i > 0) StringAdd(rows, ",");
       StringAdd(rows, StringFormat(
-         "{\"id\":\"mt5-deal-%I64u\",\"symbol\":\"%s\",\"side\":\"%s\",\"lots\":%.2f,\"entry\":%.*f,\"exit\":%.*f,\"realizedPnl\":%.2f,\"rMultiple\":%.2f,\"closedAtUtc\":\"%s\",\"note\":\"%s\"}",
-         d, JsonEscape(sym), side, vol,
+         "{\"id\":\"mt5-deal-%I64u\",\"symbol\":\"%s\",\"side\":\"%s\",\"lots\":%.*f,\"entry\":%.*f,\"exit\":%.*f,\"realizedPnl\":%.2f,\"rMultiple\":%.2f,\"closedAtUtc\":\"%s\",\"note\":\"%s\"}",
+         d, JsonEscape(sym), side, vdec, vol,
          digits, entryPrice,
          digits, exitPrice,
          netPnl, rMult,
          JsonEscape(closedIso),
          JsonEscape(note)
       ));
-      emitted++;
    }
    SendLine("{\"type\":\"deals_snapshot\",\"deals\":[" + rows + "]}");
 }
@@ -593,7 +681,7 @@ void SendHelloAndSnapshot() {
    RefreshBrokerSymbolMap();
    string tname = g_usingPipe ? "NAMED_PIPE" : "LOCAL_TCP";
    string hello = StringFormat(
-      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.46\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
+      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.47\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
       tname, AccountInfoInteger(ACCOUNT_LOGIN), JsonEscape(AccountInfoString(ACCOUNT_SERVER))
    );
    if(SendLine(hello)) {
@@ -696,19 +784,43 @@ void HandleOrderSend(const string line) {
    string side    = ExtractJsonString(line, "side");
    string otype   = ExtractJsonString(line, "order_type");
    string comment = ExtractJsonString(line, "comment");
-   double lots    = ExtractJsonNumber(line, "lots", 0.01);
+   double lots    = ExtractJsonNumber(line, "lots", 0.0);
    double price   = ExtractJsonNumber(line, "price", 0.0);
    double sl      = ExtractJsonNumber(line, "sl", 0.0);
    double tp      = ExtractJsonNumber(line, "tp", 0.0);
 
+   if(sym == "" || !SymbolSelect(sym, true)) {
+      ReplyOrderErr(reqId, TRADE_RETCODE_INVALID, "Unknown or unavailable broker symbol");
+      return;
+   }
+   if(side != "LONG" && side != "SHORT") {
+      ReplyOrderErr(reqId, TRADE_RETCODE_INVALID, "Invalid or missing order side (expected LONG or SHORT)");
+      return;
+   }
+   if(otype != "MARKET" && otype != "LIMIT" && otype != "STOP") {
+      ReplyOrderErr(reqId, TRADE_RETCODE_INVALID, "Invalid order type (expected MARKET, LIMIT, or STOP)");
+      return;
+   }
+   if(lots <= 0.0) {
+      ReplyOrderErr(reqId, TRADE_RETCODE_INVALID_VOLUME, "Order volume must be greater than zero");
+      return;
+   }
+   double normVol = NormalizeVolume(sym, lots);
+   if(normVol <= 0.0) {
+      ReplyOrderErr(reqId, TRADE_RETCODE_INVALID_VOLUME, "Order volume out of broker bounds");
+      return;
+   }
+
    int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+   if(digits < 0) digits = 2;
+   int vdec = VolumeDecimals(sym);
    MqlTradeRequest req; MqlTradeResult res;
    ZeroMemory(req); ZeroMemory(res);
 
    req.symbol       = sym;
-   req.volume       = NormalizeDouble(lots, 2);
-   req.sl           = (sl > 0.0) ? NormalizeDouble(sl, digits) : 0.0;
-   req.tp           = (tp > 0.0) ? NormalizeDouble(tp, digits) : 0.0;
+   req.volume       = normVol;
+   req.sl           = (sl > 0.0) ? NormalizePriceTick(sym, sl) : 0.0;
+   req.tp           = (tp > 0.0) ? NormalizePriceTick(sym, tp) : 0.0;
    req.deviation    = InpDeviationPt;
    req.magic        = InpMagicNumber;
    req.comment      = comment;
@@ -717,18 +829,24 @@ void HandleOrderSend(const string line) {
    if(otype == "LIMIT") {
       req.action       = TRADE_ACTION_PENDING;
       req.type         = (side == "LONG") ? ORDER_TYPE_BUY_LIMIT : ORDER_TYPE_SELL_LIMIT;
-      req.price        = NormalizeDouble(price, digits);
+      req.price        = NormalizePriceTick(sym, price);
       req.type_filling = ORDER_FILLING_RETURN;
+      if(req.price <= 0.0) { ReplyOrderErr(reqId, TRADE_RETCODE_INVALID_PRICE, "Pending LIMIT price must be positive"); return; }
    } else if(otype == "STOP") {
       req.action       = TRADE_ACTION_PENDING;
       req.type         = (side == "LONG") ? ORDER_TYPE_BUY_STOP : ORDER_TYPE_SELL_STOP;
-      req.price        = NormalizeDouble(price, digits);
+      req.price        = NormalizePriceTick(sym, price);
       req.type_filling = ORDER_FILLING_RETURN;
+      if(req.price <= 0.0) { ReplyOrderErr(reqId, TRADE_RETCODE_INVALID_PRICE, "Pending STOP price must be positive"); return; }
    } else {
       req.action       = TRADE_ACTION_DEAL;
       req.type         = (side == "LONG") ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
       req.price        = (side == "LONG") ? SymbolInfoDouble(sym, SYMBOL_ASK) : SymbolInfoDouble(sym, SYMBOL_BID);
       req.type_filling = ResolveFillingMode(sym);
+      if(!MathIsValidNumber(req.price) || req.price <= 0.0) {
+         ReplyOrderErr(reqId, TRADE_RETCODE_PRICE_OFF, "No live broker quote available for market order");
+         return;
+      }
    }
 
    bool ok = OrderSend(req, res) && IsTradeRetcodeOk(res.retcode);
@@ -740,7 +858,7 @@ void HandleOrderSend(const string line) {
    if(ok) {
       ulong ticket = (res.order > 0) ? res.order : res.deal;
       double fillPrice = (res.price > 0.0) ? res.price : req.price;
-      SendLine(StringFormat("{\"type\":\"order_ack\",\"req_id\":\"%s\",\"ticket\":\"%I64u\",\"price\":%.5f,\"lots\":%.2f}", JsonEscape(reqId), ticket, fillPrice, req.volume));
+      SendLine(StringFormat("{\"type\":\"order_ack\",\"req_id\":\"%s\",\"ticket\":\"%I64u\",\"price\":%.*f,\"lots\":%.*f}", JsonEscape(reqId), ticket, digits, fillPrice, vdec, req.volume));
       SendAccountState();
       SendPositionsSnapshot();
       SendPendingOrdersSnapshot();
@@ -781,8 +899,8 @@ void HandlePositionModify(const string line) {
    MqlTradeRequest req; MqlTradeResult res;
    ZeroMemory(req); ZeroMemory(res);
    req.action = TRADE_ACTION_SLTP; req.position = ticket; req.symbol = sym;
-   req.sl = (sl > 0.0) ? NormalizeDouble(sl, digits) : 0.0;
-   req.tp = (tp > 0.0) ? NormalizeDouble(tp, digits) : 0.0;
+   req.sl = (sl > 0.0) ? NormalizePriceTick(sym, sl) : 0.0;
+   req.tp = (tp > 0.0) ? NormalizePriceTick(sym, tp) : 0.0;
 
    if(OrderSend(req, res) && IsTradeRetcodeOk(res.retcode)) {
       SendLine(StringFormat("{\"type\":\"order_ack\",\"req_id\":\"%s\",\"ticket\":\"%I64u\",\"price\":0,\"lots\":0}", JsonEscape(reqId), ticket));
@@ -797,9 +915,16 @@ void HandlePositionClose(const string line) {
    ulong ticket = (ulong)StringToInteger(ExtractJsonString(line, "ticket"));
    if(!PositionSelectByTicket(ticket)) { ReplyOrderErr(reqId, TRADE_RETCODE_POSITION_CLOSED, "Position ticket not found"); return; }
    string sym = PositionGetString(POSITION_SYMBOL);
+   int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+   if(digits < 0) digits = 2;
+   int vdec = VolumeDecimals(sym);
    double openVol = PositionGetDouble(POSITION_VOLUME);
    double reqVol = ExtractJsonNumber(line, "lots", 0.0);
-   double closeVol = (reqVol > 0.0 && reqVol < openVol) ? NormalizeDouble(reqVol, 2) : openVol;
+   double closeVol = openVol;
+   if(reqVol > 0.0 && reqVol < openVol) {
+      double normPartial = NormalizeVolume(sym, reqVol);
+      if(normPartial > 0.0 && normPartial < openVol) closeVol = normPartial;
+   }
    bool isBuy = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY);
 
    MqlTradeRequest req; MqlTradeResult res;
@@ -807,13 +932,17 @@ void HandlePositionClose(const string line) {
    req.action = TRADE_ACTION_DEAL; req.position = ticket; req.symbol = sym; req.volume = closeVol;
    req.type = isBuy ? ORDER_TYPE_SELL : ORDER_TYPE_BUY;
    req.price = isBuy ? SymbolInfoDouble(sym, SYMBOL_BID) : SymbolInfoDouble(sym, SYMBOL_ASK);
+   if(!MathIsValidNumber(req.price) || req.price <= 0.0) {
+      ReplyOrderErr(reqId, TRADE_RETCODE_PRICE_OFF, "No live broker quote available to close position");
+      return;
+   }
    req.deviation = InpDeviationPt; req.magic = InpMagicNumber; req.type_filling = ResolveFillingMode(sym);
 
    if(OrderSend(req, res) && IsTradeRetcodeOk(res.retcode)) {
-      SendLine(StringFormat("{\"type\":\"order_ack\",\"req_id\":\"%s\",\"ticket\":\"%I64u\",\"price\":%.5f,\"lots\":%.2f}", JsonEscape(reqId), ticket, res.price > 0.0 ? res.price : req.price, closeVol));
+      SendLine(StringFormat("{\"type\":\"order_ack\",\"req_id\":\"%s\",\"ticket\":\"%I64u\",\"price\":%.*f,\"lots\":%.*f}", JsonEscape(reqId), ticket, digits, res.price > 0.0 ? res.price : req.price, vdec, closeVol));
       SendAccountState();
       SendPositionsSnapshot();
-      SendDealsSnapshot(90);
+      g_dealsDirty = true;
    } else {
       ReplyOrderErr(reqId, res.retcode, res.comment != "" ? res.comment : "Close position failed");
    }
@@ -985,16 +1114,18 @@ void DrainInbound() {
          return;
       }
       if(avail > 0) {
-         ArrayResize(buf, (int)avail);
+         uint toRead = MathMin(avail, (uint)VEXEL_MAX_READ_CHUNK);
+         ArrayResize(buf, (int)toRead);
          uint got = 0;
-         if(ReadFile(g_pipe, buf, avail, got, 0) == 0) { DisconnectBridge("pipe read failed"); return; }
+         if(ReadFile(g_pipe, buf, toRead, got, 0) == 0) { DisconnectBridge("pipe read failed"); return; }
          if(got > 0) g_rxBuffer += CharArrayToString(buf, 0, (int)got, CP_UTF8);
       }
    } else {
       uint readable = SocketIsReadable(g_socket);
       if(readable > 0) {
-         ArrayResize(buf, (int)readable);
-         int got = SocketRead(g_socket, buf, readable, 10);
+         uint toRead = MathMin(readable, (uint)VEXEL_MAX_READ_CHUNK);
+         ArrayResize(buf, (int)toRead);
+         int got = SocketRead(g_socket, buf, toRead, 10);
          if(got > 0) g_rxBuffer += CharArrayToString(buf, 0, got, CP_UTF8);
       }
    }
@@ -1006,6 +1137,9 @@ void DrainInbound() {
       if(StringLen(line) > 2) HandleCommand(line);
       nl = StringFind(g_rxBuffer, "\n");
    }
+   if(StringLen(g_rxBuffer) > VEXEL_MAX_RX_BUFFER) {
+      DisconnectBridge("inbound rx buffer overflow (>1MB without newline)");
+   }
 }
 
 int OnInit() {
@@ -1013,7 +1147,7 @@ int OnInit() {
    InitDefaultSymbols();
    // Non-blocking OnInit: timer initiates connection so MT5 never cancels init
    EventSetMillisecondTimer(10);
-   Print("[VexelBridge] v1.46 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
+   Print("[VexelBridge] v1.47 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
    return(INIT_SUCCEEDED);
 }
 
@@ -1023,7 +1157,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
       SendAccountState();
       SendPositionsSnapshot();
       SendPendingOrdersSnapshot();
-      SendDealsSnapshot(90);
+      g_dealsDirty = true;
    } else if(trans.type == TRADE_TRANSACTION_ORDER_ADD || trans.type == TRADE_TRANSACTION_ORDER_UPDATE || trans.type == TRADE_TRANSACTION_ORDER_DELETE) {
       SendPendingOrdersSnapshot();
    }
@@ -1054,6 +1188,11 @@ void OnTimer() {
       for(int i = 0; i < g_symbolCount; i++) {
          PushSymbolTick(g_canonSymbols[i], g_brokerSymbols[i], g_lastTickMsc[i], false);
       }
+   }
+   if(g_dealsDirty && now - g_lastDealsPushMs >= 500) {
+      g_dealsDirty = false;
+      g_lastDealsPushMs = now;
+      SendDealsSnapshot(90);
    }
    if(now - g_lastHeartbeatMs >= 3000) {
       g_lastHeartbeatMs = now;

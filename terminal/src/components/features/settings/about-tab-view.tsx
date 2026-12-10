@@ -144,7 +144,7 @@ export function AboutTabView() {
           <InfoRow label="Application Version" value={`v${appVersion}`} mono />
           <InfoRow label="Desktop Runtime" value={tauriVersion ? `Tauri v${tauriVersion} · Rust Core` : 'Web Preview'} mono />
           <InfoRow label="Platform" value={`${platformLabel()} · Windows / macOS / Linux`} mono />
-          <InfoRow label="MT5 Bridge EA" value={`VexelBridge v${eaVersion ?? bundledEaVersion ?? '1.46'}`} mono />
+          <InfoRow label="MT5 Bridge EA" value={`VexelBridge v${eaVersion ?? bundledEaVersion ?? '1.47'}`} mono />
           <InfoRow label="Context Engine" value="vexel.market_context.v2 (deterministic)" mono />
           <InfoRow label="License" value="GPL-3.0-only (see LICENSE & NOTICE)" mono />
           <div className="flex items-center justify-between gap-3 px-3.5 py-2">
@@ -175,7 +175,7 @@ export function AboutTabView() {
       <div className="flex items-start gap-2 rounded-[6px] border border-line bg-surface-deep px-3.5 py-2.5 text-[10px] leading-relaxed text-ink-muted">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink" />
         <span>
-          Local-first architecture: credentials stay in your OS vault (Windows Credential Manager, macOS Keychain, or Linux Secret Service) with zero telemetry and read-only MCP isolation. The only outbound requests are loading fonts from Google Fonts and checking GitHub Releases for signed updates.
+          Local-first architecture: credentials stay in your OS vault (Windows Credential Manager, macOS Keychain, or Linux Secret Service) with zero telemetry and read-only MCP isolation. The only outbound requests are loading fonts from Google Fonts, optional symbol icons from jsDelivr, and checking GitHub Releases for signed updates.
         </span>
       </div>
 

@@ -6,7 +6,7 @@ use crate::domain::bridge_protocol::EaOutboundMsg;
 use crate::domain::market::{ApiError, OrderIntent, OrderSide, PendingOrder, Position};
 use crate::domain::workspace::TradeHistoryRecord;
 use crate::handlers::terminal_handler::AppState;
-use crate::use_cases::risk::validate_order_against_guards;
+use crate::use_cases::risk::{validate_order_against_guards, validate_ticket_id};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,8 +22,22 @@ pub async fn submit_broker_order(
     spread_pips: f64,
     daily_dd_used_pct: f64,
 ) -> Result<Position, ApiError> {
+    let order_type = intent.order_type.trim().to_ascii_uppercase();
+    if !matches!(order_type.as_str(), "MARKET" | "LIMIT" | "STOP") {
+        return Err(ApiError::new("INVALID_ORDER_TYPE", "Order type must be MARKET, LIMIT, or STOP."));
+    }
+    let eff_spread = if spread_pips.is_finite() {
+        state.agent_hub.latest_spread_pips(&intent.symbol).map(|live| spread_pips.max(live)).unwrap_or(spread_pips)
+    } else {
+        spread_pips
+    };
+    let eff_dd = if daily_dd_used_pct.is_finite() {
+        state.agent_hub.floating_drawdown_pct().map(|live| daily_dd_used_pct.max(live)).unwrap_or(daily_dd_used_pct)
+    } else {
+        daily_dd_used_pct
+    };
     let guards = state.risk_guards.lock().map(|g| g.clone()).unwrap_or_default();
-    validate_order_against_guards(&intent, spread_pips, daily_dd_used_pct, &guards)?;
+    validate_order_against_guards(&intent, eff_spread, eff_dd, &guards)?;
 
     let req_id = state.bridge.next_req_id("ord");
     let side_str = if intent.side == OrderSide::Long { "LONG" } else { "SHORT" };
@@ -31,7 +45,7 @@ pub async fn submit_broker_order(
         req_id: req_id.clone(),
         symbol: intent.symbol.clone(),
         side: side_str.into(),
-        order_type: intent.order_type.clone(),
+        order_type,
         lots: intent.lots,
         price: intent.entry,
         sl: intent.stop_loss,
@@ -61,6 +75,10 @@ pub async fn modify_broker_position(
     sl: f64,
     tp: f64,
 ) -> Result<(), ApiError> {
+    let ticket = validate_ticket_id(&ticket)?;
+    if !sl.is_finite() || !tp.is_finite() || sl < 0.0 || tp < 0.0 {
+        return Err(ApiError::new("INVALID_ORDER_PARAMS", "SL and TP must be finite non-negative prices."));
+    }
     let req_id = state.bridge.next_req_id("mod");
     let msg = EaOutboundMsg::PositionModify { req_id: req_id.clone(), ticket, sl, tp };
     match state.bridge.send_order_and_wait(req_id, msg, Duration::from_secs(5)).await? {
@@ -75,6 +93,10 @@ pub async fn close_broker_position(
     ticket: String,
     lots: f64,
 ) -> Result<(), ApiError> {
+    let ticket = validate_ticket_id(&ticket)?;
+    if !lots.is_finite() || lots < 0.0 {
+        return Err(ApiError::new("INVALID_ORDER_PARAMS", "Close volume must be a finite non-negative number."));
+    }
     let req_id = state.bridge.next_req_id("cls");
     let msg = EaOutboundMsg::PositionClose { req_id: req_id.clone(), ticket, lots };
     match state.bridge.send_order_and_wait(req_id, msg, Duration::from_secs(5)).await? {
@@ -88,6 +110,7 @@ pub async fn cancel_broker_order(
     state: State<'_, AppState>,
     ticket: String,
 ) -> Result<(), ApiError> {
+    let ticket = validate_ticket_id(&ticket)?;
     let req_id = state.bridge.next_req_id("cxl");
     let msg = EaOutboundMsg::OrderCancel { req_id: req_id.clone(), ticket };
     match state.bridge.send_order_and_wait(req_id, msg, Duration::from_secs(5)).await? {

@@ -22,6 +22,11 @@ const MIN_LOTS: f64 = 0.01;
 const MAX_LOTS: f64 = 100.0;
 
 pub fn compute_position_size(input: &PositionSizeInput) -> Result<PositionSizeOutput, ApiError> {
+    if !input.equity.is_finite() || !input.risk_pct.is_finite() || !input.entry.is_finite()
+        || !input.stop_loss.is_finite() || !input.pip_size.is_finite() || !input.pip_value_per_lot.is_finite()
+    {
+        return Err(ApiError::new("INVALID_RISK_INPUT", "All position sizing inputs must be finite numbers."));
+    }
     if input.equity <= 0.0 || input.pip_size <= 0.0 || input.pip_value_per_lot <= 0.0 {
         return Err(ApiError::new(
             "INVALID_RISK_INPUT",
@@ -56,12 +61,42 @@ pub fn compute_position_size(input: &PositionSizeInput) -> Result<PositionSizeOu
     })
 }
 
+pub fn validate_risk_guard_config(config: &RiskGuardConfig) -> Result<(), ApiError> {
+    if !config.max_lots.is_finite() || !config.max_spread_pips.is_finite() || !config.max_daily_drawdown_pct.is_finite() {
+        return Err(ApiError::new("INVALID_RISK_GUARD", "All risk guard limits must be finite numbers."));
+    }
+    if config.max_lots <= 0.0 || config.max_spread_pips <= 0.0 || config.max_daily_drawdown_pct <= 0.0 || config.max_daily_drawdown_pct > 100.0 {
+        return Err(ApiError::new("INVALID_RISK_GUARD", "Risk guard limits must be greater than zero (drawdown <= 100%)."));
+    }
+    Ok(())
+}
+
+pub fn validate_ticket_id(ticket: &str) -> Result<String, ApiError> {
+    let trimmed = ticket.trim();
+    if trimmed.is_empty() || trimmed.len() > 20 || !trimmed.chars().all(|c| c.is_ascii_digit()) {
+        return Err(ApiError::new("INVALID_TICKET", "MT5 ticket ID must be a non-empty numeric value."));
+    }
+    Ok(trimmed.to_string())
+}
+
 pub fn validate_order_against_guards(
     intent: &OrderIntent,
     spread_pips: f64,
     daily_dd_used_pct: f64,
     guards: &RiskGuardConfig,
 ) -> Result<(), ApiError> {
+    validate_risk_guard_config(guards)?;
+    if intent.symbol.trim().is_empty() {
+        return Err(ApiError::new("INVALID_ORDER_PARAMS", "Order symbol is required."));
+    }
+    if !intent.lots.is_finite() || !intent.entry.is_finite() || !intent.stop_loss.is_finite() || !intent.take_profit.is_finite()
+        || intent.entry < 0.0 || intent.stop_loss < 0.0 || intent.take_profit < 0.0
+    {
+        return Err(ApiError::new("INVALID_ORDER_PARAMS", "Order lots and price levels must be finite non-negative numbers."));
+    }
+    if !spread_pips.is_finite() || spread_pips < 0.0 || !daily_dd_used_pct.is_finite() || daily_dd_used_pct < 0.0 {
+        return Err(ApiError::new("INVALID_RISK_INPUT", "Spread and daily drawdown inputs must be finite non-negative numbers."));
+    }
     if intent.lots <= 0.0 || intent.lots > guards.max_lots {
         return Err(ApiError::new(
             "LOT_LIMIT_EXCEEDED",
@@ -143,5 +178,26 @@ mod tests {
             validate_order_against_guards(&intent, 1.6, 3.0, &guards).unwrap_err().code,
             "DAILY_DRAWDOWN_LOCKED"
         );
+    }
+
+    #[test]
+    fn rejects_nan_infinity_and_invalid_tickets() {
+        let intent = OrderIntent {
+            symbol: "XAUUSD".into(), side: OrderSide::Long, order_type: "MARKET".into(),
+            lots: f64::NAN, entry: 3736.0, stop_loss: 3730.0, take_profit: 3750.0,
+        };
+        let guards = RiskGuardConfig::default();
+        assert_eq!(validate_order_against_guards(&intent, 1.0, 0.0, &guards).unwrap_err().code, "INVALID_ORDER_PARAMS");
+
+        let ok_intent = OrderIntent { lots: 0.5, ..intent };
+        assert_eq!(validate_order_against_guards(&ok_intent, f64::NAN, 0.0, &guards).unwrap_err().code, "INVALID_RISK_INPUT");
+        assert_eq!(validate_order_against_guards(&ok_intent, 1.0, f64::INFINITY, &guards).unwrap_err().code, "INVALID_RISK_INPUT");
+        assert!(validate_risk_guard_config(&RiskGuardConfig { max_lots: f64::NAN, ..guards.clone() }).is_err());
+        assert!(validate_risk_guard_config(&RiskGuardConfig { max_daily_drawdown_pct: 120.0, ..guards }).is_err());
+
+        assert_eq!(validate_ticket_id(" 900123 ").unwrap(), "900123");
+        assert!(validate_ticket_id("").is_err());
+        assert!(validate_ticket_id("123abc").is_err());
+        assert!(validate_ticket_id("123\n456").is_err());
     }
 }
