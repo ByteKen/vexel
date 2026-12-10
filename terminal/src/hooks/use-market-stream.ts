@@ -70,8 +70,6 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
             lastExisting !== null &&
             barTimeMatchesTimeframe(ev.bar.time, stepSec, plan.isResampled ? 0 : lastExisting.time, ev.timestampMs);
 
-          let ema21 = mid;
-          let vwap = mid;
           let outBar = EMPTY_BAR;
           const openDay =
             ds.openDayPrice ||
@@ -79,33 +77,18 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
             lastExisting?.open ||
             mid;
 
+          let finalBar = outBar;
           if (lastExisting) {
             // Update active TF bar strictly when aligned; aggregate live base ticks for custom intervals
-            outBar = exactBarMatch
+            finalBar = exactBarMatch
               ? (plan.isResampled ? mergeLiveTickIntoResampledBar(lastExisting, ev.bar, ev.bid, tf) : ev.bar)
               : { ...lastExisting, high: Math.max(lastExisting.high, ev.bid), low: Math.min(lastExisting.low, ev.bid), close: ev.bid };
-            upsertLiveBar(ds.bars, outBar);
-            const lastEma = ds.ema21[ds.ema21.length - 1];
-            const prevClosedEma =
-              lastEma && lastEma.time === outBar.time
-                ? (ds.ema21[ds.ema21.length - 2]?.value ?? mid)
-                : (lastEma?.value ?? mid);
-            const lastVwap = ds.vwap[ds.vwap.length - 1];
-            const prevClosedVwap =
-              lastVwap && lastVwap.time === outBar.time
-                ? (ds.vwap[ds.vwap.length - 2]?.value ?? mid)
-                : (lastVwap?.value ?? mid);
-            ema21 = Number((mid * (2 / 22) + prevClosedEma * (1 - 2 / 22)).toFixed(spec.precision));
-            vwap = Number((prevClosedVwap * 0.996 + mid * 0.004).toFixed(spec.precision));
-            if (lastEma && lastEma.time === outBar.time) lastEma.value = ema21;
-            else if (!lastEma || outBar.time > lastEma.time) ds.ema21.push({ time: outBar.time, value: ema21 });
-            if (lastVwap && lastVwap.time === outBar.time) lastVwap.value = vwap;
-            else if (!lastVwap || outBar.time > lastVwap.time) ds.vwap.push({ time: outBar.time, value: vwap });
+            upsertLiveBar(ds.bars, finalBar);
           }
 
           tickBus.publish({
             symbol: code, bid: ev.bid, ask: ev.ask, mid, spreadPips: ev.spreadPips, timestampMs: ev.timestampMs,
-            bar: outBar, change: mid - openDay, changePct: openDay > 0 ? ((mid - openDay) / openDay) * 100 : 0, ema21, vwap,
+            bar: finalBar, change: mid - openDay, changePct: openDay > 0 ? ((mid - openDay) / openDay) * 100 : 0, ema21: mid, vwap: mid,
           });
         },
         onAccount: (acct) => useWorkspaceStore.getState().syncLiveAccount(acct.balance, acct.equity),
@@ -156,6 +139,27 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
       })
       .catch(() => {});
 
+    // Queue secondary 15m watchlist sparklines after active chart loads (max 2 concurrent)
+    const prefetchWatchlist = () => {
+      const queue = allCodes.filter(
+        (code) => !(code === activeSymbol && activeTimeframe === '15m') && getMarketDataset(code, '15m').bars.length === 0,
+      );
+      if (queue.length === 0 || cancelled) return;
+      let cursor = 0;
+      const runWorker = async () => {
+        while (!cancelled && cursor < queue.length) {
+          const code = queue[cursor++];
+          const spec = getSymbolSpec(code);
+          try {
+            const bars = await mt5Client.fetchHistory(code, '15m', 48);
+            if (!cancelled && bars.length > 0) setMarketDataset(code, '15m', bars, spec.precision, false);
+          } catch { /* non-fatal background sparkline miss */ }
+        }
+      };
+      const workers = Math.min(2, queue.length);
+      for (let i = 0; i < workers; i += 1) void runWorker();
+    };
+
     void mt5Client
       .fetchHistory(activeSymbol, plan.wireTf, reqCount)
       .then((rawBars) => {
@@ -186,21 +190,8 @@ export function useMarketStream(activeSymbol: SymbolCode, activeTimeframe: Timef
             .getState()
             .appendBridgeLog('WARN', `History load failed (${activeSymbol} ${activeTimeframe}): ${extractErrorMessage(err)}`);
         }
-      });
-
-    // Populate real 15m watchlist sparklines & daily opens for secondary symbols
-    for (const code of allCodes) {
-      if (code === activeSymbol && activeTimeframe === '15m') continue;
-      if (getMarketDataset(code, '15m').bars.length > 0) continue;
-      const spec = getSymbolSpec(code);
-      void mt5Client
-        .fetchHistory(code, '15m', 48)
-        .then((bars) => {
-          if (cancelled || bars.length === 0) return;
-          setMarketDataset(code, '15m', bars, spec.precision, false);
-        })
-        .catch(() => {});
-    }
+      })
+      .finally(prefetchWatchlist);
 
     return () => {
       cancelled = true;

@@ -21,24 +21,15 @@ use crate::use_cases::structure_indicators::{compute_atr14_series, normalize_tim
 use crate::use_cases::structure_v2::analyze_structure_v2;
 
 pub(crate) struct HubInner {
-    pub(crate) active_symbol: String,
-    pub(crate) active_timeframe: String,
-    pub(crate) quotes: HashMap<String, LiveQuoteSnapshot>,
-    pub(crate) mtf: MtfBarCache,
-    pub(crate) broker_offset_sec: i64,
-    prev_tick_clock: HashMap<String, (i64, i64)>,
-    last_bos_time: HashMap<String, i64>,
-    touch_cooldowns: HashMap<String, Instant>,
-    last_spread_alert: HashMap<String, Instant>,
-    pub(crate) groundable_ids: HashMap<String, HashSet<String>>,
-    pub(crate) account: Option<AccountSnapshot>,
-    pub(crate) positions: Vec<Position>,
-    cached_drawings: Vec<Value>,
-    pub(crate) config: AgentStreamConfig,
-    pub(crate) active_ghost: Option<GhostSetupProposal>,
-    recent_triggers: VecDeque<AgentTriggerEvent>,
-    pub(crate) last_tokens: u32,
-    pub(crate) last_build_ms: f64,
+    pub(crate) active_symbol: String, pub(crate) active_timeframe: String,
+    pub(crate) quotes: HashMap<String, LiveQuoteSnapshot>, pub(crate) mtf: MtfBarCache,
+    pub(crate) broker_offset_sec: i64, prev_tick_clock: HashMap<String, (i64, i64)>,
+    last_bos_time: HashMap<String, i64>, touch_cooldowns: HashMap<String, Instant>,
+    last_spread_alert: HashMap<String, Instant>, pub(crate) groundable_ids: HashMap<String, HashSet<String>>,
+    pub(crate) account: Option<AccountSnapshot>, pub(crate) positions: Vec<Position>,
+    cached_drawings: Vec<Value>, pub(crate) config: AgentStreamConfig,
+    pub(crate) active_ghost: Option<GhostSetupProposal>, recent_triggers: VecDeque<AgentTriggerEvent>,
+    pub(crate) last_tokens: u32, pub(crate) last_build_ms: f64,
 }
 
 impl Default for HubInner {
@@ -121,28 +112,37 @@ impl AgentHub {
     }
 
     pub fn active_stream(&self) -> (String, String) {
-        let g = self.inner.lock().expect("agent hub lock");
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         (g.active_symbol.clone(), g.active_timeframe.clone())
+    }
+
+    pub fn latest_spread_pips(&self, symbol: &str) -> Option<f64> {
+        let target = symbol.trim();
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        g.quotes.iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(target))
+            .map(|(_, q)| q.spread_pips)
+            .filter(|v| v.is_finite() && *v >= 0.0)
+    }
+
+    pub fn floating_drawdown_pct(&self) -> Option<f64> {
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let a = g.account.as_ref()?;
+        if !a.balance.is_finite() || !a.equity.is_finite() || a.balance <= 0.0 { return None; }
+        Some(if a.equity < a.balance { ((a.balance - a.equity) / a.balance) * 100.0 } else { 0.0 })
     }
 
     pub fn schema_version(&self) -> ContextSchemaVersion {
         self.inner.lock().map(|g| g.config.schema_version).unwrap_or_default()
     }
 
-    pub fn record_history(&self, symbol: &str, timeframe: &str, bars: &[Bar]) {
-        if let Ok(mut g) = self.inner.lock() { g.mtf.record_series(symbol, timeframe, bars); }
-    }
-
-    pub fn mark_tf_failed(&self, symbol: &str, timeframe: &str) {
-        if let Ok(mut g) = self.inner.lock() { g.mtf.mark_failed(symbol, timeframe); }
-    }
-
+    pub fn record_history(&self, symbol: &str, timeframe: &str, bars: &[Bar]) { if let Ok(mut g) = self.inner.lock() { g.mtf.record_series(symbol, timeframe, bars); } }
+    pub fn mark_tf_failed(&self, symbol: &str, timeframe: &str) { if let Ok(mut g) = self.inner.lock() { g.mtf.mark_failed(symbol, timeframe); } }
     pub fn stale_timeframes(&self, symbol: &str, targets: &[&str]) -> Vec<&'static str> {
         let Ok(g) = self.inner.lock() else { return Vec::new(); };
         let now_broker = (now_utc_secs() > 0).then(|| now_utc_secs() + g.broker_offset_sec);
         g.mtf.stale_timeframes(symbol, targets, now_broker)
     }
-
     pub fn record_account(&self, acct: AccountSnapshot) { if let Ok(mut g) = self.inner.lock() { g.account = Some(acct); } }
     pub fn record_positions(&self, positions: Vec<Position>) { if let Ok(mut g) = self.inner.lock() { g.positions = positions; } }
     pub fn sync_drawings(&self, drawings: Vec<Value>) { if let Ok(mut g) = self.inner.lock() { g.cached_drawings = drawings; } }
@@ -235,7 +235,7 @@ impl AgentHub {
     }
 
     pub fn telemetry(&self) -> AgentServerTelemetry {
-        let g = self.inner.lock().expect("agent hub lock");
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         AgentServerTelemetry {
             mcp_url: format!("http://{DEFAULT_MCP_ADDR}/mcp"), mcp_listening: self.mcp_listening.load(Ordering::Relaxed), mcp_requests: self.mcp_requests.load(Ordering::Relaxed),
             ws_url: format!("ws://{DEFAULT_WS_ADDR}/context/v1"), ws_listening: self.ws_listening.load(Ordering::Relaxed), ws_clients: self.ws_clients.load(Ordering::Relaxed),

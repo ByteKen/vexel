@@ -11,8 +11,8 @@ pub fn load_workspace_snapshot(state: State<'_, AppState>) -> Result<WorkspaceSn
 }
 
 fn refresh_hub_drawings(state: &State<'_, AppState>) {
-    if let Ok(snap) = state.repo.load_snapshot() {
-        state.agent_hub.sync_drawings(snap.drawings);
+    if let Ok(drawings) = state.repo.load_drawings() {
+        state.agent_hub.sync_drawings(drawings);
     }
 }
 

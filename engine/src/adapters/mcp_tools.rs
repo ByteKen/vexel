@@ -82,7 +82,7 @@ pub async fn handle_tool_call(deps: &McpDeps, name: &str, args: &Value) -> Value
             json!({ "content": [{ "type": "text", "text": text }] })
         }
         "get_pinned_drawings" => {
-            let all_drawings = deps.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
+            let all_drawings = deps.repo.load_drawings().unwrap_or_default();
             let pinned = extract_pinned_drawings(&all_drawings, args.get("symbol").and_then(Value::as_str));
             json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&pinned).unwrap_or_default() }] })
         }

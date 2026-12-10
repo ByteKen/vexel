@@ -36,7 +36,7 @@ impl AgentHub {
         symbol: Option<&str>, timeframe: Option<&str>, feeds_override: Option<&[String]>,
     ) -> MarketContextSnapshot {
         let t0 = std::time::Instant::now();
-        let mut g = self.inner.lock().expect("agent hub lock");
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let sym = symbol.filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| g.active_symbol.clone());
         let tf = timeframe.filter(|s| !s.is_empty()).map(normalize_timeframe).map(str::to_string).unwrap_or_else(|| g.active_timeframe.clone());
         let feeds = feeds_override.map(|f| f.to_vec()).unwrap_or_else(|| g.config.enabled_feeds.clone());
@@ -61,7 +61,7 @@ impl AgentHub {
     ) -> MarketContextV2Snapshot {
         let t0 = std::time::Instant::now();
         let econ_events = cached_macro_items();
-        let mut g = self.inner.lock().expect("agent hub lock");
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let sym = symbol.filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| g.active_symbol.clone());
         let tf = timeframe.filter(|s| !s.is_empty()).map(normalize_timeframe).map(str::to_string).unwrap_or_else(|| g.active_timeframe.clone());
         let feeds = feeds_override.map(|f| f.to_vec()).unwrap_or_else(|| g.config.enabled_feeds.clone());

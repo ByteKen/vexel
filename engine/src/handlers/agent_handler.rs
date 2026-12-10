@@ -49,7 +49,7 @@ pub async fn get_market_context(
     }
     ensure_mtf_warm(&state.agent_hub, &state.bridge, &eff_sym, &targets).await;
 
-    let drawings = state.repo.load_snapshot().map(|s| s.drawings).unwrap_or_default();
+    let drawings = state.repo.load_drawings().unwrap_or_default();
     let stats = state.bridge.stats();
     let digits = state.bridge.symbol_digits(&eff_sym);
     Ok(state.agent_hub.build_context_json(
