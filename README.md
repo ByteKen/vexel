@@ -20,8 +20,8 @@
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2962ff?style=flat-square" alt="Platform Windows macOS Linux" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-2962ff?style=flat-square" alt="GPL-3.0 License" />
   <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
-  <a href="https://m8ven.ai/mcp/byteken-vexel-u4379t?s=readme">
-    <img src="https://m8ven.ai/badge/mcp/byteken-vexel-u4379t?v=28812b2216b751e5d7c3d8103cb796ca" alt="M8ven Score" />
+  <a href="https://m8ven.ai/badge/mcp/byteken/vexel">
+    <img src="https://m8ven.ai/mcp/byteken/vexel?s=readme" alt="M8ven Score" />
   </a>
 </p>
 
