@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import { DEFAULT_EMOJI } from '@/constants/drawing-emojis';
 import { DEFAULT_FAVORITE_TOOLS, TOOL_RAIL_GROUPS } from '@/constants/drawing-tools';
 import type { DrawingToolId } from '@/lib/market/market.types';
 
 const PREFS_KEY = 'vexel.drawing.prefs.v1';
 const PREFS_VERSION = 2;
+const MAX_RECENT_EMOJIS = 12;
 
 interface StoredPrefs {
   stayInDrawingMode: boolean;
@@ -11,6 +13,8 @@ interface StoredPrefs {
   favorites: DrawingToolId[];
   groupLastTool: Record<string, DrawingToolId>;
   barPos: { x: number; y: number } | null;
+  selectedEmoji: string;
+  recentEmojis: string[];
 }
 
 function defaultGroupTools(): Record<string, DrawingToolId> {
@@ -24,6 +28,8 @@ function readPrefs(): StoredPrefs {
     favorites: [...DEFAULT_FAVORITE_TOOLS],
     groupLastTool: defaultGroupTools(),
     barPos: null,
+    selectedEmoji: DEFAULT_EMOJI,
+    recentEmojis: [],
   };
   if (typeof window === 'undefined') return fallback;
   try {
@@ -40,6 +46,10 @@ function readPrefs(): StoredPrefs {
       favorites: Array.isArray(parsed.favorites) && parsed.favorites.length > 0 ? parsed.favorites : fallback.favorites,
       groupLastTool: { ...fallback.groupLastTool, ...(parsed.groupLastTool ?? {}) },
       barPos: parsed.barPos && typeof parsed.barPos.x === 'number' && typeof parsed.barPos.y === 'number' ? parsed.barPos : null,
+      selectedEmoji: typeof parsed.selectedEmoji === 'string' && parsed.selectedEmoji.trim() ? parsed.selectedEmoji : DEFAULT_EMOJI,
+      recentEmojis: Array.isArray(parsed.recentEmojis)
+        ? parsed.recentEmojis.filter((e): e is string => typeof e === 'string' && e.trim().length > 0).slice(0, MAX_RECENT_EMOJIS)
+        : [],
     };
   } catch {
     return fallback;
@@ -77,6 +87,7 @@ interface DrawingPrefsStore extends StoredPrefs {
   reorderFavoriteTool: (fromId: DrawingToolId, toId: DrawingToolId) => void;
   setGroupLastTool: (groupId: string, tool: DrawingToolId) => void;
   setBarPos: (pos: { x: number; y: number } | null) => void;
+  setSelectedEmoji: (emoji: string) => void;
 }
 
 function persist(s: DrawingPrefsStore): void {
@@ -86,6 +97,8 @@ function persist(s: DrawingPrefsStore): void {
     favorites: s.favorites,
     groupLastTool: s.groupLastTool,
     barPos: s.barPos,
+    selectedEmoji: s.selectedEmoji,
+    recentEmojis: s.recentEmojis,
   });
 }
 
@@ -126,6 +139,16 @@ export const useDrawingPrefsStore = create<DrawingPrefsStore>((set, get) => ({
 
   setBarPos: (barPos) => {
     set({ barPos });
+    persist(get());
+  },
+
+  setSelectedEmoji: (emoji) => {
+    const clean = emoji.trim();
+    if (!clean) return;
+    set((s) => ({
+      selectedEmoji: clean,
+      recentEmojis: [clean, ...s.recentEmojis.filter((e) => e !== clean)].slice(0, MAX_RECENT_EMOJIS),
+    }));
     persist(get());
   },
 }));

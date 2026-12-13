@@ -12,7 +12,7 @@ const PREFS_KEY = 'vexel.chart.prefs.v1';
 const VIEWPORTS_KEY = 'vexel.chart.viewports.v1';
 const MAX_VIEWPORTS = 48;
 const VALID_RIGHT_TABS: ReadonlySet<string> = new Set(['trade', 'watchlist', 'agent']);
-const VALID_BLOTTER_TABS: ReadonlySet<string> = new Set(['positions', 'pending', 'history', 'journal', 'economic', 'script', 'mt5-log']);
+const VALID_BLOTTER_TABS: ReadonlySet<string> = new Set(['positions', 'pending', 'history', 'journal', 'economic', 'script', 'backtest', 'mt5-log']);
 
 export interface ChartViewportState {
   v?: number;
@@ -36,6 +36,8 @@ export interface PersistedWorkspacePrefs {
   drawingsLocked: boolean;
   drawingsVisible: boolean;
   rightDockTab: RightDockTab;
+  rightDockOpen: boolean;
+  rightDockWidth: number;
   blotterTab: BlotterTab;
   blotterOpen: boolean;
   blotterHeight: number;
@@ -61,6 +63,10 @@ export function sanitizeWorkspacePrefs(raw: unknown): Partial<PersistedWorkspace
   if (typeof obj.drawingsLocked === 'boolean') out.drawingsLocked = obj.drawingsLocked;
   if (typeof obj.drawingsVisible === 'boolean') out.drawingsVisible = obj.drawingsVisible;
   if (typeof obj.rightDockTab === 'string' && VALID_RIGHT_TABS.has(obj.rightDockTab)) out.rightDockTab = obj.rightDockTab as RightDockTab;
+  if (typeof obj.rightDockOpen === 'boolean') out.rightDockOpen = obj.rightDockOpen;
+  if (typeof obj.rightDockWidth === 'number' && Number.isFinite(obj.rightDockWidth)) {
+    out.rightDockWidth = Math.min(680, Math.max(260, Math.round(obj.rightDockWidth)));
+  }
   if (typeof obj.blotterTab === 'string' && VALID_BLOTTER_TABS.has(obj.blotterTab)) out.blotterTab = obj.blotterTab as BlotterTab;
   if (typeof obj.blotterOpen === 'boolean') out.blotterOpen = obj.blotterOpen;
   if (typeof obj.blotterHeight === 'number' && Number.isFinite(obj.blotterHeight)) {

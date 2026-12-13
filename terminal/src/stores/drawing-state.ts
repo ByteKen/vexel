@@ -5,16 +5,19 @@ import type { DrawingItem } from '@/lib/drawings/drawing.types';
 import type { SymbolCode } from '@/lib/market/market.types';
 
 const MAX_HISTORY = 40;
+const earlyDeletedIds = new Set<string>();
 
 interface DrawingStore {
   drawings: DrawingItem[];
   selectedId: string | null;
+  editingTextId: string | null;
   undoStack: DrawingItem[][];
   redoStack: DrawingItem[][];
   hydrated: boolean;
 
   hydrate: (loaded?: DrawingItem[] | null) => void;
   selectDrawing: (id: string | null) => void;
+  startEditingText: (id: string | null) => void;
   addDrawing: (item: DrawingItem) => void;
   updateDrawing: (id: string, patch: Partial<DrawingItem>, recordUndo?: boolean) => void;
   snapshotForUndo: () => void;
@@ -28,17 +31,33 @@ interface DrawingStore {
 export const useDrawingStore = create<DrawingStore>((set, get) => ({
   drawings: [],
   selectedId: null,
+  editingTextId: null,
   undoStack: [],
   redoStack: [],
   hydrated: false,
 
   hydrate: (loaded) => {
     if (get().hydrated) return;
-    const next = (loaded ?? []).filter((d) => !d.id.startsWith('drw-seed-'));
-    set({ drawings: next, hydrated: true });
+    const existing = get().drawings;
+    const existingIds = new Set(existing.map((d) => d.id));
+    const mergedLoaded = (loaded ?? []).filter(
+      (d) => !d.id.startsWith('drw-seed-') && !earlyDeletedIds.has(d.id) && !existingIds.has(d.id),
+    );
+    earlyDeletedIds.clear();
+    set({ drawings: [...mergedLoaded, ...existing], hydrated: true });
   },
 
-  selectDrawing: (selectedId) => set({ selectedId }),
+  selectDrawing: (selectedId) =>
+    set((s) => ({
+      selectedId,
+      editingTextId: s.editingTextId && s.editingTextId === selectedId ? s.editingTextId : null,
+    })),
+
+  startEditingText: (editingTextId) =>
+    set((s) => ({
+      editingTextId,
+      selectedId: editingTextId ?? s.selectedId,
+    })),
 
   snapshotForUndo: () =>
     set((s) => ({
@@ -78,11 +97,13 @@ export const useDrawingStore = create<DrawingStore>((set, get) => ({
   },
 
   deleteDrawing: (id) => {
+    if (!get().hydrated) earlyDeletedIds.add(id);
     const prev = get().drawings;
     const next = prev.filter((d) => d.id !== id);
     set((s) => ({
       drawings: next,
       selectedId: s.selectedId === id ? null : s.selectedId,
+      editingTextId: s.editingTextId === id ? null : s.editingTextId,
       undoStack: [...s.undoStack.slice(-(MAX_HISTORY - 1)), prev],
       redoStack: [],
     }));
@@ -114,36 +135,48 @@ export const useDrawingStore = create<DrawingStore>((set, get) => ({
   clearSymbol: (symbol) => {
     const prev = get().drawings;
     const next = prev.filter((d) => d.symbol !== symbol || d.locked);
+    if (!get().hydrated) {
+      for (const d of prev) {
+        if (d.symbol === symbol && !d.locked) earlyDeletedIds.add(d.id);
+      }
+    }
     set((s) => ({
       drawings: next,
       selectedId: null,
+      editingTextId: null,
       undoStack: [...s.undoStack.slice(-(MAX_HISTORY - 1)), prev],
       redoStack: [],
     }));
     void workspaceStorage.clearSymbolDrawings(symbol, next);
   },
 
-  undo: () =>
-    set((s) => {
-      if (s.undoStack.length === 0) return s;
-      const previous = s.undoStack[s.undoStack.length - 1];
-      return {
-        drawings: previous,
-        selectedId: null,
-        undoStack: s.undoStack.slice(0, -1),
-        redoStack: [...s.redoStack.slice(-(MAX_HISTORY - 1)), s.drawings],
-      };
-    }),
+  undo: () => {
+    const s = get();
+    if (s.undoStack.length === 0) return;
+    const prev = s.drawings;
+    const previous = s.undoStack[s.undoStack.length - 1];
+    set({
+      drawings: previous,
+      selectedId: null,
+      editingTextId: null,
+      undoStack: s.undoStack.slice(0, -1),
+      redoStack: [...s.redoStack.slice(-(MAX_HISTORY - 1)), prev],
+    });
+    void workspaceStorage.syncDrawingsDiff(prev, previous);
+  },
 
-  redo: () =>
-    set((s) => {
-      if (s.redoStack.length === 0) return s;
-      const restored = s.redoStack[s.redoStack.length - 1];
-      return {
-        drawings: restored,
-        selectedId: null,
-        undoStack: [...s.undoStack.slice(-(MAX_HISTORY - 1)), s.drawings],
-        redoStack: s.redoStack.slice(0, -1),
-      };
-    }),
+  redo: () => {
+    const s = get();
+    if (s.redoStack.length === 0) return;
+    const prev = s.drawings;
+    const restored = s.redoStack[s.redoStack.length - 1];
+    set({
+      drawings: restored,
+      selectedId: null,
+      editingTextId: null,
+      undoStack: [...s.undoStack.slice(-(MAX_HISTORY - 1)), prev],
+      redoStack: s.redoStack.slice(0, -1),
+    });
+    void workspaceStorage.syncDrawingsDiff(prev, restored);
+  },
 }));
