@@ -10,6 +10,7 @@ import { tickBus } from '@/lib/market/tick-bus';
 import { loadWorkspacePrefs } from '@/lib/persistence/chart-state-storage';
 import { workspaceStorage } from '@/lib/persistence/workspace-storage';
 import { checkRiskGuards } from '@/lib/risk/risk-utils';
+import { useReplayStore } from './replay-state';
 import { checkPreTradeChecklistGuard, resetChecklistAfterOrder } from './trade-checklist-state';
 import {
   applyClosePosition, applyConfirmedClosePositions, computeCloseLots, computeTodayRealizedPnl,
@@ -28,7 +29,7 @@ export type { OrderOpenParams, TicketPreset } from './workspace-actions-utils';
 const SAVED_PREFS = loadWorkspacePrefs();
 
 interface WorkspaceStore {
-  symbol: SymbolCode; timeframe: Timeframe; rightDockTab: RightDockTab;
+  symbol: SymbolCode; timeframe: Timeframe; rightDockTab: RightDockTab; rightDockOpen: boolean; rightDockWidth: number;
   blotterTab: BlotterTab; blotterOpen: boolean; blotterHeight: number; activeTool: DrawingToolId;
   magnetSnap: boolean; drawingsLocked: boolean; drawingsVisible: boolean; chartPanMode: ChartPanMode; resetChartViewSeq: number;
   showEma: boolean; showVwap: boolean; showVolume: boolean; agentOverlayOn: boolean; ghostSetupVisible: boolean;
@@ -41,7 +42,7 @@ interface WorkspaceStore {
 
   hydrateRecords: (history?: TradeHistoryRecord[], journal?: JournalEntry[]) => void;
   setSymbol: (symbol: SymbolCode) => void; setTimeframe: (tf: Timeframe) => void;
-  setRightDockTab: (tab: RightDockTab) => void; setBlotterTab: (tab: BlotterTab) => void;
+  setRightDockTab: (tab: RightDockTab) => void; toggleRightDock: () => void; setRightDockWidth: (width: number) => void; setBlotterTab: (tab: BlotterTab) => void;
   toggleBlotter: () => void; setBlotterHeight: (height: number) => void; setActiveTool: (tool: DrawingToolId) => void;
   toggleMagnet: () => void; toggleDrawingsLocked: () => void; toggleDrawingsVisible: () => void;
   toggleEma: () => void; toggleVwap: () => void; toggleVolume: () => void;
@@ -65,7 +66,7 @@ interface WorkspaceStore {
 
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   symbol: SAVED_PREFS.symbol ?? 'XAUUSD', timeframe: SAVED_PREFS.timeframe ?? '15m',
-  rightDockTab: SAVED_PREFS.rightDockTab ?? 'trade', blotterTab: SAVED_PREFS.blotterTab ?? 'positions',
+  rightDockTab: SAVED_PREFS.rightDockTab ?? 'trade', rightDockOpen: SAVED_PREFS.rightDockOpen ?? true, rightDockWidth: SAVED_PREFS.rightDockWidth ?? 368, blotterTab: SAVED_PREFS.blotterTab ?? 'positions',
   blotterOpen: SAVED_PREFS.blotterOpen ?? true, blotterHeight: SAVED_PREFS.blotterHeight ?? 158, activeTool: 'crosshair',
   magnetSnap: SAVED_PREFS.magnetSnap ?? true, drawingsLocked: SAVED_PREFS.drawingsLocked ?? false,
   drawingsVisible: SAVED_PREFS.drawingsVisible ?? true, chartPanMode: SAVED_PREFS.chartPanMode ?? 'fixed', resetChartViewSeq: 0,
@@ -83,7 +84,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     return { history: mergedHistory, realizedDayPnl: computeTodayRealizedPnl(mergedHistory), journal: (journal ?? []).filter((j) => !j.id.startsWith('jrn-seed-')) };
   }),
   setSymbol: (symbol) => set({ symbol }), setTimeframe: (timeframe) => set({ timeframe }),
-  setRightDockTab: (rightDockTab) => set({ rightDockTab }), setBlotterTab: (blotterTab) => set({ blotterTab, blotterOpen: true }),
+  setRightDockTab: (rightDockTab) => set({ rightDockTab, rightDockOpen: true }), toggleRightDock: () => set((s) => ({ rightDockOpen: !s.rightDockOpen })), setRightDockWidth: (w) => set({ rightDockWidth: Math.min(680, Math.max(260, Math.round(w))) }), setBlotterTab: (blotterTab) => set({ blotterTab, blotterOpen: true }),
   toggleBlotter: () => set((s) => ({ blotterOpen: !s.blotterOpen })), setBlotterHeight: (h) => set({ blotterHeight: Math.min(620, Math.max(108, h)) }),
   setActiveTool: (activeTool) => set({ activeTool }), toggleMagnet: () => set((s) => ({ magnetSnap: !s.magnetSnap })),
   toggleDrawingsLocked: () => set((s) => ({ drawingsLocked: !s.drawingsLocked })), toggleDrawingsVisible: () => set((s) => ({ drawingsVisible: !s.drawingsVisible })),
@@ -96,7 +97,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   setConnectModalOpen: (connectModalOpen) => set({ connectModalOpen }), setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
   setHistoryModalOpen: (historyModalOpen) => set({ historyModalOpen }),
   openSettingsModal: (tab) => set((s) => ({ settingsModalOpen: true, settingsModalTab: tab ?? s.settingsModalTab })), closeSettingsModal: () => set({ settingsModalOpen: false }),
-  loadTicketPreset: (ticketPreset) => set({ ticketPreset, symbol: ticketPreset.symbol, rightDockTab: 'trade' }), clearTicketPreset: () => set({ ticketPreset: null }),
+  loadTicketPreset: (ticketPreset) => set({ ticketPreset, symbol: ticketPreset.symbol, rightDockTab: 'trade', rightDockOpen: true }), clearTicketPreset: () => set({ ticketPreset: null }),
   clearGuardError: () => set({ guardError: null }), clearOrderNotice: () => set({ orderNotice: null }),
   toggleContextChip: (id) => set((s) => ({ contextChips: s.contextChips.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c)) })),
   updateRiskGuards: (riskGuards) => set({ riskGuards, maxDailyDrawdownPct: riskGuards.maxDailyDrawdownPct }),
@@ -128,6 +129,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     })),
   submitOptimisticOrder: (params) => {
     const s = get();
+    if (useReplayStore.getState().status === 'active') { set({ guardError: 'Exit Bar Replay before placing live MT5 orders.' }); return; }
     if (s.ghostOrders.some((g) => g.symbol === params.symbol)) return;
     if (!mt5Client.isNative() || !s.bridge.connected) {
       const msg = 'Connect MetaTrader 5 before placing orders.';
@@ -176,6 +178,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   previewPositionProtection: (id, field, price) =>
     set((s) => ({ positions: s.positions.map((p) => (p.id === id ? { ...p, [field]: price } : p)) })),
   commitPositionProtection: (id, field, price) => {
+    if (useReplayStore.getState().status === 'active') return;
     const target = get().positions.find((p) => p.id === id);
     if (!target || !get().bridge.connected) return;
     const prevSl = target.sl, prevTp = target.tp;
@@ -194,6 +197,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     if (target) get().commitPositionProtection(id, 'sl', target.entry);
   },
   closePosition: (id, markPrice, fraction = 1) => {
+    if (useReplayStore.getState().status === 'active') return;
     const s = get();
     if (!s.bridge.connected || s.closingPositionIds.includes(id)) return;
     const target = s.positions.find((p) => p.id === id);
@@ -225,6 +229,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       });
   },
   cancelPendingOrder: (id) => {
+    if (useReplayStore.getState().status === 'active') return;
     const prev = get().pendingOrders;
     const target = prev.find((o) => o.id === id);
     set({ pendingOrders: prev.filter((o) => o.id !== id) });

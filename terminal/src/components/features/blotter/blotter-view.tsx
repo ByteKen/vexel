@@ -1,22 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { getSymbolSpec } from '@/constants/symbols';
 import { isEaVersionOutdated } from '@/lib/history/performance-calendar-utils';
 import { tickBus } from '@/lib/market/tick-bus';
-import {
-  calculatePositionPnl,
-  formatMoney,
-  formatSignedMoney,
-  formatSignedPct,
-} from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
+import { StrategyTesterView } from '@/components/features/backtest/strategy-tester-view';
 import { ScriptEditorView } from '@/components/features/script/script-editor-view';
+import { useBacktestStore } from '@/stores/backtest-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useEconomicCalendarStore } from '@/stores/economic-calendar-state';
+import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useScriptStore } from '@/stores/script-state';
+import { executeBulkClosePositions } from '@/stores/workspace-bulk-close';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { TradeHistoryTableView, TradeJournalView } from './blotter-history-journal-view';
+import { computeBlotterSummary, mapPaperTradesToHistory } from './blotter-summary-utils';
 import {
   BridgeLogListView,
   PendingOrdersTableView,
@@ -30,10 +28,22 @@ export function BlotterView() {
   const open = useWorkspaceStore((s) => s.blotterOpen);
   const height = useWorkspaceStore((s) => s.blotterHeight);
   const tab = useWorkspaceStore((s) => s.blotterTab);
-  const positions = useWorkspaceStore((s) => s.positions);
+  const livePositions = useWorkspaceStore((s) => s.positions);
   const closingPositionIds = useWorkspaceStore((s) => s.closingPositionIds);
-  const pendingOrders = useWorkspaceStore((s) => s.pendingOrders);
-  const history = useWorkspaceStore((s) => s.history);
+  const livePendingOrders = useWorkspaceStore((s) => s.pendingOrders);
+  const liveHistory = useWorkspaceStore((s) => s.history);
+  const replayActive = useReplayStore((s) => s.status === 'active');
+  const replayCursor = useReplayStore((s) => s.cursorIndex);
+  const replayPaper = useReplayStore((s) => s.paper);
+  const replaySymbol = useReplayStore((s) => s.symbol);
+  const backtestTradeCount = useBacktestStore((s) => s.report?.trades.length ?? 0);
+  const positions = replayActive ? replayPaper.positions : livePositions;
+  const pendingOrders = replayActive ? replayPaper.pendingOrders : livePendingOrders;
+  const history = useMemo(
+    () => (replayActive ? mapPaperTradesToHistory(replayPaper, replaySymbol) : liveHistory),
+    [replayActive, replayPaper, replaySymbol, liveHistory],
+  );
+  const replayMark = replayActive ? (getReplaySimulatedQuote()?.mid ?? null) : null;
   const historyLoadedDays = useWorkspaceStore((s) => s.historyLoadedDays);
   const historySyncing = useWorkspaceStore((s) => s.historySyncing);
   const journal = useWorkspaceStore((s) => s.journal);
@@ -69,55 +79,53 @@ export function BlotterView() {
 
   useEffect(() => {
     const updateSummary = () => {
-      let floating = 0;
-      for (const pos of positions) {
-        const spec = getSymbolSpec(pos.symbol);
-        const mark = tickBus.getLatest(pos.symbol)?.mid;
-        floating += mark !== undefined ? calculatePositionPnl(pos, mark, spec) : (pos.profit ?? 0);
-      }
-      const hasAcct = connected || liveEquity !== null;
-      const equity = positions.length > 0 ? balance + floating : (liveEquity ?? balance);
-      const dayPnl = realizedDayPnl + floating;
-      const dayPct = balance > 0 ? (dayPnl / balance) * 100 : 0;
-      const usedDd = dayPct < 0 ? Math.min(maxDd, Math.abs(dayPct)) : 0;
-
-      if (equityRef.current) equityRef.current.textContent = hasAcct ? formatMoney(equity) : '—';
+      const snap = computeBlotterSummary({
+        replayActive, replayPaper, positions, balance, liveEquity, connected, realizedDayPnl, maxDd,
+      });
+      if (equityRef.current) equityRef.current.textContent = snap.equityText;
       if (dayPnlRef.current) {
-        dayPnlRef.current.textContent = hasAcct
-          ? `${formatSignedMoney(dayPnl)} (${formatSignedPct(dayPct)})`
-          : '—';
-        dayPnlRef.current.style.color = !hasAcct
-          ? 'var(--ink-muted)'
-          : dayPnl >= 0
-            ? 'var(--candle-bull-bright)'
-            : 'var(--candle-bear-bright)';
+        dayPnlRef.current.textContent = snap.dayPnlText;
+        dayPnlRef.current.style.color = snap.dayPnlColor;
       }
-      if (ddLabelRef.current) {
-        ddLabelRef.current.textContent = `${usedDd.toFixed(1)}% / ${maxDd.toFixed(1)}%`;
-      }
-      if (ddBarRef.current) {
-        ddBarRef.current.style.width = `${Math.min(100, (usedDd / maxDd) * 100)}%`;
-      }
+      if (ddLabelRef.current) ddLabelRef.current.textContent = snap.ddLabelText;
+      if (ddBarRef.current) ddBarRef.current.style.width = `${snap.ddBarWidthPct}%`;
     };
 
     updateSummary();
+    if (replayActive) return;
     return tickBus.subscribeAll(updateSummary);
-  }, [positions, balance, liveEquity, connected, realizedDayPnl, maxDd]);
+  }, [positions, balance, liveEquity, connected, realizedDayPnl, maxDd, replayActive, replayCursor, replayPaper]);
+
+  const handleBe = (id: string) => {
+    if (replayActive) {
+      const pos = positions.find((p) => p.id === id);
+      if (pos) useReplayStore.getState().modifyPaperPosition(id, pos.entry, pos.tp);
+      return;
+    }
+    moveToBe(id);
+  };
 
   const closeByFraction = (id: string, fraction: number) => {
+    if (replayActive) { useReplayStore.getState().closePaperPosition(id, fraction); return; }
     const pos = positions.find((p) => p.id === id);
     if (!pos) return;
     const mark = tickBus.getLatest(pos.symbol)?.mid ?? pos.entry;
     closePosition(id, mark, fraction);
   };
 
+  const handleCancelPending = (id: string) => {
+    if (replayActive) { useReplayStore.getState().cancelPaperOrder(id); return; }
+    cancelPending(id);
+  };
+
   const tabs: SegmentedTabItem<BlotterTab>[] = [
-    { id: 'positions', label: 'Positions', badge: positions.length },
-    { id: 'pending', label: 'Pending', badge: pendingOrders.length },
-    { id: 'history', label: 'History', badge: history.length },
+    { id: 'positions', label: replayActive ? 'Sim Pos' : 'Positions', badge: positions.length },
+    { id: 'pending', label: replayActive ? 'Sim Pend' : 'Pending', badge: pendingOrders.length },
+    { id: 'history', label: replayActive ? 'Sim Hist' : 'History', badge: history.length },
     { id: 'journal', label: 'Journal', badge: journal.length },
     { id: 'economic', label: 'News', badge: todayHighNews > 0 ? todayHighNews : undefined },
     { id: 'script', label: 'Script', badge: activeScriptCount > 0 ? activeScriptCount : undefined },
+    { id: 'backtest', label: 'Backtest', badge: backtestTradeCount > 0 ? backtestTradeCount : undefined },
     { id: 'mt5-log', label: 'MT5 Log' },
   ];
 
@@ -134,15 +142,20 @@ export function BlotterView() {
           value={tab}
           onChange={(next) => {
             setTab(next);
-            if (next === 'script' && height < 220) setBlotterHeight(268);
+            if ((next === 'script' || next === 'backtest') && height < 240) setBlotterHeight(276);
           }}
           layoutGroup="blotter-tabs"
           itemClassName="py-1.5 text-[10.5px]"
         />
 
         <div className="flex shrink-0 items-center gap-3 font-num text-[10.5px] whitespace-nowrap">
+          {replayActive && (
+            <span className="rounded-[3px] border border-amber-500/55 bg-amber-500/14 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-amber-300">
+              REPLAY SIM
+            </span>
+          )}
           <span className="text-ink-muted">
-            EQUITY <span ref={equityRef} className="font-medium text-ink" />
+            {replayActive ? 'SIM EQ' : 'EQUITY'} <span ref={equityRef} className="font-medium text-ink" />
           </span>
           <span className="hidden md:inline text-ink-muted">
             DAY P&amp;L <span ref={dayPnlRef} className="font-medium text-bull-bright" />
@@ -179,23 +192,26 @@ export function BlotterView() {
       {open && (
         <div
           style={{ height: Math.max(76, height - 32) }}
-          className={tab === 'script' ? 'overflow-hidden' : 'overflow-auto'}
+          className={tab === 'script' || tab === 'backtest' ? 'overflow-hidden' : 'overflow-auto'}
         >
           {tab === 'positions' && (
             <PositionsTableView
               positions={positions}
-              closingIds={closingPositionIds}
-              onBe={moveToBe}
+              activeSymbol={symbol}
+              closingIds={replayActive ? [] : closingPositionIds}
+              replayMark={replayMark}
+              onBe={handleBe}
               onHalf={(id) => closeByFraction(id, 0.5)}
               onClose={(id) => closeByFraction(id, 1)}
+              onCloseScope={(scope) => void executeBulkClosePositions(scope, symbol)}
             />
           )}
           {tab === 'pending' && (
             <PendingOrdersTableView
               orders={pendingOrders}
-              eaOutdated={eaOutdated}
+              eaOutdated={replayActive ? false : eaOutdated}
               bundledEaVersion={bundledEaVersion}
-              onCancel={cancelPending}
+              onCancel={handleCancelPending}
               onUpdateEa={() => setConnectModalOpen(true)}
             />
           )}
@@ -203,10 +219,10 @@ export function BlotterView() {
           {tab === 'history' && (
             <TradeHistoryTableView
               records={history}
-              connected={connected}
-              eaOutdated={eaOutdated}
+              connected={replayActive ? false : connected}
+              eaOutdated={replayActive ? false : eaOutdated}
               loadedDays={historyLoadedDays}
-              syncingExternal={historySyncing}
+              syncingExternal={replayActive ? false : historySyncing}
               onSync={() => void requestMt5DealsSync(historyLoadedDays)}
               onLoadRange={(days) => void requestMt5DealsSync(days)}
               onOpenCalendar={() => setHistoryModalOpen(true)}
@@ -215,15 +231,12 @@ export function BlotterView() {
           )}
           {tab === 'journal' && (
             <TradeJournalView
-              entries={journal}
-              symbol={symbol}
-              timeframe={timeframe}
-              pinnedCount={pinnedCount}
-              onDelete={deleteJournalEntry}
+              entries={journal} symbol={symbol} timeframe={timeframe} pinnedCount={pinnedCount} onDelete={deleteJournalEntry}
             />
           )}
           {tab === 'economic' && <EconomicCalendarView activeSymbol={symbol} />}
           {tab === 'script' && <ScriptEditorView />}
+          {tab === 'backtest' && <StrategyTesterView />}
         </div>
       )}
     </section>

@@ -12,17 +12,22 @@ import {
   formatSignedMoney,
 } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
-import type { BridgeLogEntry, PendingOrder, Position } from '@/lib/market/market.types';
+import { CloseAllPositionsControl } from './close-all-positions-control';
+import type { BridgeLogEntry, PendingOrder, Position, SymbolCode } from '@/lib/market/market.types';
+import type { BulkCloseScope } from '@/lib/risk/bulk-close-utils';
 
 interface PositionsTableProps {
   positions: Position[];
+  activeSymbol: SymbolCode;
   closingIds?: string[];
+  replayMark?: number | null;
   onBe: (id: string) => void;
   onHalf: (id: string) => void;
   onClose: (id: string) => void;
+  onCloseScope: (scope: BulkCloseScope) => void;
 }
 
-export function PositionsTableView({ positions, closingIds = [], onBe, onHalf, onClose }: PositionsTableProps) {
+export function PositionsTableView({ positions, activeSymbol, closingIds = [], replayMark = null, onBe, onHalf, onClose, onCloseScope }: PositionsTableProps) {
   return (
     <table className="w-full border-collapse text-left font-num text-[11px]">
       <thead className="sticky top-0 bg-surface font-sans text-[9.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
@@ -36,7 +41,9 @@ export function PositionsTableView({ positions, closingIds = [], onBe, onHalf, o
           <th className="px-2 py-1.5 text-right">TP</th>
           <th className="px-2 py-1.5 text-right">R-Mult</th>
           <th className="px-2 py-1.5 text-right">Unrealized</th>
-          <th className="px-3 py-1.5 text-right">Actions</th>
+          <th className="px-3 py-1.5 text-right">
+            <CloseAllPositionsControl positions={positions} activeSymbol={activeSymbol} closingCount={closingIds.length} replayMark={replayMark} onCloseScope={onCloseScope} />
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -52,6 +59,7 @@ export function PositionsTableView({ positions, closingIds = [], onBe, onHalf, o
               key={pos.id}
               pos={pos}
               closing={closingIds.includes(pos.id)}
+              replayMark={replayMark}
               onBe={() => onBe(pos.id)}
               onHalf={() => onHalf(pos.id)}
               onClose={() => onClose(pos.id)}
@@ -175,9 +183,9 @@ export function BridgeLogListView({ logs }: { logs: BridgeLogEntry[] }) {
 }
 
 function PositionRow({
-  pos, closing, onBe, onHalf, onClose,
+  pos, closing, replayMark, onBe, onHalf, onClose,
 }: {
-  pos: Position; closing: boolean; onBe: () => void; onHalf: () => void; onClose: () => void;
+  pos: Position; closing: boolean; replayMark: number | null; onBe: () => void; onHalf: () => void; onClose: () => void;
 }) {
   const spec = getSymbolSpec(pos.symbol);
   const markRef = useRef<HTMLTableCellElement>(null);
@@ -191,18 +199,13 @@ function PositionRow({
       const rMult = calculateRMultiple(pnl, pos.riskUsd);
       const color = pnl >= 0 ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)';
       if (markRef.current) markRef.current.textContent = formatPrice(hasMark ? mark : pos.entry, spec.precision);
-      if (rRef.current) {
-        rRef.current.textContent = pos.riskUsd > 0 ? formatRMultiple(rMult) : '—';
-        rRef.current.style.color = pos.riskUsd > 0 ? color : 'var(--text-muted)';
-      }
-      if (pnlRef.current) {
-        pnlRef.current.textContent = formatSignedMoney(pnl);
-        pnlRef.current.style.color = color;
-      }
+      if (rRef.current) { rRef.current.textContent = pos.riskUsd > 0 ? formatRMultiple(rMult) : '—'; rRef.current.style.color = pos.riskUsd > 0 ? color : 'var(--text-muted)'; }
+      if (pnlRef.current) { pnlRef.current.textContent = formatSignedMoney(pnl); pnlRef.current.style.color = color; }
     };
+    if (replayMark !== null) { paint(replayMark); return; }
     paint(tickBus.getLatest(pos.symbol)?.mid);
     return tickBus.subscribe(pos.symbol, (quote) => paint(quote.mid));
-  }, [pos, spec]);
+  }, [pos, spec, replayMark]);
 
   return (
     <tr className="border-b border-line-muted/70 transition-colors hover:bg-hover/40">
