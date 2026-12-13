@@ -3,6 +3,8 @@ import { getMarketDataset } from '@/hooks/use-market-stream';
 import { DEFAULT_RIGHT_GAP_BARS, futureBarCount } from '@/lib/market/chart-time-utils';
 import { canLoadMoreHistory, loadMoreMarketHistory } from '@/lib/market/market-history-cache';
 import { clearSavedPriceRange, isPriceRangePlausible, saveChartViewport } from '@/lib/persistence/chart-state-storage';
+import { useBacktestStore } from '@/stores/backtest-state';
+import { getEffectiveChartBars, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { captureChartViewport, computeVisibleBarsPriceRange, readVisiblePriceRange } from './chart-viewport-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
@@ -59,6 +61,7 @@ export function useChartViewportSync({
     let pointerInChart = false;
 
     const persistNow = (forceIncludePrice?: boolean) => {
+      if (useReplayStore.getState().status !== 'idle') return;
       try {
         const isFree = forceIncludePrice ?? (modeRef.current === 'free' || ps.options().autoScale === false);
         const snap = captureChartViewport(chart, series, getPaneHeight(), isFree, futureBarCount(timeframe));
@@ -83,6 +86,7 @@ export function useChartViewportSync({
 
     const onRangeChange = (range: { from: number; to: number } | null) => {
       schedulePersist();
+      if (useReplayStore.getState().status !== 'idle') return;
       if (range && range.from < 60 && useWorkspaceStore.getState().bridge.connected && canLoadMoreHistory(symbol, timeframe)) {
         void loadMoreMarketHistory(symbol, timeframe);
       }
@@ -185,5 +189,21 @@ export function useChartViewportSync({
         // Disposed chart
       }
     });
-  }, [resetSeq, chart, series, primitive, symbol, timeframe, hasBars]);
+  }, [chart, series, primitive, symbol, timeframe, hasBars, resetSeq]);
+
+  // Jump chart viewport smoothly when clicking a trade in Strategy Tester
+  const jumpTarget = useBacktestStore((s) => s.jumpTarget);
+  useEffect(() => {
+    if (!jumpTarget || !chart || !hasBars) return;
+    const bars = getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars);
+    if (bars.length === 0) return;
+    let idx = bars.findIndex((b) => b.time >= jumpTarget.time);
+    if (idx < 0) idx = bars.length - 1;
+    try {
+      chart.timeScale().setVisibleLogicalRange({ from: Math.max(-5, idx - 35), to: idx + 35 });
+      requestAnimationFrame(() => primitive?.requestRedraw());
+    } catch {
+      // Disposed chart
+    }
+  }, [jumpTarget, chart, primitive, symbol, timeframe, hasBars]);
 }
