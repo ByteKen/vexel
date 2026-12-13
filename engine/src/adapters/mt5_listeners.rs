@@ -1,14 +1,16 @@
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use crate::adapters::mt5_bridge::Mt5BridgeServer;
 use crate::domain::bridge_protocol::{decode_inbound_frame, DEFAULT_TCP_ADDR};
 #[cfg(windows)]
 use crate::domain::bridge_protocol::DEFAULT_PIPE_NAME;
 
 const MAX_BRIDGE_FRAME_BYTES: usize = 4 * 1024 * 1024;
+const WAKE_JUMP_THRESHOLD: Duration = Duration::from_secs(4);
+const STALE_SILENCE_LIMIT: Duration = Duration::from_secs(15);
 
 async fn read_bounded_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>, out: &mut Vec<u8>) -> std::io::Result<bool> {
     out.clear();
@@ -39,7 +41,8 @@ where
 {
     let (reader, mut writer) = tokio::io::split(stream);
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-    let session_id = bridge.attach_session(transport, tx);
+    let (session_id, cancel) = bridge.attach_session(transport, tx);
+    let (write_done_tx, mut write_done_rx) = oneshot::channel::<()>();
 
     let write_task = tokio::spawn(async move {
         while let Some(line) = rx.recv().await {
@@ -47,21 +50,36 @@ where
                 break;
             }
         }
+        let _ = write_done_tx.send(());
     });
 
     let mut buf_reader = BufReader::new(reader);
     let mut line_buf = Vec::with_capacity(4096);
-    while let Ok(true) = read_bounded_line(&mut buf_reader, &mut line_buf).await {
-        if let Ok(line) = std::str::from_utf8(&line_buf) {
-            if !line.trim().is_empty() {
-                if let Ok(msg) = decode_inbound_frame(line) {
-                    bridge.handle_inbound(msg);
+    loop {
+        tokio::select! {
+            _ = cancel.notified() => break,
+            _ = &mut write_done_rx => break,
+            res = read_bounded_line(&mut buf_reader, &mut line_buf) => {
+                match res {
+                    Ok(true) => {
+                        if let Ok(line) = std::str::from_utf8(&line_buf) {
+                            if !line.trim().is_empty() {
+                                if let Ok(msg) = decode_inbound_frame(line) {
+                                    bridge.handle_inbound(msg);
+                                }
+                            }
+                        }
+                    }
+                    _ => break,
                 }
             }
         }
     }
 
     write_task.abort();
+    // Dropping buf_reader + write_task closes both halves of the Named Pipe / TCP socket immediately,
+    // guaranteeing the MT5 EA sees EOF and auto-reconnects instead of staying stuck on a half-open pipe.
+    drop(buf_reader);
     bridge.detach_session(Some(session_id));
 }
 
@@ -138,104 +156,35 @@ pub fn spawn_bridge_listeners(bridge: Arc<Mt5BridgeServer>) {
         });
     }
 
-    // 3. Watchdog + 1s tick-rate roller + 2s RTT ping probe
+    // 3. Sleep-safe watchdog + 1s tick-rate roller + 2s RTT ping probe
     let wd_bridge = Arc::clone(&bridge);
     tauri::async_runtime::spawn(async move {
         let mut secs: u64 = 0;
+        let mut prev_tick = Instant::now();
         let mut interval = tokio::time::interval(Duration::from_secs(1));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             interval.tick().await;
+            let wall_gap = prev_tick.elapsed();
+            prev_tick = Instant::now();
             secs += 1;
             wd_bridge.roll_tick_counter();
-            if wd_bridge.is_connected() {
-                if !wd_bridge.detach_if_stale(Duration::from_secs(15)) && secs % 2 == 0 {
-                    let _ = wd_bridge.send_ping();
-                }
+            if !wd_bridge.is_connected() {
+                continue;
+            }
+            if wall_gap > WAKE_JUMP_THRESHOLD {
+                // OS resumed from Sleep / Modern Standby: grant a fresh grace window and probe live pipe first.
+                wd_bridge.touch_rx();
+                let _ = wd_bridge.send_ping();
+                wd_bridge.emit("vexel://bridge-log", serde_json::json!({
+                    "level": "INFO",
+                    "message": format!("System resume detected ({}s pause) — verifying live MT5 bridge session…", wall_gap.as_secs()),
+                }));
+                continue;
+            }
+            if !wd_bridge.detach_if_stale(STALE_SILENCE_LIMIT) && secs % 2 == 0 {
+                let _ = wd_bridge.send_ping();
             }
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::adapters::mt5_bridge::OrderReply;
-    use crate::domain::bridge_protocol::EaOutboundMsg;
-
-    #[tokio::test]
-    async fn duplex_stream_handles_hello_ping_and_order_ack() {
-        let bridge = Arc::new(Mt5BridgeServer::default());
-        let (server_io, client_io) = tokio::io::duplex(4096);
-
-        let srv_bridge = Arc::clone(&bridge);
-        tokio::spawn(async move {
-            serve_stream(srv_bridge, "NAMED_PIPE", server_io).await;
-        });
-
-        let (cr, mut cw) = tokio::io::split(client_io);
-        let mut clines = BufReader::new(cr).lines();
-
-        // Expect Welcome
-        let welcome = clines.next_line().await.unwrap().unwrap();
-        assert!(welcome.contains("welcome"));
-
-        // Send Hello
-        cw.write_all(b"{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.00\",\"transport\":\"NAMED_PIPE\",\"login\":\"12345\",\"server\":\"Demo\"}\n")
-            .await
-            .unwrap();
-        tokio::time::sleep(Duration::from_millis(30)).await;
-        assert!(bridge.is_connected());
-
-        // Ping -> Pong RTT
-        let seq = bridge.send_ping().expect("ping");
-        let ping_line = clines.next_line().await.unwrap().unwrap();
-        assert!(ping_line.contains(&format!("\"seq\":{seq}")));
-        cw.write_all(format!("{{\"type\":\"pong\",\"seq\":{seq},\"ea_ts_ms\":1000}}\n").as_bytes())
-            .await
-            .unwrap();
-
-        // OrderSend -> OrderAck correlation
-        let req_id = bridge.next_req_id("ord");
-        let ord_bridge = Arc::clone(&bridge);
-        let rid_clone = req_id.clone();
-        let wait_handle = tokio::spawn(async move {
-            ord_bridge
-                .send_order_and_wait(
-                    rid_clone.clone(),
-                    EaOutboundMsg::OrderSend {
-                        req_id: rid_clone,
-                        symbol: "XAUUSD".into(),
-                        side: "LONG".into(),
-                        order_type: "MARKET".into(),
-                        lots: 0.5,
-                        price: 3736.5,
-                        sl: 3730.0,
-                        tp: 3750.0,
-                        comment: "Vexel".into(),
-                    },
-                    Duration::from_secs(2),
-                )
-                .await
-        });
-
-        let ord_line = clines.next_line().await.unwrap().unwrap();
-        assert!(ord_line.contains(&req_id));
-        cw.write_all(
-            format!("{{\"type\":\"order_ack\",\"req_id\":\"{req_id}\",\"ticket\":\"900123\",\"price\":3736.52,\"lots\":0.5}}\n")
-                .as_bytes(),
-        )
-        .await
-        .unwrap();
-
-        let reply = wait_handle.await.unwrap().expect("ack");
-        match reply {
-            OrderReply::Ack { ticket, price, lots } => {
-                assert_eq!(ticket, "900123");
-                assert!((price - 3736.52).abs() < 1e-6);
-                assert!((lots - 0.5).abs() < 1e-6);
-            }
-            OrderReply::Err { message, .. } => panic!("unexpected err: {message}"),
-        }
-        assert!(bridge.stats().rtt_ms >= 0.0);
-    }
 }

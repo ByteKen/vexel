@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, Notify};
 use crate::domain::bridge_protocol::{
     encode_frame, EaInboundMsg, EaOutboundMsg, EconomicCalendarEvent, BRIDGE_PROTOCOL_VERSION,
 };
@@ -24,9 +24,9 @@ pub enum OrderReply {
 struct SessionState {
     session_id: u64, connected: bool, transport: String, ea_version: Option<String>,
     login: String, server: String, outbound_tx: Option<mpsc::UnboundedSender<String>>,
-    last_rx: Option<Instant>, rtt: RttTracker, last_account: Option<AccountSnapshot>,
-    last_positions: Vec<Position>, last_orders: Vec<PendingOrder>,
-    last_deals: Vec<TradeHistoryRecord>, last_symbols: BrokerSymbolsCatalog,
+    disconnect_notify: Option<Arc<Notify>>, last_rx: Option<Instant>, rtt: RttTracker,
+    last_account: Option<AccountSnapshot>, last_positions: Vec<Position>,
+    last_orders: Vec<PendingOrder>, last_deals: Vec<TradeHistoryRecord>, last_symbols: BrokerSymbolsCatalog,
 }
 
 #[derive(Debug, Clone)]
@@ -65,26 +65,32 @@ impl Mt5BridgeServer {
         if let Ok(g) = self.sink.lock() { if let Some(sink) = g.as_ref() { sink(event, payload); } }
     }
 
-    pub fn attach_session(&self, transport: &str, tx: mpsc::UnboundedSender<String>) -> u64 {
+    pub fn attach_session(&self, transport: &str, tx: mpsc::UnboundedSender<String>) -> (u64, Arc<Notify>) {
         let sid = self.session_seq.fetch_add(1, Ordering::Relaxed) + 1;
-        let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        g.session_id = sid; g.connected = true; g.transport = transport.to_string();
-        g.outbound_tx = Some(tx); g.last_rx = Some(Instant::now());
-        drop(g);
+        let cancel = Arc::new(Notify::new());
+        let prev_cancel = {
+            let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            g.session_id = sid; g.connected = true; g.transport = transport.to_string();
+            g.outbound_tx = Some(tx); g.last_rx = Some(Instant::now());
+            g.disconnect_notify.replace(Arc::clone(&cancel))
+        };
+        if let Some(old) = prev_cancel { old.notify_waiters(); }
         let _ = self.send_raw(&EaOutboundMsg::Welcome { protocol: BRIDGE_PROTOCOL_VERSION.into(), server_version: env!("CARGO_PKG_VERSION").into() });
-        sid
+        (sid, cancel)
     }
 
+    pub fn touch_rx(&self) { if let Ok(mut g) = self.state.lock() { if g.connected { g.last_rx = Some(Instant::now()); } } }
+
     pub fn detach_session(&self, expected_session_id: Option<u64>) -> bool {
-        {
+        let cancel = {
             let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(sid) = expected_session_id {
-                if g.session_id != sid { return false; }
-            }
+            if let Some(sid) = expected_session_id { if g.session_id != sid { return false; } }
             if !g.connected && g.outbound_tx.is_none() { return false; }
             g.connected = false; g.outbound_tx = None; g.transport = "none".into();
             g.last_orders.clear(); g.last_symbols = BrokerSymbolsCatalog::default();
-        }
+            g.disconnect_notify.take()
+        };
+        if let Some(n) = cancel { n.notify_waiters(); }
         self.clear_pending_and_notify();
         true
     }
@@ -98,11 +104,11 @@ impl Mt5BridgeServer {
     }
 
     fn clear_pending_and_notify(&self) {
-        if let Ok(mut p) = self.pending_orders.lock() { p.clear(); }
-        if let Ok(mut h) = self.pending_history.lock() { h.clear(); }
-        if let Ok(mut s) = self.pending_symbols.lock() { s.clear(); }
-        if let Ok(mut c) = self.pending_calendar.lock() { c.clear(); }
-        if let Ok(mut g) = self.pending_pings.lock() { g.clear(); }
+        if let Ok(mut m) = self.pending_orders.lock() { m.clear(); }
+        if let Ok(mut m) = self.pending_history.lock() { m.clear(); }
+        if let Ok(mut m) = self.pending_symbols.lock() { m.clear(); }
+        if let Ok(mut m) = self.pending_calendar.lock() { m.clear(); }
+        if let Ok(mut m) = self.pending_pings.lock() { m.clear(); }
         if let Ok(g) = self.on_disconnect.lock() { if let Some(cb) = g.as_ref() { cb(); } }
         self.emit("vexel://bridge-status", serde_json::json!({ "connected": false }));
     }
@@ -134,10 +140,8 @@ impl Mt5BridgeServer {
 
     pub fn send_raw(&self, msg: &EaOutboundMsg) -> Result<(), ApiError> {
         let line = encode_frame(msg).map_err(|e| ApiError::new("BRIDGE_ENCODE_ERR", format!("Encode frame failed: {e}")))?;
-        let tx = self.state.lock()
-            .map_err(|_| ApiError::new("BRIDGE_LOCK_ERR", "Bridge state lock poisoned."))?
-            .outbound_tx.clone()
-            .ok_or_else(|| ApiError::new("MT5_NOT_CONNECTED", "No active MT5 bridge EA session."))?;
+        let tx = self.state.lock().map_err(|_| ApiError::new("BRIDGE_LOCK_ERR", "Bridge state lock poisoned."))?
+            .outbound_tx.clone().ok_or_else(|| ApiError::new("MT5_NOT_CONNECTED", "No active MT5 bridge EA session."))?;
         tx.send(line).map_err(|_| ApiError::new("BRIDGE_SEND_ERR", "MT5 bridge channel closed."))
     }
 
@@ -145,10 +149,7 @@ impl Mt5BridgeServer {
 
     pub fn send_ping(&self) -> Result<u64, ApiError> {
         let seq = self.seq.fetch_add(1, Ordering::Relaxed) + 1;
-        if let Ok(mut map) = self.pending_pings.lock() {
-            if map.len() > 32 { map.clear(); }
-            map.insert(seq, Instant::now());
-        }
+        if let Ok(mut map) = self.pending_pings.lock() { if map.len() > 32 { map.clear(); } map.insert(seq, Instant::now()); }
         self.send_raw(&EaOutboundMsg::Ping { seq })?;
         Ok(seq)
     }
@@ -156,10 +157,7 @@ impl Mt5BridgeServer {
     async fn await_request<T>(&self, bucket: &Mutex<HashMap<String, oneshot::Sender<T>>>, req_id: String, msg: &EaOutboundMsg, timeout: Duration, timeout_code: &str, timeout_msg: &str) -> Result<T, ApiError> {
         let (tx, rx) = oneshot::channel();
         bucket.lock().map_err(|_| ApiError::new("BRIDGE_LOCK_ERR", "Pending map poisoned."))?.insert(req_id.clone(), tx);
-        if let Err(err) = self.send_raw(msg) {
-            if let Ok(mut m) = bucket.lock() { m.remove(&req_id); }
-            return Err(err);
-        }
+        if let Err(err) = self.send_raw(msg) { if let Ok(mut m) = bucket.lock() { m.remove(&req_id); } return Err(err); }
         match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(reply)) => Ok(reply),
             Ok(Err(_)) => Err(ApiError::new("BRIDGE_DROPPED", "MT5 bridge closed before reply.")),
