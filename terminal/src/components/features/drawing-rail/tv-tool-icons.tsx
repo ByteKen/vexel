@@ -96,6 +96,15 @@ export function TvToolIcon({ id, className }: { id: DrawingToolId; className?: s
       return <Svg className={className}><path d="M4.5 5.5V4h11v1.5M10 4v12M7.5 16h5" /></Svg>;
     case 'callout':
       return <Svg className={className}><rect x="5" y="3.5" width="11.5" height="8" rx="1.4" /><path d="M8.5 11.5L4 16.5l1.5-5" /></Svg>;
+    case 'emoji':
+      return (
+        <Svg className={className}>
+          <circle cx="10" cy="10" r="6.8" />
+          <circle cx="7.7" cy="8.5" r="0.85" fill="currentColor" stroke="none" />
+          <circle cx="12.3" cy="8.5" r="0.85" fill="currentColor" stroke="none" />
+          <path d="M7.1 12.1c.75 1.15 1.8 1.65 2.9 1.65s2.15-.5 2.9-1.65" />
+        </Svg>
+      );
     case 'measure':
       return <Svg className={className}><path d="M4.2 12.8l8.6-8.6 3 3-8.6 8.6-3-3z" /><path d="M8.5 8.5l1.3 1.3M10.8 6.2l1.3 1.3M6.2 10.8l1.3 1.3" /></Svg>;
     default:

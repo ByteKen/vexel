@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Eye, EyeOff, Lock, Magnet, Star, Trash2, Unlock } from 'lucide-react';
+import { Eye, EyeOff, Lock, Magnet, Star, Trash2, Unlock } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
+import { loadFullEmojiCatalog } from '@/constants/drawing-emojis';
 import { ALL_TOOL_ITEMS, TOOL_RAIL_GROUPS } from '@/constants/drawing-tools';
 import { cn } from '@/lib/utils';
 import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { EmojiPickerPopover } from './emoji-picker-popover';
+import { RailIconBtn, RailToolSlot, RailTooltip } from './rail-slot-buttons';
 import { ToolFlyoutMenu } from './tool-flyout-menu';
 import { StayInDrawingIcon, TvToolIcon } from './tv-tool-icons';
 import type { DrawingToolId } from '@/lib/market/market.types';
@@ -26,18 +29,30 @@ export function DrawingRailView() {
   const showFavoritesBar = useDrawingPrefsStore((s) => s.showFavoritesBar);
   const favorites = useDrawingPrefsStore((s) => s.favorites);
   const groupLastTool = useDrawingPrefsStore((s) => s.groupLastTool);
+  const selectedEmoji = useDrawingPrefsStore((s) => s.selectedEmoji);
+  const recentEmojis = useDrawingPrefsStore((s) => s.recentEmojis);
   const toggleStayInDrawingMode = useDrawingPrefsStore((s) => s.toggleStayInDrawingMode);
   const toggleFavoritesBar = useDrawingPrefsStore((s) => s.toggleFavoritesBar);
   const toggleFavoriteTool = useDrawingPrefsStore((s) => s.toggleFavoriteTool);
   const setGroupLastTool = useDrawingPrefsStore((s) => s.setGroupLastTool);
+  const setSelectedEmoji = useDrawingPrefsStore((s) => s.setSelectedEmoji);
 
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [flyoutTop, setFlyoutTop] = useState(48);
   const railRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    const id = window.setTimeout(() => { void loadFullEmojiCatalog(); }, 900);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
     if (!openGroupId) return;
-    const onDown = (e: MouseEvent) => { if (railRef.current && !railRef.current.contains(e.target as Node)) setOpenGroupId(null); };
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (railRef.current?.contains(target) || target?.closest('[data-rail-popover="true"]')) return;
+      setOpenGroupId(null);
+    };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenGroupId(null); };
     window.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
@@ -53,15 +68,17 @@ export function DrawingRailView() {
   const selectFromGroup = (groupId: string, tool: DrawingToolId) => {
     setGroupLastTool(groupId, tool); setActiveTool(tool); setOpenGroupId(null);
   };
+  const selectEmoji = (emoji: string) => {
+    setSelectedEmoji(emoji); setActiveTool('emoji'); setOpenGroupId(null);
+  };
 
   return (
     <aside
       ref={railRef}
       aria-label="Drawing tools"
-      className="relative z-30 flex w-[50px] shrink-0 flex-col items-center justify-between border-r border-line bg-surface py-2 select-none"
+      className="relative z-40 flex w-[50px] shrink-0 flex-col items-center justify-between border-r border-line bg-surface py-2 select-none"
     >
       <div className="flex flex-col items-center gap-0.5">
-        {/* Crosshair cursor */}
         <RailIconBtn
           active={activeTool === 'crosshair'}
           label="Crosshair"
@@ -71,58 +88,45 @@ export function DrawingRailView() {
           <TvToolIcon id="crosshair" className="h-[20px] w-[20px]" />
         </RailIconBtn>
 
-        {/* Grouped TradingView tool slots with flyout chevrons */}
         {TOOL_RAIL_GROUPS.map((group) => {
           const currentTool = groupLastTool[group.id] ?? group.defaultTool;
           const active = group.items.some((i) => i.id === activeTool);
           const hasFlyout = group.items.length > 1;
           const meta = ALL_TOOL_ITEMS[currentTool];
-          const isOpen = openGroupId === group.id;
-
           return (
-            <div key={group.id} className="group/slot relative flex items-center">
-              <button
-                type="button"
-                onClick={(e) => {
-                  if (active && hasFlyout) openFlyoutFor(group.id, e.currentTarget);
-                  else { setActiveTool(currentTool); setOpenGroupId(null); }
-                }}
-                title={meta.shortcut ? `${meta.label} (${meta.shortcut})` : meta.label}
-                className={cn(
-                  'relative flex h-[36px] w-[36px] items-center justify-center rounded-[5px] transition-colors cursor-pointer',
-                  active
-                    ? 'bg-[#2a2a2a] text-white'
-                    : 'text-ink-secondary hover:bg-hover hover:text-white',
-                )}
-              >
-                <TvToolIcon id={currentTool} className="h-[20px] w-[20px]" />
-                {hasFlyout && !isOpen && (
-                  <span className="pointer-events-none absolute bottom-[3px] right-[3px] h-0 w-0 border-b-[4px] border-l-[4px] border-b-ink-muted/70 border-l-transparent group-hover/slot:border-b-white" />
-                )}
-              </button>
-
-              {hasFlyout && (
-                <button
-                  type="button"
-                  aria-label={`Open ${group.title} tools`}
-                  onClick={(e) => openFlyoutFor(group.id, e.currentTarget)}
-                  className={cn(
-                    'absolute -right-[6px] top-1/2 flex h-[22px] w-[10px] -translate-y-1/2 items-center justify-center rounded-r-[3px] bg-[#1e1e1e] text-ink-secondary transition-opacity hover:bg-[#323232] hover:text-white cursor-pointer',
-                    isOpen ? 'opacity-100 text-white' : 'opacity-0 group-hover/slot:opacity-100',
-                  )}
-                >
-                  <ChevronRight className={cn('h-2.5 w-2.5 transition-transform', isOpen && 'rotate-180')} />
-                </button>
-              )}
-
-              {!isOpen && <RailTooltip label={meta.label} shortcut={meta.shortcut} />}
-            </div>
+            <RailToolSlot
+              key={group.id}
+              toolId={currentTool}
+              label={meta.label}
+              shortcut={meta.shortcut}
+              groupTitle={group.title}
+              active={active}
+              isOpen={openGroupId === group.id}
+              hasFlyout={hasFlyout}
+              onPrimaryClick={(anchor) => {
+                if (active && hasFlyout) openFlyoutFor(group.id, anchor);
+                else { setActiveTool(currentTool); setOpenGroupId(null); }
+              }}
+              onFlyoutClick={(anchor) => openFlyoutFor(group.id, anchor)}
+            />
           );
         })}
 
+        {/* TradingView-style Emoji & Stickers picker slot */}
+        <RailToolSlot
+          toolId="emoji"
+          label={activeTool === 'emoji' ? `Emoji ${selectedEmoji}` : 'Emoji'}
+          groupTitle="Emoji"
+          active={activeTool === 'emoji'}
+          isOpen={openGroupId === 'emoji'}
+          hasFlyout
+          onMouseEnter={() => { void loadFullEmojiCatalog(); }}
+          onPrimaryClick={(anchor) => openFlyoutFor('emoji', anchor)}
+          onFlyoutClick={(anchor) => openFlyoutFor('emoji', anchor)}
+        />
+
         <span className="my-1.5 h-px w-5 bg-line" />
 
-        {/* Measure ruler (one-shot) */}
         <RailIconBtn
           active={activeTool === 'measure'}
           label="Measure"
@@ -147,7 +151,6 @@ export function DrawingRailView() {
           {drawingsVisible ? <Eye className="h-[16px] w-[16px]" /> : <EyeOff className="h-[16px] w-[16px]" />}
         </RailIconBtn>
 
-        {/* Clear unlocked symbol drawings */}
         <button
           type="button"
           onClick={() => clearSymbol(symbol)}
@@ -159,7 +162,6 @@ export function DrawingRailView() {
         </button>
       </div>
 
-      {/* Bottom Favorite Drawing Toolbar Toggle (★ — exact TradingView style) */}
       <div className="border-t border-line pt-2">
         <button
           type="button"
@@ -188,37 +190,17 @@ export function DrawingRailView() {
             onToggleFavorite={toggleFavoriteTool}
           />
         )}
+        {openGroupId === 'emoji' && (
+          <EmojiPickerPopover
+            highlightedEmoji={activeTool === 'emoji' ? selectedEmoji : null}
+            recentEmojis={recentEmojis}
+            starred={favorites.includes('emoji')}
+            topOffset={flyoutTop}
+            onSelectEmoji={selectEmoji}
+            onToggleFavorite={() => toggleFavoriteTool('emoji')}
+          />
+        )}
       </AnimatePresence>
     </aside>
-  );
-}
-
-function RailIconBtn({
-  active, label, shortcut, onClick, children,
-}: {
-  active: boolean; label: string; shortcut?: string; onClick: () => void; children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={shortcut ? `${label} (${shortcut})` : label}
-      className={cn(
-        'group/btn relative flex h-[36px] w-[36px] items-center justify-center rounded-[5px] transition-colors cursor-pointer',
-        active ? 'bg-[#2a2a2a] text-white' : 'text-ink-secondary hover:bg-hover hover:text-white',
-      )}
-    >
-      {children}
-      <RailTooltip label={label} shortcut={shortcut} />
-    </button>
-  );
-}
-
-function RailTooltip({ label, shortcut }: { label: string; shortcut?: string }) {
-  return (
-    <span className="pointer-events-none absolute left-[48px] z-40 hidden items-center gap-2 rounded-[4px] border border-[#2f2f2f] bg-[#141414] px-2.5 py-1 text-[11.5px] font-medium text-ink shadow-lg whitespace-nowrap group-hover/slot:flex group-hover/btn:flex">
-      <span>{label}</span>
-      {shortcut && <span className="font-num text-[10.5px] text-ink-muted">{shortcut}</span>}
-    </span>
   );
 }

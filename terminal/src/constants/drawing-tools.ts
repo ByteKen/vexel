@@ -109,6 +109,7 @@ export const TOOL_RAIL_GROUPS: ToolRailGroup[] = [
 
 const EXTRA_TOOLS: ToolCatalogItem[] = [
   { id: 'crosshair', label: 'Crosshair', shortcut: 'Esc', section: 'CURSOR' },
+  { id: 'emoji', label: 'Emoji', section: 'ANNOTATION' },
   { id: 'measure', label: 'Measure', shortcut: 'Shift', section: 'UTILITY' },
   { id: 'position-rr', label: 'Long position', shortcut: 'Alt+L', section: 'FORECASTING' },
 ];
