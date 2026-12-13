@@ -10,6 +10,7 @@ use crate::domain::structure::{
     AccountExposureSnapshot, GhostSetupProposal, LiveQuoteSnapshot,
 };
 use crate::use_cases::market_context::{estimate_tokens, extract_pinned_drawings};
+use crate::use_cases::market_status::classify_market_status;
 use crate::use_cases::pois_v2::build_pois_v2;
 use crate::use_cases::regime_v2::{classify_regime, compute_event_context, compute_named_sessions};
 use crate::use_cases::structure_indicators::{
@@ -89,11 +90,18 @@ pub fn build_market_context_v2(input: ContextBuildInputV2<'_>) -> MarketContextV
     let event_ctx = compute_event_context(
         input.symbol, input.bars, input.econ_events, input.ref_utc_sec, input.broker_offset_sec, prec,
     );
-    let regime_val = classify_regime(
+    let market_status = classify_market_status(
+        input.symbol, tf, input.connected, input.quote.as_ref(),
+        input.bars, input.ref_utc_sec, input.broker_offset_sec, &input.ts_utc,
+    );
+    let mut regime_val = classify_regime(
         input.bars, &atr_series, analysis.structure.bias,
         input.quote.as_ref().map(|q| (q.ask - q.bid).max(0.0)),
         event_ctx.mode, input.broker_offset_sec, prec,
     );
+    if !market_status.is_open && !regime_val.tradability_flags.iter().any(|f| f == "MARKET_CLOSED") {
+        regime_val.tradability_flags.insert(0, "MARKET_CLOSED".into());
+    }
 
     let htf_summary = has("structure").then(|| HtfSummary {
         d1: summarize_htf(htf_slice("1D"), current_price, current_spread, input.broker_offset_sec, prec),
@@ -148,6 +156,7 @@ pub fn build_market_context_v2(input: ContextBuildInputV2<'_>) -> MarketContextV
         execution_mode: "READ_ONLY_GHOST_ONLY".into(),
         estimated_tokens: 0,
         build_ms: round_prec(input.build_ms, 2),
+        market_status: Some(market_status),
         quote,
         regime: has("structure").then_some(regime_val),
         event_context: has("structure").then_some(event_ctx),

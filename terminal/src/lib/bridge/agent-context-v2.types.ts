@@ -187,6 +187,16 @@ export interface PoisSnapshotDto {
 
 export type CompactBarTuple = [number, number, number, number, number, number];
 
+export interface MarketStatusSnapshotDto {
+  isOpen: boolean;
+  state: 'OPEN_LIVE' | 'CLOSED_WEEKEND' | 'CLOSED_OR_STALE' | 'STALE_FEED' | 'DISCONNECTED' | string;
+  dayOfWeekUtc: string;
+  nowUtc: string;
+  lastQuoteAgeSec?: number;
+  lastBarAgeSec?: number;
+  summary: string;
+}
+
 export interface MarketContextV2Snapshot {
   schema: 'vexel.market_context.v2';
   tsUtc: string;
@@ -199,6 +209,7 @@ export interface MarketContextV2Snapshot {
   executionMode: string;
   estimatedTokens: number;
   buildMs: number;
+  marketStatus?: MarketStatusSnapshotDto;
   quote?: QuoteV2Dto;
   regime?: RegimeSnapshotDto;
   eventContext?: EventContextDto;

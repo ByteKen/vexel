@@ -51,6 +51,20 @@ pub enum EventMode {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MarketStatusSnapshot {
+    pub is_open: bool,
+    pub state: String,
+    pub day_of_week_utc: String,
+    pub now_utc: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_quote_age_sec: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_bar_age_sec: Option<i64>,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QuoteV2 {
     pub bid: f64,
     pub ask: f64,
@@ -124,6 +138,8 @@ pub struct MarketContextV2Snapshot {
     pub execution_mode: String,
     pub estimated_tokens: u32,
     pub build_ms: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub market_status: Option<MarketStatusSnapshot>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quote: Option<QuoteV2>,
     #[serde(skip_serializing_if = "Option::is_none")]
