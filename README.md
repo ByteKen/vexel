@@ -16,10 +16,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.2.2-2962ff?style=flat-square" alt="Version v0.2.2" />
+  <img src="https://img.shields.io/badge/version-v0.3.0-2962ff?style=flat-square" alt="Version v0.3.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2962ff?style=flat-square" alt="Platform Windows macOS Linux" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-2962ff?style=flat-square" alt="GPL-3.0 License" />
   <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
+  <a href="https://github.com/ByteKen/vexel/actions/workflows/ci.yml">
+    <img src="https://github.com/ByteKen/vexel/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
   <a href="https://m8ven.ai/mcp/byteken/vexel?s=readme">
     <img src="https://m8ven.ai/badge/mcp/byteken/vexel" alt="M8ven Score" />
   </a>
@@ -30,20 +33,20 @@
 Vexel is a free, open-source charting and trading app for **MetaTrader 5** on **Windows, macOS, and Linux**. It gives you a clean, distraction-free dark workspace connected straight to your own MT5 terminal — fast, minimal, and private.
 
 > [!NOTE]
-> **Your data stays on your computer.** No accounts, no subscriptions, and no tracking. Broker passwords are saved in your operating system's built-in password vault, and your drawings, trade history, and journal stay local. Vexel only goes online to load fonts (Google Fonts), optional symbol icons (jsDelivr), and check GitHub for updates.
+> **Your data stays on your computer.** No Vexel accounts, no subscriptions, and no telemetry. MT5 broker passwords and optional AI API keys are stored in your operating system's built-in password vault (never in plain JSON), while your drawings, trade history, and journal stay local. Outbound requests are limited to Google Fonts, optional icons via jsDelivr, GitHub update checks, and — only when you use AI Chat — direct calls to your chosen AI provider (or 100% local via Ollama) and optional web research.
 
 ## Features
 
-- **Clean Dark Charts:** Distraction-free monochrome candlesticks (all 21 native MT5 timeframes `1m`–`1M`, custom intervals with pinned favorites), live candle countdowns, unified `Indicators` menu (EMA 21, VWAP, volume), and customizable colors
-- **Script Indicators:** Local, read-only scripting engine compatible with common Pine Script v5 indicator syntax (plus simulated `SIM` strategy arrow previews), 6 starter templates, live `input.*` parameters, and `.pine` import/export
-- **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, customizable Fibonacci and Gann tools with saved templates, anchored VWAP, volume profiles, forecasting tools, and a reorderable floating favorites bar
-- **Direct MT5 Trading:** Place market, limit, and stop orders with lot size or `%` risk sizing, default SL/TP, risk limits, and clickable chart lines for one-click close, break-even, and draggable stops
-- **Desktop Price Alerts:** Crossing and level alerts with sound and system notifications — even when minimized to the tray
-- **Trade Journal & Calendar:** Save trades with tags, grades, notes, and automatic chart screenshots (with your drawings), linked to a monthly P&L calendar you can export as PNG
-- **Pre-Trade Checklist:** Built-in checklist next to the order panel to keep your routine consistent
-- **Economic News Calendar:** Weekly high, medium, and low-impact news pulled straight from your connected MT5 terminal, with optional chart pins
-- **Auto Setup & Multi-Account Switching:** Finds your MT5 folders automatically, installs the helper plugin for you, and lets you switch saved accounts in one click
-- **Optional AI Assistant Support:** Read-only local MCP support so AI tools can inspect your chart or sketch preview setups — they can never place or modify live trades
+- **Clean Dark Charts:** Distraction-free monochrome candlesticks across all 21 native MT5 timeframes (`1m`–`1M`) plus custom resampled intervals, live candle countdowns, unified `Indicators` menu (EMA, VWAP, volume), and customizable chart colors
+- **Direct MT5 Trading:** Market, limit, and stop orders with lot size or `%` risk sizing, default SL/TP, pre-trade risk limits, clickable chart lines (one-click close, break-even, draggable stops), **Close All** layered position closing (`All`, active symbol, winning, or losing), and sleep/wake bridge recovery
+- **Bar Replay & Strategy Backtester:** Step candle-by-candle through MT5 history or imported CSV OHLCV files with an isolated in-memory paper broker (`SIM` — hard-blocked from ever touching live MT5 orders), or run Pine `strategy.*` backtests with spread, slippage, and commission friction, equity curves, and CSV export
+- **Script Indicators:** Local, read-only Pine Script v5-compatible indicator and strategy engine with built-in indicators, live `input.*` overrides, syntax highlighting, and `.pine` import/export
+- **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, direct on-chart multi-line inline text & callout editing, searchable ~1,900 Unicode emoji stamps with corner-handle resizing, Fibonacci & Gann templates, anchored VWAP, volume profiles, forecasting tools, and a persistent floating favorites bar
+- **Built-In AI Chat (BYOK) & Local MCP:** Resizable, hideable sidebar with bring-your-own-key chat (**OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Groq, Ollama**, or custom OpenAI-compatible endpoints), reasoning effort controls, chart/image attachments, optional SSRF-guarded web research, and a local read-only MCP server — AI can inspect structure and sketch dashed ghost previews, never execute live trades
+- **Desktop Price Alerts:** Crossing and level alerts with sound and system notifications — even when minimized to the system tray
+- **Trade Journal & Calendar:** Log trades with tags, grades, notes, and automatic chart screenshots (including drawings), linked to a monthly P&L calendar with PNG export
+- **Pre-Trade Checklist & Economic Calendar:** Built-in order checklist next to the ticket plus weekly macro news pulled locally from your connected MT5 terminal with optional chart pins
+- **Auto Setup & Multi-Account Switching:** Automatically locates your MT5 installations, deploys `VexelBridge.ex5`, and switches saved accounts in one click
 
 ## Get started
 
@@ -98,7 +101,8 @@ npm install
 npm run tauri:dev                                        # Run desktop app in dev mode
 npm run tauri:build                                      # Build native installer for current OS
 npm run typecheck                                        # TypeScript check
-cargo test --manifest-path engine/Cargo.toml --locked    # Run Rust engine unit tests
+npm test && npm run test:scripts                         # Run security & execution-safety tests
+cargo test --manifest-path engine/Cargo.toml --locked    # Run Rust engine unit & security tests
 ```
 
 #### Recompile `bridge/VexelBridge.mq5`
@@ -107,9 +111,10 @@ cargo test --manifest-path engine/Cargo.toml --locked    # Run Rust engine unit 
 & "C:\Program Files\MetaTrader 5\MetaEditor64.exe" /compile:"$PWD\bridge\VexelBridge.mq5" /log
 ```
 
-#### Connect an AI client (MCP)
+#### AI Chat (BYOK) & local MCP
 
-Point your local MCP client (Claude Desktop, Cursor, Antigravity, Gemini CLI) to `http://127.0.0.1:7420/mcp`. All tools are strictly read-only (`propose_ghost_setup` only previews a dashed setup on the chart for manual review).
+- **In-App AI Chat:** Open **Settings → AI & Agent → In-App Chat** to add your own API key (saved in your OS keyring) or connect a local **Ollama** instance.
+- **External MCP clients:** Open **Settings → AI & Agent → External MCP** and point your local client (Claude Desktop, Cursor, Antigravity, Gemini CLI) to `http://127.0.0.1:7420/mcp`. All tools are strictly read-only (`propose_ghost_setup` only previews a dashed setup on the chart for manual review).
 
 #### Project layout
 
@@ -118,7 +123,8 @@ vexel/
 ├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.47)
 ├── docs/      # Documentation & preview screenshots
 ├── engine/    # Rust Tauri v2 desktop backend (MT5 bridge, SQLite, MCP/WS, OS adapters)
-└── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI
+├── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI
+└── tests/     # Security, execution-safety, persistence & release-integrity tests
 ```
 
 </details>

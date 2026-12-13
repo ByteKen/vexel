@@ -1,7 +1,7 @@
 {
   "name": "vexel",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.3.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
   "dependencies": {
     "@tauri-apps/api": "~2.12.5",
     "clsx": "^2.1.1",
+    "emojibase-data": "^18.0.0",
     "lightweight-charts": "^5.0.0",
     "lucide-react": "^0.475.0",
     "motion": "^12.4.0",
