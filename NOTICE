@@ -51,9 +51,11 @@ resolved versions):
 
 - Other direct runtime dependencies:
   Frontend: @tauri-apps/api (Apache-2.0 OR MIT), React & React DOM (MIT),
-  Zustand (MIT), Motion (MIT), clsx (MIT), tailwind-merge (MIT).
+  Zustand (MIT), Motion (MIT), clsx (MIT), tailwind-merge (MIT),
+  emojibase-data (MIT).
   Rust engine: tauri (Apache-2.0 OR MIT), tauri-plugin-updater (Apache-2.0 OR MIT),
-  tokio (MIT), serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),
+  tokio (MIT), reqwest (MIT OR Apache-2.0), futures-util (MIT OR Apache-2.0),
+  serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),
   windows-sys (MIT OR Apache-2.0).
 
 - Notable transitive Rust dependencies & source availability (engine/Cargo.lock):
@@ -100,20 +102,25 @@ External software, fonts, and runtime feeds (not distributed with Vexel)
   proxied, or mirrored with it. Events are queried locally from the user's
   connected MetaTrader 5 terminal via MQL5's built-in Calendar API.
 
-- Local MCP & AI clients: Vexel includes a local, read-only Streamable HTTP
-  MCP server (http://127.0.0.1:7420/mcp) and WebSocket stream (127.0.0.1:7421).
-  No AI models, model weights, or third-party AI SDKs are bundled or
+- Local MCP & optional BYOK AI chat: Vexel includes a local, read-only
+  Streamable HTTP MCP server (http://127.0.0.1:7420/mcp), WebSocket stream
+  (127.0.0.1:7421), and an optional in-app bring-your-own-key AI chat client.
+  No AI models, model weights, or proprietary AI SDKs are bundled or
   distributed with Vexel.
 
-- Optional ticker icons: Stock, ETF, and altcoin logos are NOT bundled in the
-  source tree or release installers. When online, the UI optionally fetches
-  ticker images at runtime via jsDelivr (cdn.jsdelivr.net) from community icon
-  repositories (nvstly/icons, davidepalazzo/ticker-logos, and
-  spothq/cryptocurrency-icons) with no Referer header, falling back
-  automatically to built-in offline SVGs and monochrome letter monograms.
+- Optional ticker & AI icons: Stock, ETF, altcoin, and AI brand logos are NOT
+  bundled in the source tree or release installers. When online, the UI
+  optionally fetches icons at runtime via jsDelivr (cdn.jsdelivr.net) from
+  community icon repositories (nvstly/icons, davidepalazzo/ticker-logos,
+  spothq/cryptocurrency-icons, and @lobehub/icons-static-svg) with no Referer
+  header, falling back automatically to built-in offline SVGs and monochrome
+  letter monograms.
 
-- Outbound network requests: Vexel collects no analytics or telemetry. The only
-  external network requests made directly by the desktop app are loading the
-  Inter and JetBrains Mono stylesheets/fonts from Google Fonts, optionally
-  loading ticker icons via jsDelivr (cdn.jsdelivr.net), and checking GitHub
-  Releases (github.com/ByteKen/vexel) for signed application updates.
+- Outbound network requests: Vexel collects no analytics or telemetry. By
+  default, the desktop app only loads Inter and JetBrains Mono stylesheets/fonts
+  from Google Fonts, optional icons via jsDelivr (cdn.jsdelivr.net), and checks
+  GitHub Releases (github.com/ByteKen/vexel) for signed application updates.
+  When a user explicitly configures and sends messages in the optional AI Chat,
+  requests are sent directly from the user's machine to their configured AI
+  provider (and, if web research is enabled, public HTTPS search/article URLs
+  protected by SSRF checks).
