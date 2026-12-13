@@ -1,7 +1,9 @@
 pub mod agent_prompts;
+pub mod chat_agent;
 pub mod liquidity_v2;
 pub mod market_context;
 pub mod market_context_v2;
+pub mod market_status;
 pub mod mt5_ini;
 pub mod pois_v2;
 pub mod regime_v2;
@@ -17,3 +19,5 @@ pub mod structure_indicators;
 pub mod structure_v2;
 pub mod swings_v2;
 pub mod symbol_meta;
+pub mod web_extract;
+pub mod web_guard;

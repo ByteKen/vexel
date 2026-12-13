@@ -37,6 +37,10 @@ use handlers::bridge_handler::{
     get_risk_guards, install_mt5_ea, minimize_mt5_window, ping_mt5_bridge, search_mt5_symbols,
     set_autostart_enabled, show_mt5_window, subscribe_mt5_stream, update_risk_guards,
 };
+use handlers::chat_handler::{
+    cancel_ai_chat_stream, delete_ai_api_key, get_ai_chat_settings, save_ai_api_key,
+    save_ai_chat_config, send_ai_chat_message, test_ai_connection, ChatRuntimeState,
+};
 use handlers::order_handler::{
     cancel_broker_order, close_broker_position, modify_broker_position, submit_broker_order,
     sync_mt5_deals,
@@ -163,6 +167,7 @@ pub fn run() {
             });
             app.manage(PendingUpdateState::default());
             app.manage(AlertEngineState(alert_engine));
+            app.manage(ChatRuntimeState::default());
 
             if start_hidden {
                 let win_handle = app.handle().clone();
@@ -203,6 +208,8 @@ pub fn run() {
             insert_trade_history, upsert_journal_entry, delete_journal_entry,
             get_market_context, get_agent_telemetry, update_agent_config, propose_ghost_setup, clear_ghost_setup,
             submit_chart_snapshot, get_latest_snapshot, emit_test_trigger,
+            get_ai_chat_settings, save_ai_chat_config, save_ai_api_key, delete_ai_api_key,
+            test_ai_connection, send_ai_chat_message, cancel_ai_chat_stream,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Vexel desktop shell")

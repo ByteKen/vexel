@@ -1,5 +1,6 @@
-import { Command, Search } from 'lucide-react';
+import { Command, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
 import { AlertsHeaderButton } from '@/components/features/alerts/alerts-header-button';
+import { ReplayHeaderButton } from '@/components/features/replay/replay-header-button';
 import { handleTitlebarMouseDown, MacTrafficLights, WindowControls } from '@/components/shared/window-controls';
 import { StatusDot } from '@/components/ui/status-dot';
 import { VexelMark } from '@/components/ui/vexel-mark';
@@ -17,6 +18,8 @@ export function TerminalHeader() {
   const setTimeframe = useWorkspaceStore((s) => s.setTimeframe);
   const setConnectModalOpen = useWorkspaceStore((s) => s.setConnectModalOpen);
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
+  const rightDockOpen = useWorkspaceStore((s) => s.rightDockOpen);
+  const toggleRightDock = useWorkspaceStore((s) => s.toggleRightDock);
 
   return (
     <header
@@ -43,6 +46,7 @@ export function TerminalHeader() {
         <Divider />
 
         <IndicatorsHeaderButton />
+        <ReplayHeaderButton />
       </div>
 
       <div className="flex h-full shrink-0 items-center gap-1.5">
@@ -116,6 +120,22 @@ export function TerminalHeader() {
             </button>
           );
         })()}
+
+        <button
+          type="button"
+          onClick={toggleRightDock}
+          title={rightDockOpen ? 'Hide right sidebar (Ctrl+B)' : 'Show right sidebar (Ctrl+B)'}
+          aria-label={rightDockOpen ? 'Hide right sidebar' : 'Show right sidebar'}
+          aria-pressed={rightDockOpen}
+          className={cn(
+            'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
+            rightDockOpen
+              ? 'border-line bg-elevated text-ink hover:border-line-focus'
+              : 'border-line bg-surface-deep text-ink-muted hover:border-line-focus hover:text-ink',
+          )}
+        >
+          {rightDockOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+        </button>
 
         <WindowControls />
       </div>

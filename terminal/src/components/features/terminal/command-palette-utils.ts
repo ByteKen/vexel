@@ -48,11 +48,15 @@ export function buildActionItems(handlers: {
   openAgent: () => void;
   openSettings: () => void;
   openConnect: () => void;
+  toggleReplay: () => void;
+  openBacktest: () => void;
   toggleEma: () => void;
   toggleVwap: () => void;
   selectTimeframe: (tf: Timeframe) => void;
 }): CommandItem[] {
   return [
+    { id: 'act-replay', tab: 'ACTIONS', label: 'Start / Exit Bar Replay', hint: 'REPLAY', run: handlers.toggleReplay },
+    { id: 'act-backtest', tab: 'ACTIONS', label: 'Open Strategy Tester (Backtest)', hint: 'TESTER', run: handlers.openBacktest },
     { id: 'act-settings', tab: 'ACTIONS', label: 'Open Workspace Settings', hint: 'CTRL+,', run: handlers.openSettings },
     { id: 'act-agent', tab: 'ACTIONS', label: 'Open AI Market Analyst Drawer', hint: 'AGENT', run: handlers.openAgent },
     { id: 'act-mt5', tab: 'ACTIONS', label: 'Connect MetaTrader 5 Account', hint: 'MT5', run: handlers.openConnect },

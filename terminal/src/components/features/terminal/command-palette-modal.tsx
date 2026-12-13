@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Check, Loader2, Plug, Plus, Search, Settings, Sparkles } from 'lucide-react';
+import { Activity, BarChart3, Check, Loader2, Plug, Plus, Rewind, Search, Settings, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SymbolIcon } from '@/components/shared/symbol-icon';
+import { getMarketDataset } from '@/hooks/use-market-stream';
 import { mt5Client } from '@/lib/bridge/mt5-client';
 import { cn } from '@/lib/utils';
+import { useBacktestStore } from '@/stores/backtest-state';
 import { ingestBrokerSymbolsCatalog, useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
+import { useReplayStore } from '@/stores/replay-state';
 import { useWatchlistStore } from '@/stores/watchlist-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
-import {
-  buildActionItems,
-  buildSymbolCommandItems,
-  filterPaletteItems,
-  PALETTE_TABS,
-} from './command-palette-utils';
+import { buildActionItems, buildSymbolCommandItems, filterPaletteItems, PALETTE_TABS } from './command-palette-utils';
 import type { BrokerSymbolInfo } from '@/lib/bridge/mt5-mappers';
 import type { PaletteTab } from './command-palette-utils';
 
@@ -77,22 +75,30 @@ export function CommandPaletteModal() {
 
   const items = useMemo(() => {
     const close = () => { setOpen(false); setQuery(''); };
+    const openBacktest = () => {
+      const ws = useWorkspaceStore.getState();
+      if (!ws.blotterOpen) ws.toggleBlotter();
+      ws.setBlotterTab('backtest');
+      if (ws.blotterHeight < 240) ws.setBlotterHeight(276);
+      close();
+    };
+    const toggleReplay = () => {
+      const rep = useReplayStore.getState();
+      if (rep.status !== 'idle') { rep.exitReplay(); close(); return; }
+      const ws = useWorkspaceStore.getState();
+      const bt = useBacktestStore.getState();
+      const bars = bt.dataSource === 'csv' && bt.csvDataset ? bt.csvDataset.bars : getMarketDataset(ws.symbol, ws.timeframe).bars;
+      if (bars.length >= 2) { rep.enterPickMode(ws.symbol, ws.timeframe); close(); } else openBacktest();
+    };
     const symbols = buildSymbolCommandItems({
-      hasLiveCatalog,
-      watchlist,
-      brokerSymbols,
-      remoteResults,
-      query,
-      onSelect: (code, info) => {
-        if (info) registerDiscovered([info]);
-        setSymbol(code);
-        close();
-      },
+      hasLiveCatalog, watchlist, brokerSymbols, remoteResults, query,
+      onSelect: (code, info) => { if (info) registerDiscovered([info]); setSymbol(code); close(); },
     });
     const actions = buildActionItems({
       openAgent: () => { setRightDockTab('agent'); close(); },
       openSettings: () => { close(); openSettingsModal('appearance'); },
       openConnect: () => { close(); setConnectModalOpen(true); },
+      toggleReplay, openBacktest,
       toggleEma: () => { toggleEma(); close(); },
       toggleVwap: () => { toggleVwap(); close(); },
       selectTimeframe: (tf) => { setTimeframe(tf); close(); },
@@ -104,22 +110,10 @@ export function CommandPaletteModal() {
   ]);
 
   const filtered = useMemo(
-    () =>
-      filterPaletteItems({
-        items,
-        query,
-        tab,
-        watchSet,
-        hasLiveCatalog,
-        hasRemoteResults: remoteResults !== null,
-        brokerAliases,
-        onAddCustom: (code) => {
-          addSymbol(code);
-          setSymbol(code);
-          setOpen(false);
-          setQuery('');
-        },
-      }),
+    () => filterPaletteItems({
+      items, query, tab, watchSet, hasLiveCatalog, hasRemoteResults: remoteResults !== null, brokerAliases,
+      onAddCustom: (code) => { addSymbol(code); setSymbol(code); setOpen(false); setQuery(''); },
+    }),
     [items, query, tab, watchSet, hasLiveCatalog, remoteResults, brokerAliases, addSymbol, setSymbol, setOpen],
   );
 
@@ -238,6 +232,8 @@ export function CommandPaletteModal() {
 }
 
 function ActionIcon({ id }: { id: string }) {
+  if (id === 'act-replay') return <Rewind className="h-3.5 w-3.5 shrink-0 text-amber-300" />;
+  if (id === 'act-backtest') return <BarChart3 className="h-3.5 w-3.5 shrink-0 text-amber-300" />;
   if (id === 'act-agent') return <Sparkles className="h-3.5 w-3.5 shrink-0 text-white" />;
   if (id === 'act-settings') return <Settings className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />;
   if (id === 'act-mt5') return <Plug className="h-3.5 w-3.5 shrink-0 text-bull-bright" />;

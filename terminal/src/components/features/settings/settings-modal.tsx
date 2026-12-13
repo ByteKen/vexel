@@ -1,26 +1,29 @@
-import { Info, Keyboard, Lock, Palette, Settings, SlidersHorizontal, Terminal, X } from 'lucide-react';
+import { Info, Keyboard, Lock, Palette, Settings, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { StatusDot } from '@/components/ui/status-dot';
 import { cn } from '@/lib/utils';
 import { useAgentStore } from '@/stores/agent-state';
+import { useChatStore } from '@/stores/chat-state';
 import { useUpdateStore } from '@/stores/update-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { AboutTabView } from './about-tab-view';
+import { AiAgentTabView } from './ai-agent-tab-view';
 import { AppearanceTabView } from './appearance-tab-view';
-import { McpTabView } from './mcp-tab-view';
 import { ShortcutsTabView } from './shortcuts-tab-view';
 import { WorkspaceTabView } from './workspace-tab-view';
 import type { SettingsModalTab } from '@/lib/market/market.types';
 
+type NavTabId = Exclude<SettingsModalTab, 'mcp'>;
+
 const TABS: {
-  id: SettingsModalTab;
+  id: NavTabId;
   label: string;
   subtitle: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'appearance', label: 'Appearance', subtitle: 'Customize candles, canvas background, grid, crosshair, status line, and timezone live.', icon: Palette },
   { id: 'workspace', label: 'Workspace', subtitle: 'Chart navigation, interface scale, and desktop shell preferences.', icon: SlidersHorizontal },
-  { id: 'mcp', label: 'MCP & Agent', subtitle: 'Local MCP client config and WebSocket push triggers.', icon: Terminal },
+  { id: 'ai', label: 'AI & Agent', subtitle: 'Configure in-app AI chat providers (OS Keychain / local Ollama) and external MCP clients.', icon: Sparkles },
   { id: 'shortcuts', label: 'Shortcuts', subtitle: 'Keyboard shortcuts and chart price-axis gestures.', icon: Keyboard },
   { id: 'about', label: 'About', subtitle: 'Application version, runtime info, and software updates.', icon: Info },
 ];
@@ -31,9 +34,14 @@ export function SettingsModal() {
   const openSettingsModal = useWorkspaceStore((s) => s.openSettingsModal);
   const closeSettingsModal = useWorkspaceStore((s) => s.closeSettingsModal);
   const mcpListening = useAgentStore((s) => s.telemetry.mcpListening);
+  const aiReady = useChatStore((s) => {
+    const p = s.presets.find((x) => x.id === s.config.provider);
+    return !p?.requiresKey || Boolean(s.keyStatuses.find((k) => k.provider === s.config.provider)?.configured);
+  });
   const hasUpdate = useUpdateStore((s) => s.outcome?.status === 'update-available');
 
-  const activeMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0];
+  const activeNavId: NavTabId = activeTab === 'mcp' ? 'ai' : activeTab;
+  const activeMeta = TABS.find((t) => t.id === activeNavId) ?? TABS[0];
 
   return (
     <AnimatePresence>
@@ -85,7 +93,7 @@ export function SettingsModal() {
               <aside className="flex shrink-0 flex-row sm:w-[178px] sm:flex-col justify-between gap-1 border-b sm:border-b-0 sm:border-r border-line bg-surface-deep/60 p-2">
                 <nav aria-label="Settings sections" className="flex flex-row sm:flex-col gap-0.5 overflow-x-auto">
                   {TABS.map((item) => {
-                    const isActive = item.id === activeTab;
+                    const isActive = item.id === activeNavId;
                     const Icon = item.icon;
                     return (
                       <button
@@ -104,9 +112,7 @@ export function SettingsModal() {
                           <Icon className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-ink' : 'text-ink-muted')} />
                           <span>{item.label}</span>
                         </span>
-                        {item.id === 'mcp' && (
-                          <StatusDot tone={mcpListening ? 'bull' : 'muted'} />
-                        )}
+                        {item.id === 'ai' && <StatusDot tone={aiReady || mcpListening ? 'bull' : 'muted'} />}
                         {item.id === 'about' && hasUpdate && <StatusDot tone="bull" />}
                       </button>
                     );
@@ -133,7 +139,14 @@ export function SettingsModal() {
 
                 {activeTab === 'appearance' && <AppearanceTabView />}
                 {activeTab === 'workspace' && <WorkspaceTabView onClose={closeSettingsModal} />}
-                {activeTab === 'mcp' && <McpTabView />}
+                {(activeTab === 'ai' || activeTab === 'mcp') && (
+                  <AiAgentTabView
+                    subTab={activeTab}
+                    aiReady={aiReady}
+                    mcpListening={mcpListening}
+                    onChangeSubTab={(next) => openSettingsModal(next)}
+                  />
+                )}
                 {activeTab === 'shortcuts' && <ShortcutsTabView />}
                 {activeTab === 'about' && <AboutTabView />}
               </main>

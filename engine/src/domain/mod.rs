@@ -1,5 +1,7 @@
 pub mod alert;
 pub mod bridge_protocol;
+pub mod chat;
+pub mod chat_presets;
 pub mod context_v2;
 pub mod context_v2_pois;
 pub mod context_v2_structure;
