@@ -32,7 +32,7 @@ export function priceBadgeEquals(
 
 /**
  * Draws a single seamless TradingView-style two-line pill (live price + next-candle countdown)
- * directly on lightweight-charts' right price-axis canvas (above grid ticks, below crosshair label).
+ * directly on lightweight-charts' top right price-axis canvas, prioritized above position/order labels.
  */
 export function renderPriceAxisBadge(
   ctx: CanvasRenderingContext2D,

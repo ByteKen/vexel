@@ -21,6 +21,7 @@ export interface PrimitiveRenderState {
   visible: boolean;
   selectedId: string | null;
   hoveredId: string | null;
+  editingTextId?: string | null;
   snapHint: { point: ScreenPoint; label: string } | null;
   ghostOrders: GhostOrderLine[];
   spec: SymbolSpec;
@@ -78,8 +79,8 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
       { zOrder: () => 'bottom', renderer: () => bgRenderer },
       { zOrder: () => 'top', renderer: () => topRenderer },
     ];
-    // 'normal' renders on the base price-axis canvas (above scale ticks, below order/alert pills & top-canvas crosshair label).
-    this.priceAxisViewList = [{ zOrder: () => 'normal', renderer: () => priceAxisRenderer }];
+    // 'top' prioritizes the live current-candle price + countdown pill above position, SL/TP, and alert axis labels.
+    this.priceAxisViewList = [{ zOrder: () => 'top', renderer: () => priceAxisRenderer }];
   }
 
   attached(param: SeriesAttachedParameter<Time>): void {
@@ -173,6 +174,7 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
         renderDrawingItem(ctx, item, projected, {
           selected: item.id === this.state.selectedId,
           hovered: item.id === this.state.hoveredId,
+          isEditing: item.id === this.state.editingTextId,
           spec: this.state.spec,
           stepSec: this.state.stepSec,
           bars,

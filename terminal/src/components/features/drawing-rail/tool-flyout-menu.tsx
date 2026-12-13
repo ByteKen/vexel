@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Star } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -33,14 +34,17 @@ export function ToolFlyoutMenu({
   const maxTop = typeof window !== 'undefined' ? Math.max(8, window.innerHeight - estHeight - 8) : topOffset;
   const clampedTop = Math.max(8, Math.min(topOffset, maxTop));
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <motion.div
+      data-rail-popover="true"
       initial={{ opacity: 0, x: -4 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -4 }}
       transition={{ duration: 0.12 }}
       style={{ top: clampedTop }}
-      className="fixed left-[52px] z-50 max-h-[calc(100vh-16px)] w-[268px] overflow-y-auto rounded-[6px] border border-[#2b2b2b] bg-[#121212] py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.9)]"
+      className="fixed left-[52px] z-[90] max-h-[calc(100vh-16px)] w-[268px] overflow-y-auto rounded-[6px] border border-[#2b2b2b] bg-[#121212] py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.94)]"
     >
       {sections.map((sec, sIdx) => (
         <div key={sec.name} className={cn(sIdx > 0 && 'mt-1 border-t border-[#242424] pt-1')}>
@@ -91,6 +95,7 @@ export function ToolFlyoutMenu({
           })}
         </div>
       ))}
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
