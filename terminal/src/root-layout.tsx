@@ -97,7 +97,8 @@ export function RootLayout() {
         showEma: s.showEma, showVwap: s.showVwap, showVolume: s.showVolume,
         agentOverlayOn: s.agentOverlayOn, ghostSetupVisible: s.ghostSetupVisible,
         magnetSnap: s.magnetSnap, drawingsLocked: s.drawingsLocked, drawingsVisible: s.drawingsVisible,
-        rightDockTab: s.rightDockTab, blotterTab: s.blotterTab, blotterOpen: s.blotterOpen, blotterHeight: s.blotterHeight,
+        rightDockTab: s.rightDockTab, rightDockOpen: s.rightDockOpen, rightDockWidth: s.rightDockWidth,
+        blotterTab: s.blotterTab, blotterOpen: s.blotterOpen, blotterHeight: s.blotterHeight,
       };
       const key = JSON.stringify(prefs);
       if (key !== prevKey) {
@@ -149,7 +150,10 @@ export function RootLayout() {
 }
 
 function isEditableContextTarget(target: EventTarget | null): boolean {
+  const sel = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() : '';
+  if (sel) return true;
   const el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+  if (el?.closest('[data-allow-copy]')) return true;
   const editable = el?.closest('textarea, input, [contenteditable]');
   if (!editable) return false;
   if (editable instanceof HTMLTextAreaElement) return !editable.disabled;

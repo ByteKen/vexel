@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { BlotterView } from '@/components/features/blotter/blotter-view';
 import { ChartView } from '@/components/features/chart/chart-view';
@@ -10,6 +10,7 @@ import { tickBus } from '@/lib/market/tick-bus';
 import { loadTicketLots } from '@/lib/risk/ticket-storage';
 import { useAlertStore } from '@/stores/alert-state';
 import { useDrawingStore } from '@/stores/drawing-state';
+import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { TerminalHeader } from './terminal-header';
 import type { DrawingToolId } from '@/lib/market/market.types';
@@ -18,8 +19,12 @@ const DOCK_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38, mass
 
 export function TerminalScreen() {
   const rightDockTab = useWorkspaceStore((s) => s.rightDockTab);
+  const rightDockOpen = useWorkspaceStore((s) => s.rightDockOpen);
+  const rightDockWidth = useWorkspaceStore((s) => s.rightDockWidth);
+  const setRightDockWidth = useWorkspaceStore((s) => s.setRightDockWidth);
   const blotterOpen = useWorkspaceStore((s) => s.blotterOpen);
   const setBlotterHeight = useWorkspaceStore((s) => s.setBlotterHeight);
+  const [resizingDock, setResizingDock] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -44,10 +49,18 @@ export function TerminalScreen() {
         return;
       }
 
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        useWorkspaceStore.getState().toggleRightDock();
+        return;
+      }
+
       if (event.key === 'Escape') {
         const store = useWorkspaceStore.getState();
         const alerts = useAlertStore.getState();
-        if (alerts.modal) alerts.closeModal();
+        const replay = useReplayStore.getState();
+        if (replay.status === 'picking') replay.cancelPickMode();
+        else if (alerts.modal) alerts.closeModal();
         else if (alerts.panelOpen) alerts.setPanelOpen(false);
         else if (store.commandPaletteOpen) store.setCommandPaletteOpen(false);
         else if (store.settingsModalOpen) store.closeSettingsModal();
@@ -107,9 +120,24 @@ export function TerminalScreen() {
       if (event.shiftKey && (event.key === 'B' || event.key === 'S')) {
         event.preventDefault();
         const store = useWorkspaceStore.getState();
+        const isBuy = event.key === 'B';
+        const replay = useReplayStore.getState();
+        if (replay.status === 'active') {
+          const rq = getReplaySimulatedQuote();
+          if (!rq) return;
+          replay.placePaperOrder({
+            symbol: replay.symbol,
+            side: isBuy ? 'LONG' : 'SHORT',
+            orderType: 'MARKET',
+            lots: loadTicketLots(),
+            entry: isBuy ? rq.ask : rq.bid,
+            sl: 0,
+            tp: 0,
+          });
+          return;
+        }
         const latest = tickBus.getLatest(store.symbol);
         if (!latest) return;
-        const isBuy = event.key === 'B';
         store.submitOptimisticOrder({
           symbol: store.symbol,
           side: isBuy ? 'LONG' : 'SHORT',
@@ -158,7 +186,8 @@ export function TerminalScreen() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const dockWidth = rightDockTab === 'agent' ? 368 : 304;
+  const effectiveDockWidth = rightDockOpen ? rightDockWidth : 0;
+  const defaultDockWidth = rightDockTab === 'agent' ? 368 : 304;
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-void">
@@ -185,12 +214,28 @@ export function TerminalScreen() {
           <BlotterView />
         </main>
 
+        {rightDockOpen && (
+          <PanelResizer
+            orientation="vertical"
+            onDragStateChange={setResizingDock}
+            onResize={(deltaX) => {
+              const maxAllowed = Math.max(300, Math.min(680, window.innerWidth - 360));
+              const cur = useWorkspaceStore.getState().rightDockWidth;
+              setRightDockWidth(Math.min(maxAllowed, cur + deltaX));
+            }}
+            onDoubleClick={() => setRightDockWidth(defaultDockWidth)}
+          />
+        )}
+
         <motion.aside
-          animate={{ width: dockWidth }}
-          transition={DOCK_SPRING}
-          className="flex h-full shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
+          animate={{ width: effectiveDockWidth, opacity: rightDockOpen ? 1 : 0 }}
+          transition={resizingDock ? { duration: 0 } : DOCK_SPRING}
+          aria-hidden={!rightDockOpen}
+          className={rightDockOpen ? 'flex h-full shrink-0 flex-col overflow-hidden bg-surface' : 'pointer-events-none flex h-full shrink-0 flex-col overflow-hidden bg-surface'}
         >
-          <TradeDockView />
+          <div style={{ width: rightDockWidth }} className="flex h-full shrink-0 flex-col overflow-hidden">
+            <TradeDockView />
+          </div>
         </motion.aside>
       </div>
     </div>
