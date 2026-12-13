@@ -10,9 +10,11 @@ import { calculateRiskMetrics, defaultProtectionLevels, formatPrice } from '@/li
 import { loadTicketLots, saveTicketLots } from '@/lib/risk/ticket-storage';
 import { cn } from '@/lib/utils';
 import { useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
+import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { LotSizingView } from './lot-sizing-view';
 import { ProtectionInputsView } from './protection-inputs-view';
+import { useTicketQuote } from './use-ticket-quote';
 import type { OrderSide, OrderType } from '@/lib/market/market.types';
 
 const ORDER_TABS: { id: OrderType; label: string }[] = [
@@ -33,7 +35,11 @@ export function OrderTicketCard() {
   const orderNotice = useWorkspaceStore((s) => s.orderNotice);
   const clearOrderNotice = useWorkspaceStore((s) => s.clearOrderNotice);
   const requireConfirmation = useWorkspaceStore((s) => s.riskGuards.requireConfirmation);
-  const submitting = useWorkspaceStore((s) => s.ghostOrders.some((g) => g.symbol === symbol));
+  const liveSubmitting = useWorkspaceStore((s) => s.ghostOrders.some((g) => g.symbol === symbol));
+  const replayPaperEquity = useReplayStore((s) => s.paper.equity);
+  const replayNotice = useReplayStore((s) => s.paperNotice);
+  const replayError = useReplayStore((s) => s.paperError);
+  const clearReplayMessages = useReplayStore((s) => s.clearPaperMessages);
   useBrokerSymbolsStore((s) => s.version);
   const spec = getSymbolSpec(symbol);
   const [orderType, setOrderType] = useState<OrderType>('MARKET');
@@ -46,33 +52,31 @@ export function OrderTicketCard() {
   const [tpInput, setTpInput] = useState('');
   const [loadedPreset, setLoadedPreset] = useState<{ side: OrderSide; orderType: OrderType; entry: number } | null>(null);
   const [confirmSide, setConfirmSide] = useState<OrderSide | null>(null);
-  const [quoteSnap, setQuoteSnap] = useState<{ bid: number; ask: number }>(() => {
-    const q = tickBus.getLatest(symbol); return q ? { bid: q.bid, ask: q.ask } : { bid: 0, ask: 0 };
-  });
   const buyPriceRef = useRef<HTMLSpanElement>(null);
   const sellPriceRef = useRef<HTMLSpanElement>(null);
-  const seededSymbolRef = useRef<string | null>(null);
-  const lastSnapMsRef = useRef(0);
   const submitLockRef = useRef(false);
-  useEffect(() => { if (!submitting) submitLockRef.current = false; }, [submitting, symbol]);
 
   const seedLevels = (mid: number) => {
     const defaults = defaultProtectionLevels(mid, 'LONG', spec);
     setEntryPrice(mid.toFixed(spec.precision));
     setSlInput(defaults.sl.toFixed(spec.precision));
     setTpInput(defaults.tp.toFixed(spec.precision));
-    seededSymbolRef.current = symbol;
   };
 
+  const { bid, ask, replayActive } = useTicketQuote({
+    symbol, spec, buyPriceRef, sellPriceRef, onSeedLevels: seedLevels,
+    onResetSymbol: () => { setEntryPrice(''); setSlInput(''); setTpInput(''); setLoadedPreset(null); setConfirmSide(null); },
+  });
+  const quoteSnap = { bid, ask };
+  const submitting = replayActive ? false : liveSubmitting;
+  const activeNotice = replayActive ? replayNotice : orderNotice;
+  const activeError = replayActive ? replayError : guardError;
+  useEffect(() => { if (!submitting) submitLockRef.current = false; }, [submitting, symbol]);
+
   useEffect(() => {
-    lastSnapMsRef.current = 0;
-    const latest = tickBus.getLatest(symbol);
-    setQuoteSnap(latest ? { bid: latest.bid, ask: latest.ask } : { bid: 0, ask: 0 });
-    if (latest && latest.mid > 0) seedLevels(latest.mid);
-    else { setEntryPrice(''); setSlInput(''); setTpInput(''); seededSymbolRef.current = null; }
     setLoadedPreset(null);
     setConfirmSide(null);
-  }, [symbol, spec.precision, spec.pipSize]);
+  }, [symbol]);
 
   useEffect(() => {
     if (!ticketPreset || ticketPreset.symbol !== symbol) return;
@@ -88,23 +92,6 @@ export function OrderTicketCard() {
     setConfirmSide(null);
     clearTicketPreset();
   }, [ticketPreset, symbol, spec.precision, clearTicketPreset]);
-
-  useEffect(() => {
-    lastSnapMsRef.current = 0;
-    const latest = tickBus.getLatest(symbol);
-    if (buyPriceRef.current) buyPriceRef.current.textContent = latest ? formatPrice(latest.ask, spec.precision) : '—';
-    if (sellPriceRef.current) sellPriceRef.current.textContent = latest ? formatPrice(latest.bid, spec.precision) : '—';
-    return tickBus.subscribe(symbol, (quote) => {
-      if (buyPriceRef.current) buyPriceRef.current.textContent = formatPrice(quote.ask, spec.precision);
-      if (sellPriceRef.current) sellPriceRef.current.textContent = formatPrice(quote.bid, spec.precision);
-      if (seededSymbolRef.current !== symbol && quote.mid > 0) seedLevels(quote.mid);
-      const now = Date.now();
-      if (now - lastSnapMsRef.current >= 250 || lastSnapMsRef.current === 0) {
-        lastSnapMsRef.current = now;
-        setQuoteSnap({ bid: quote.bid, ask: quote.ask });
-      }
-    });
-  }, [symbol, spec.precision, orderType]);
 
   useEffect(() => {
     if (!confirmSide) return;
@@ -124,31 +111,37 @@ export function OrderTicketCard() {
     if (field === 'sl') setSlInput(val); else setTpInput(val);
   };
 
+  const effectiveEquity = replayActive ? replayPaperEquity : (equity ?? balance);
   const metrics = useMemo(() => {
     const liveMid = quoteSnap.bid > 0 && quoteSnap.ask > 0 ? (quoteSnap.bid + quoteSnap.ask) / 2 : 0;
     const refEntry = orderType === 'MARKET' ? (liveMid || parsedEntry) : (parsedEntry || liveMid);
     const sl = parsedSl || (refEntry > 0 ? refEntry - spec.pipSize * 45 : 0);
     const tp = parsedTp || (refEntry > 0 ? refEntry + spec.pipSize * 145 : 0);
-    return calculateRiskMetrics({ equity: equity ?? balance, riskPct: riskPct ?? 0.5, entry: refEntry, stopLoss: sl, takeProfit: tp, spec });
-  }, [orderType, quoteSnap, parsedEntry, parsedSl, parsedTp, balance, equity, riskPct, spec]);
+    return calculateRiskMetrics({ equity: effectiveEquity, riskPct: riskPct ?? 0.5, entry: refEntry, stopLoss: sl, takeProfit: tp, spec });
+  }, [orderType, quoteSnap.bid, quoteSnap.ask, parsedEntry, parsedSl, parsedTp, effectiveEquity, riskPct, spec]);
 
   const effectiveLots = riskPct === null ? lots : metrics.suggestedLots;
   const effectiveRiskUsd = metrics.stopPips * spec.pipValuePerLot * effectiveLots;
   const effectiveRewardUsd = metrics.targetPips * spec.pipValuePerLot * effectiveLots;
   const effectiveMargin = effectiveLots * spec.marginPerLot;
 
-  const buyCheck = useMemo(() => validateOrderSide({ orderType, side: 'LONG', entry: parsedEntry, sl: parsedSl, tp: parsedTp, bid: quoteSnap.bid, ask: quoteSnap.ask, spec }), [orderType, parsedEntry, parsedSl, parsedTp, quoteSnap, spec]);
-  const sellCheck = useMemo(() => validateOrderSide({ orderType, side: 'SHORT', entry: parsedEntry, sl: parsedSl, tp: parsedTp, bid: quoteSnap.bid, ask: quoteSnap.ask, spec }), [orderType, parsedEntry, parsedSl, parsedTp, quoteSnap, spec]);
-  const directionHint = useMemo(() => inferPendingDirectionHint(orderType, parsedEntry, quoteSnap.bid, quoteSnap.ask, spec), [orderType, parsedEntry, quoteSnap, spec]);
+  const buyCheck = useMemo(() => validateOrderSide({ orderType, side: 'LONG', entry: parsedEntry, sl: parsedSl, tp: parsedTp, bid: quoteSnap.bid, ask: quoteSnap.ask, spec }), [orderType, parsedEntry, parsedSl, parsedTp, quoteSnap.bid, quoteSnap.ask, spec]);
+  const sellCheck = useMemo(() => validateOrderSide({ orderType, side: 'SHORT', entry: parsedEntry, sl: parsedSl, tp: parsedTp, bid: quoteSnap.bid, ask: quoteSnap.ask, spec }), [orderType, parsedEntry, parsedSl, parsedTp, quoteSnap.bid, quoteSnap.ask, spec]);
+  const directionHint = useMemo(() => inferPendingDirectionHint(orderType, parsedEntry, quoteSnap.bid, quoteSnap.ask, spec), [orderType, parsedEntry, quoteSnap.bid, quoteSnap.ask, spec]);
 
   const submitOrder = (side: OrderSide) => {
     if (submitting || submitLockRef.current) return;
     if (!(side === 'LONG' ? buyCheck : sellCheck).valid) return;
-    if (requireConfirmation && confirmSide !== side) { setConfirmSide(side); return; }
-    submitLockRef.current = true;
+    if (!replayActive && requireConfirmation && confirmSide !== side) { setConfirmSide(side); return; }
     setConfirmSide(null);
-    const latest = tickBus.getLatest(symbol);
+    const latest = replayActive ? getReplaySimulatedQuote() : tickBus.getLatest(symbol);
     const levels = resolveOrderLevels({ orderType, side, entryInput: entryPrice, slInput: slEnabled ? slInput : '', tpInput: tpEnabled ? tpInput : '', bid: latest?.bid ?? quoteSnap.bid, ask: latest?.ask ?? quoteSnap.ask, stopPips: metrics.stopPips, targetPips: metrics.targetPips, spec });
+    if (replayActive) {
+      useReplayStore.getState().placePaperOrder({ symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp });
+      setLoadedPreset(null);
+      return;
+    }
+    submitLockRef.current = true;
     submitOptimisticOrder({ symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp });
     if (!useWorkspaceStore.getState().ghostOrders.some((g) => g.symbol === symbol)) submitLockRef.current = false;
     setLoadedPreset(null);
@@ -169,7 +162,7 @@ export function OrderTicketCard() {
             {orderType === 'MARKET' ? <Zap className="h-2.5 w-2.5" /> : <Clock className="h-2.5 w-2.5" />}
             {orderType === 'MARKET' ? 'Instant Execution' : orderType === 'LIMIT' ? 'Pending Limit Order' : 'Pending Stop Order'}
           </span>
-          <span>{orderType === 'MARKET' ? 'Live Ask / Bid' : orderType === 'LIMIT' ? 'Pullback trigger' : 'Breakout trigger'}</span>
+          <span>{replayActive ? 'Simulated Replay Fill' : orderType === 'MARKET' ? 'Live Ask / Bid' : orderType === 'LIMIT' ? 'Pullback trigger' : 'Breakout trigger'}</span>
         </div>
       </div>
 
@@ -185,14 +178,14 @@ export function OrderTicketCard() {
         </div>
       )}
 
-      {orderNotice && (
-        <button type="button" onClick={clearOrderNotice} className="rounded-[4px] border border-bull/55 bg-bull/14 px-2.5 py-1.5 text-left text-[10px] text-bull-bright cursor-pointer">
-          {orderNotice}
+      {activeNotice && (
+        <button type="button" onClick={replayActive ? clearReplayMessages : clearOrderNotice} className={cn('rounded-[4px] border px-2.5 py-1.5 text-left text-[10px] cursor-pointer', replayActive ? 'border-amber-500/55 bg-amber-500/14 text-amber-200' : 'border-bull/55 bg-bull/14 text-bull-bright')}>
+          {activeNotice}
         </button>
       )}
-      {guardError && (
-        <button type="button" onClick={clearGuardError} className="rounded-[4px] border border-bear/60 bg-bear/14 px-2.5 py-1.5 text-left text-[10px] text-bear-bright cursor-pointer">
-          {guardError} (dismiss)
+      {activeError && (
+        <button type="button" onClick={replayActive ? clearReplayMessages : clearGuardError} className="rounded-[4px] border border-bear/60 bg-bear/14 px-2.5 py-1.5 text-left text-[10px] text-bear-bright cursor-pointer">
+          {activeError} (dismiss)
         </button>
       )}
 

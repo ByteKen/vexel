@@ -10,6 +10,7 @@ import {
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
 import { tickBus } from '@/lib/market/tick-bus';
 import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
+import { getEffectiveChartBars, useReplayStore } from '@/stores/replay-state';
 import { buildVolumeSeriesPoints } from './primitives/volume-label-primitive';
 import type { RefObject } from 'react';
 import type { ISeriesApi, UTCTimestamp } from 'lightweight-charts';
@@ -70,14 +71,25 @@ export function useBuiltinIndicatorSync({
       });
     };
 
-    recompute(getMarketDataset(symbol, timeframe).bars);
-    const unsubDs = subscribeMarketDataset(symbol, timeframe, (ds) => recompute(ds.bars));
+    const readBars = () => getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars);
+    recompute(readBars());
+    const unsubDs = subscribeMarketDataset(symbol, timeframe, (ds) => {
+      if (useReplayStore.getState().status === 'active') return;
+      recompute(ds.bars);
+    });
+    const unsubReplay = useReplayStore.subscribe((st, prev) => {
+      if (st.status !== prev.status || st.cursorIndex !== prev.cursorIndex || st.sourceBars !== prev.sourceBars) {
+        recompute(readBars());
+      }
+    });
 
     let tickTimer: number | null = null;
     const unsubTick = tickBus.subscribe(symbol, () => {
+      if (useReplayStore.getState().status === 'active') return;
       if (tickTimer !== null) return;
       tickTimer = window.setTimeout(() => {
         tickTimer = null;
+        if (useReplayStore.getState().status === 'active') return;
         const cur = getMarketDataset(symbol, timeframe).bars;
         if (cur.length === 0) return;
         const latest = tickBus.getLatest(symbol)?.bar;
@@ -89,6 +101,7 @@ export function useBuiltinIndicatorSync({
     return () => {
       if (tickTimer !== null) window.clearTimeout(tickTimer);
       unsubDs();
+      unsubReplay();
       unsubTick();
     };
   }, [emaSeries, vwapSeries, symbol, timeframe, precision, showEma, showVwap, emaCfg, vwapCfg]);
@@ -98,7 +111,7 @@ export function useBuiltinIndicatorSync({
     if (!volumePaneActive || !volSeries) return;
     volSeries.applyOptions({ visible: !volCfg.hidden, lastValueVisible: !volCfg.hidden && volCfg.priceScaleLabel });
     volumeLabelRef.current?.setStyle(volCfg.upColor, volCfg.downColor, volCfg.statusLineValue);
-    const bars = getMarketDataset(symbol, timeframe).bars;
+    const bars = getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars);
     if (bars.length > 0) {
       volSeries.setData(
         buildVolumeSeriesPoints(bars, volCfg.upColor, volCfg.downColor).map((p) => ({ ...p, time: p.time as UTCTimestamp })),

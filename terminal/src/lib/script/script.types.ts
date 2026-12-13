@@ -1,7 +1,30 @@
+import type { EquityPoint, OpenSimulatedPosition, SimulatedTrade } from '@/lib/backtest/backtest.types';
+
 /**
  * Pure domain types for Vexel's clean-room local indicator Script engine
  * (compatible with common Pine Script v5 indicator syntax; strictly read-only).
  */
+
+export interface StrategyCostOptions {
+  initialCapital?: number;
+  defaultQty?: number;
+  pnlPerPriceUnit?: number;
+  halfSpread?: number;
+  slippage?: number;
+  commissionPerLot?: number;
+  fromTime?: number | null;
+  toTime?: number | null;
+}
+
+export interface StrategyBacktestSummary {
+  initialCapital: number;
+  finalEquity: number;
+  netProfit: number;
+  totalCommission: number;
+  trades: SimulatedTrade[];
+  equityCurve: EquityPoint[];
+  openPosition: OpenSimulatedPosition | null;
+}
 
 export type ScriptInputKind = 'int' | 'float' | 'bool' | 'string' | 'source' | 'color';
 
@@ -119,6 +142,7 @@ export interface ScriptEvalResult {
   overlay: boolean;
   isStrategy: boolean;
   signalCount: number;
+  strategySummary?: StrategyBacktestSummary;
   inputs: ScriptInputDef[];
   plots: ScriptPlotOutput[];
   hlines: ScriptHlineOutput[];

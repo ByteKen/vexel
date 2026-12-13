@@ -10,11 +10,13 @@ import { tickBus } from '@/lib/market/tick-bus';
 import { loadChartViewport } from '@/lib/persistence/chart-state-storage';
 import { resolveTimezoneOffsetMin, useChartAppearanceStore } from '@/stores/chart-appearance-state';
 import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
+import { getEffectiveChartBars, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { advanceFutureWhitespaceTail, createFutureWhitespaceSeries, restoreChartViewport, setFutureWhitespaceTail } from './chart-viewport-utils';
 import { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
 import { attachVolumeSubPane, buildVolumeSeriesPoints, isVolumeRising, mt5VolumeBarColor, VolumeLabelPrimitive } from './primitives/volume-label-primitive';
 import { useBuiltinIndicatorSync } from './use-builtin-indicator-sync';
+import { useReplayChartSync } from './use-replay-chart-sync';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import type { DatasetUpdateMeta } from '@/lib/market/market-history-cache';
 import type { MarketDataset } from '@/lib/market/market-series-utils';
@@ -46,9 +48,7 @@ export function useChartEngine({
   const futureSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const volumeByTimeRef = useRef<Map<number, { vol: number; prev?: number }>>(new Map());
   const latestVolRef = useRef<{ vol: number | null; prev?: number }>({ vol: null });
-  const lastBarTimeRef = useRef<number>(0);
-  const lastFutureTimeRef = useRef<number>(0);
-  const hoveringRef = useRef(false);
+  const lastBarTimeRef = useRef<number>(0); const lastFutureTimeRef = useRef<number>(0); const hoveringRef = useRef(false);
   const activeKeyRef = useRef<{ symbol: SymbolCode; timeframe: Timeframe }>({ symbol, timeframe });
   activeKeyRef.current = { symbol, timeframe };
 
@@ -78,7 +78,7 @@ export function useChartEngine({
       drawings: [], draft: null, visible: true, selectedId: null, hoveredId: null,
       snapHint: null, ghostOrders: [], spec: getSymbolSpec(activeKey.symbol),
       stepSec: timeframeSeconds(activeKey.timeframe),
-      getBars: () => getMarketDataset(activeKeyRef.current.symbol, activeKeyRef.current.timeframe).bars,
+      getBars: () => getEffectiveChartBars(activeKeyRef.current.symbol, activeKeyRef.current.timeframe, getMarketDataset(activeKeyRef.current.symbol, activeKeyRef.current.timeframe).bars),
     });
     candles.attachPrimitive(primitive);
 
@@ -105,23 +105,14 @@ export function useChartEngine({
       onHover.current(data ? { open: data.open, high: data.high, low: data.low, close: data.close, volume: vEntry?.vol ?? 0 } : null);
     });
 
-    const unsubOffset = subscribeBrokerOffset(() => {
-      chart.applyOptions(buildTimeFormatOptions(getTimeCtx));
-    });
-
+    const unsubOffset = subscribeBrokerOffset(() => chart.applyOptions(buildTimeFormatOptions(getTimeCtx)));
     const observer = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
-      if (rect && rect.width > 0 && rect.height > 0) {
-        chart.applyOptions({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
-      }
+      if (rect && rect.width > 0 && rect.height > 0) chart.applyOptions({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
     });
     observer.observe(el);
-
-    emaSeriesRef.current = ema;
-    vwapSeriesRef.current = vwap;
-    futureSeriesRef.current = futureSeries;
+    emaSeriesRef.current = ema; vwapSeriesRef.current = vwap; futureSeriesRef.current = futureSeries;
     setHandles({ chart, candleSeries: candles, primitive });
-
     return () => {
       activeChartRef.current = null;
       unsubOffset(); observer.disconnect(); candles.detachPrimitive(primitive); chart.remove();
@@ -195,7 +186,7 @@ export function useChartEngine({
       const vc = useIndicatorSettingsStore.getState().volume;
       volumeSeriesRef.current?.setData(buildVolumeSeriesPoints(ds.bars, vc.upColor, vc.downColor).map((p) => ({ ...p, time: p.time as UTCTimestamp })));
       volumeLabelRef.current?.setReadout(last ? last.volume : null, last ? isVolumeRising(last.volume, prevVol) : true);
-      primitive.updateState({ spec: getSymbolSpec(symbol), stepSec, getBars: () => getMarketDataset(symbol, timeframe).bars });
+      primitive.updateState({ spec: getSymbolSpec(symbol), stepSec, getBars: () => getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars) });
       setHasBars(ds.bars.length > 0);
       if (ds.bars.length > 0) {
         if (isPrepend && prevLogical) {
@@ -211,34 +202,36 @@ export function useChartEngine({
       }
     };
 
-    applyDataset(getMarketDataset(symbol, timeframe));
-    const unsubDs = subscribeMarketDataset(symbol, timeframe, applyDataset);
+    const initialBars = getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars);
+    applyDataset({ ...getMarketDataset(symbol, timeframe), bars: initialBars });
+    const unsubDs = subscribeMarketDataset(symbol, timeframe, (ds, meta) => {
+      if (useReplayStore.getState().status === 'active') return;
+      applyDataset(ds, meta);
+    });
 
     const unsubTick = tickBus.subscribe(symbol, (quote) => {
+      if (useReplayStore.getState().status === 'active') return;
       const b = quote.bar;
-      if (b.time <= 0 || lastBarTimeRef.current <= 0) return;
-      if (!barTimeMatchesTimeframe(b.time, stepSec, lastBarTimeRef.current, quote.timestampMs)) return;
+      if (b.time <= 0 || lastBarTimeRef.current <= 0 || !barTimeMatchesTimeframe(b.time, stepSec, lastBarTimeRef.current, quote.timestampMs)) return;
       const isNewBar = b.time > lastBarTimeRef.current;
-      const prevVol = isNewBar
-        ? volumeByTimeRef.current.get(lastBarTimeRef.current)?.vol
-        : volumeByTimeRef.current.get(b.time)?.prev;
-      lastBarTimeRef.current = b.time;
-      volumeByTimeRef.current.set(b.time, { vol: b.volume, prev: prevVol });
-      latestVolRef.current = { vol: b.volume, prev: prevVol };
-
+      const prevVol = isNewBar ? volumeByTimeRef.current.get(lastBarTimeRef.current)?.vol : volumeByTimeRef.current.get(b.time)?.prev;
+      lastBarTimeRef.current = b.time; volumeByTimeRef.current.set(b.time, { vol: b.volume, prev: prevVol }); latestVolRef.current = { vol: b.volume, prev: prevVol };
       candleSeries.update({ time: b.time as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close });
-      if (isNewBar) {
-        lastFutureTimeRef.current = advanceFutureWhitespaceTail(futureSeriesRef.current, b.time, lastFutureTimeRef.current, stepSec, fCount);
-      }
+      if (isNewBar) lastFutureTimeRef.current = advanceFutureWhitespaceTail(futureSeriesRef.current, b.time, lastFutureTimeRef.current, stepSec, fCount);
       const vc = useIndicatorSettingsStore.getState().volume;
       volumeSeriesRef.current?.update({ time: b.time as UTCTimestamp, value: b.volume, color: mt5VolumeBarColor(b.volume, prevVol, vc.upColor, vc.downColor) });
       if (!hoveringRef.current) volumeLabelRef.current?.setReadout(b.volume, isVolumeRising(b.volume, prevVol));
-      primitive.requestRedraw();
-      setHasBars((prev) => (prev ? prev : true));
+      primitive.requestRedraw(); setHasBars((prev) => (prev ? prev : true));
     });
 
     return () => { cancelRestore?.(); unsubDs(); unsubTick(); };
   }, [handles, symbol, timeframe]);
+
+  useReplayChartSync({
+    chart: handles.chart, candleSeries: handles.candleSeries, primitive: handles.primitive,
+    volumeSeriesRef, volumeLabelRef, futureSeriesRef, volumeByTimeRef, latestVolRef,
+    lastBarTimeRef, lastFutureTimeRef, hoveringRef, symbol, timeframe, setHasBars,
+  });
 
   useBuiltinIndicatorSync({
     emaSeries: emaSeriesRef.current, vwapSeries: vwapSeriesRef.current,

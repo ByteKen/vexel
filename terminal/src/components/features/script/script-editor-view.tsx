@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertCircle, CheckCircle2, HelpCircle, Play, SlidersHorizontal, Square,
+  AlertCircle, BarChart3, CheckCircle2, HelpCircle, Play, SlidersHorizontal, Square,
 } from 'lucide-react';
 import { getSymbolSpec } from '@/constants/symbols';
 import { getMarketDataset } from '@/hooks/use-market-stream';
 import { evaluateScript } from '@/lib/script/script-runtime';
 import { cn } from '@/lib/utils';
+import { useBacktestStore } from '@/stores/backtest-state';
 import { useScriptStore } from '@/stores/script-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { ScriptCodeEditor } from './script-code-editor';
@@ -43,16 +44,25 @@ export function ScriptEditorView() {
     setNameDraft(active?.name ?? 'Script');
   }, [active?.id, active?.name]);
 
+  const evalAndRecord = (scriptId: string, code: string, overrides: Record<string, number | boolean | string>, sampleOnly: boolean) => {
+    const spec = getSymbolSpec(symbol);
+    const mintick = Number((1 / Math.pow(10, spec.precision)).toFixed(spec.precision));
+    const bars = getMarketDataset(symbol, timeframe).bars;
+    const targetBars = sampleOnly
+      ? (bars.length > 0 ? bars.slice(0, Math.min(bars.length, 60)) : [{ time: 1, open: 0, high: 0, low: 0, close: 0, volume: 0 }])
+      : bars;
+    const res = evaluateScript(code, targetBars, { symbol, timeframe, mintick, inputOverrides: overrides });
+    setDiagnostic(scriptId, {
+      ok: res.ok, title: res.title, shortTitle: res.shortTitle, overlay: res.overlay,
+      isStrategy: res.isStrategy, signalCount: res.signalCount, durationMs: res.durationMs,
+      plotCount: res.plots.length, inputs: res.inputs, error: res.error,
+    });
+    return res;
+  };
+
   useEffect(() => {
     if (openInputsSeq === 0 || !active) return;
-    if (!diagnostics[active.id]?.inputs.length) {
-      const spec = getSymbolSpec(symbol);
-      const mintick = Number((1 / Math.pow(10, spec.precision)).toFixed(spec.precision));
-      const bars = getMarketDataset(symbol, timeframe).bars;
-      const sample = bars.length > 0 ? bars.slice(0, Math.min(bars.length, 60)) : [{ time: 1, open: 0, high: 0, low: 0, close: 0, volume: 0 }];
-      const res = evaluateScript(active.code, sample, { symbol, timeframe, mintick, inputOverrides: active.inputOverrides });
-      setDiagnostic(active.id, { ok: res.ok, title: res.title, shortTitle: res.shortTitle, overlay: res.overlay, isStrategy: res.isStrategy, signalCount: res.signalCount, durationMs: res.durationMs, plotCount: res.plots.length, inputs: res.inputs, error: res.error });
-    }
+    if (!diagnostics[active.id]?.inputs.length) evalAndRecord(active.id, active.code, active.inputOverrides, true);
     setInputsOpen(true);
     setRefOpen(false);
     useScriptStore.getState().clearOpenInputs();
@@ -64,15 +74,7 @@ export function ScriptEditorView() {
   const hasOverrides = Object.keys(active.inputOverrides).length > 0;
 
   const handleRun = () => {
-    const spec = getSymbolSpec(symbol);
-    const mintick = Number((1 / Math.pow(10, spec.precision)).toFixed(spec.precision));
-    const bars = getMarketDataset(symbol, timeframe).bars;
-    const res = evaluateScript(draftCode, bars, { symbol, timeframe, mintick, inputOverrides: active.inputOverrides });
-    setDiagnostic(active.id, {
-      ok: res.ok, title: res.title, shortTitle: res.shortTitle, overlay: res.overlay,
-      isStrategy: res.isStrategy, signalCount: res.signalCount,
-      durationMs: res.durationMs, plotCount: res.plots.length, inputs: res.inputs, error: res.error,
-    });
+    const res = evalAndRecord(active.id, draftCode, active.inputOverrides, false);
     if (!active.builtin && res.ok && /^Script \d+$/.test(active.name) && res.title && res.title !== 'Untitled Script') {
       renameScript(active.id, res.title);
     }
@@ -141,14 +143,7 @@ export function ScriptEditorView() {
             <button
               type="button"
               onClick={() => {
-                if (!inputsOpen && !diag) {
-                  const spec = getSymbolSpec(symbol);
-                  const mintick = Number((1 / Math.pow(10, spec.precision)).toFixed(spec.precision));
-                  const bars = getMarketDataset(symbol, timeframe).bars;
-                  const sample = bars.length > 0 ? bars.slice(0, Math.min(bars.length, 60)) : [{ time: 1, open: 0, high: 0, low: 0, close: 0, volume: 0 }];
-                  const res = evaluateScript(draftCode, sample, { symbol, timeframe, mintick, inputOverrides: active.inputOverrides });
-                  setDiagnostic(active.id, { ok: res.ok, title: res.title, shortTitle: res.shortTitle, overlay: res.overlay, isStrategy: res.isStrategy, signalCount: res.signalCount, durationMs: res.durationMs, plotCount: res.plots.length, inputs: res.inputs, error: res.error });
-                }
+                if (!inputsOpen && !diag) evalAndRecord(active.id, draftCode, active.inputOverrides, true);
                 setInputsOpen((v) => !v);
                 setRefOpen(false);
               }}
@@ -190,6 +185,24 @@ export function ScriptEditorView() {
               >
                 <Square className="h-2.5 w-2.5 fill-current" />
                 <span className="hidden sm:inline">Hide</span>
+              </button>
+            )}
+
+            {diag?.isStrategy && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isDirty) handleRun();
+                  const curActive = useScriptStore.getState().activeId;
+                  useBacktestStore.getState().setSelectedScriptId(curActive);
+                  useWorkspaceStore.getState().setBlotterTab('backtest');
+                  if (useWorkspaceStore.getState().blotterHeight < 240) useWorkspaceStore.getState().setBlotterHeight(276);
+                }}
+                title="Open full Strategy Tester report (KPIs, equity curve, trade list)"
+                className="inline-flex h-[21px] items-center gap-1 rounded-[3px] border border-amber-500/50 bg-amber-500/12 px-1.5 text-[9.5px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+              >
+                <BarChart3 className="h-2.5 w-2.5" />
+                <span className="hidden sm:inline">Backtest</span>
               </button>
             )}
 

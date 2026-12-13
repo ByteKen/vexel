@@ -5,6 +5,7 @@ import { extractErrorMessage, mt5Client } from '@/lib/bridge/mt5-client';
 import { tickBus } from '@/lib/market/tick-bus';
 import { calculatePositionPnl, formatPrice, formatSignedMoney } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
+import { useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { computeSpawnPrice, usePositionBarStore, validateDraftProtection } from './position-bar-state';
 import type { IChartApi } from 'lightweight-charts';
@@ -18,6 +19,10 @@ interface PositionChartBarViewProps {
 
 export function PositionChartBarView({ position, spec, chart }: PositionChartBarViewProps) {
   const requireConfirmation = useWorkspaceStore((s) => s.riskGuards.requireConfirmation);
+  const replayActive = useReplayStore((s) => s.status === 'active');
+  const replayCursor = useReplayStore((s) => s.cursorIndex);
+  const replaySourceBars = useReplayStore((s) => s.sourceBars);
+  const replaySpread = useReplayStore((s) => s.config.spreadPips);
   const closing = useWorkspaceStore((s) => s.closingPositionIds.includes(position.id));
   const closePosition = useWorkspaceStore((s) => s.closePosition);
   const appendBridgeLog = useWorkspaceStore((s) => s.appendBridgeLog);
@@ -40,8 +45,16 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
 
   useEffect(() => {
     setConfirmClose(false);
+    if (replayActive) {
+      const bar = replaySourceBars[replayCursor];
+      if (bar) {
+        const half = (replaySpread * spec.pipSize) / 2;
+        setQuote({ bid: bar.close - half, ask: bar.close + half });
+      }
+      return;
+    }
     return tickBus.subscribe(position.symbol, (q) => setQuote({ bid: q.bid, ask: q.ask }));
-  }, [position.id, position.symbol]);
+  }, [position.id, position.symbol, replayActive, replayCursor, replaySourceBars, replaySpread, spec.pipSize]);
 
   useEffect(() => {
     if (!confirmClose) return;
@@ -78,6 +91,11 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
 
   const handleApply = async () => {
     if (!dirty || validationErr || saving) return;
+    if (replayActive) {
+      useReplayStore.getState().modifyPaperPosition(position.id, effectiveSl, effectiveTp);
+      resetDraft();
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -100,6 +118,11 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
     if (closing) return;
     if (requireConfirmation && !confirmClose) { setConfirmClose(true); return; }
     setConfirmClose(false);
+    if (replayActive) {
+      useReplayStore.getState().closePaperPosition(position.id, 1);
+      clear();
+      return;
+    }
     closePosition(position.id, mark, 1);
   };
 
@@ -137,7 +160,7 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
               : 'border-[#c9973b]/70 bg-[#c9973b]/12 text-[#f0c56d] hover:bg-[#c9973b]/22',
           )}
         >
-          <span>{closing ? 'CLOSING…' : confirmClose ? `CONFIRM CLOSE ${position.lots.toFixed(2)}` : `CLOSE ${sideWord} ${position.lots.toFixed(2)}`}</span>
+          <span>{closing ? 'CLOSING…' : confirmClose ? `CONFIRM CLOSE ${position.lots.toFixed(2)}` : `${replayActive ? 'SIM ' : ''}CLOSE ${sideWord} ${position.lots.toFixed(2)}`}</span>
           <span className={cn('text-[10.5px]', confirmClose ? 'text-white/90' : livePnl >= 0 ? 'text-bull-bright' : 'text-bear-bright')}>
             {formatSignedMoney(livePnl)}
           </span>

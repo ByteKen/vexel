@@ -147,6 +147,36 @@ pLo = plot(mid - band, "Lower ATR", color=#71717a, linewidth=1)
 fill(pHi, pLo, color=color.new(#a1a1aa, 92), title="ATR Zone")
 `,
   },
+  {
+    id: 'ema-cross-strategy',
+    name: 'EMA Cross Strategy',
+    overlay: true,
+    summary: 'Backtestable EMA crossover strategy with ATR stop-loss and take-profit brackets',
+    code: `//@version=5
+strategy("EMA Cross Strategy", shorttitle="EMA Strat", overlay=true, initial_capital=10000, default_qty_value=0.1)
+
+fastLen = input.int(9, "Fast EMA", minval=2, maxval=100)
+slowLen = input.int(21, "Slow EMA", minval=5, maxval=300)
+atrLen  = input.int(14, "ATR Length", minval=2, maxval=100)
+slMult  = input.float(1.5, "SL ATR Mult", minval=0.5, maxval=6.0, step=0.25)
+tpMult  = input.float(3.0, "TP ATR Mult", minval=0.5, maxval=10.0, step=0.25)
+
+fast = ta.ema(close, fastLen)
+slow = ta.ema(close, slowLen)
+atr  = ta.atr(atrLen)
+
+plot(fast, "Fast EMA", color=#089981, linewidth=2)
+plot(slow, "Slow EMA", color=#f23645, linewidth=2)
+
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Long Bracket", from_entry="Long", stop=close - atr * slMult, limit=close + atr * tpMult, comment="L-Exit")
+
+if ta.crossunder(fast, slow)
+    strategy.entry("Short", strategy.short)
+    strategy.exit("Short Bracket", from_entry="Short", stop=close + atr * slMult, limit=close - atr * tpMult, comment="S-Exit")
+`,
+  },
 ];
 
 export const BLANK_SCRIPT_CODE = `//@version=5

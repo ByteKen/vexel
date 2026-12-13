@@ -11,11 +11,11 @@ export type OrderSide = 'LONG' | 'SHORT';
 
 export type OrderType = 'MARKET' | 'LIMIT' | 'STOP';
 
-export type SettingsModalTab = 'appearance' | 'workspace' | 'mcp' | 'shortcuts' | 'about';
+export type SettingsModalTab = 'appearance' | 'workspace' | 'ai' | 'mcp' | 'shortcuts' | 'about';
 
 export type RightDockTab = 'trade' | 'watchlist' | 'agent';
 
-export type BlotterTab = 'positions' | 'pending' | 'history' | 'journal' | 'economic' | 'script' | 'mt5-log';
+export type BlotterTab = 'positions' | 'pending' | 'history' | 'journal' | 'economic' | 'script' | 'backtest' | 'mt5-log';
 
 export type ChartPanMode = 'fixed' | 'free';
 
@@ -77,6 +77,7 @@ export type DrawingToolId =
   | 'highlighter'
   | 'text'
   | 'callout'
+  | 'emoji'
   | 'measure';
 
 export interface SymbolSpec {

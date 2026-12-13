@@ -6,6 +6,7 @@ import { barTimeMatchesTimeframe, timeframeSeconds } from '@/lib/market/market-s
 import { tickBus } from '@/lib/market/tick-bus';
 import { evaluateScript } from '@/lib/script/script-runtime';
 import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
+import { getEffectiveChartBars, useReplayStore } from '@/stores/replay-state';
 import { useScriptStore } from '@/stores/script-state';
 import { ScriptCanvasPrimitive } from './primitives/script-canvas-primitive';
 import type { IChartApi, IPriceLine, ISeriesApi, SeriesType, UTCTimestamp } from 'lightweight-charts';
@@ -203,17 +204,22 @@ export function useChartScripts({
       }
     };
 
-    const initialBars = getMarketDataset(symbol, timeframe).bars;
+    const readBars = () => getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars);
+    const initialBars = readBars();
     if (enabledScripts.length > 0 || hadBarColorRef.current) evaluateAndRender(initialBars);
 
     const unsubDs = subscribeMarketDataset(symbol, timeframe, (ds) => {
-      if (useScriptStore.getState().scripts.some((s) => s.enabled) || hadBarColorRef.current) {
-        evaluateAndRender(ds.bars);
-      }
+      if (useReplayStore.getState().status === 'active') return;
+      if (useScriptStore.getState().scripts.some((s) => s.enabled) || hadBarColorRef.current) evaluateAndRender(ds.bars);
+    });
+    const unsubReplay = useReplayStore.subscribe((st, prev) => {
+      if (st.status === prev.status && st.cursorIndex === prev.cursorIndex && st.sourceBars === prev.sourceBars) return;
+      if (useScriptStore.getState().scripts.some((s) => s.enabled) || hadBarColorRef.current) evaluateAndRender(readBars());
     });
 
     let tickTimer: number | null = null;
     const unsubTick = tickBus.subscribe(symbol, (quote) => {
+      if (useReplayStore.getState().status === 'active') return;
       if (!useScriptStore.getState().scripts.some((s) => s.enabled)) return;
       const dsBars = getMarketDataset(symbol, timeframe).bars;
       const last = dsBars[dsBars.length - 1];
@@ -221,6 +227,7 @@ export function useChartScripts({
       if (tickTimer !== null) return;
       tickTimer = window.setTimeout(() => {
         tickTimer = null;
+        if (useReplayStore.getState().status === 'active') return;
         const cur = getMarketDataset(symbol, timeframe).bars;
         if (cur.length === 0) return;
         const latest = tickBus.getLatest(symbol)?.bar;
@@ -232,7 +239,7 @@ export function useChartScripts({
     return () => {
       disposed = true;
       if (tickTimer !== null) window.clearTimeout(tickTimer);
-      unsubDs(); unsubTick(); tearDownPlots();
+      unsubDs(); unsubReplay(); unsubTick(); tearDownPlots();
       try { candleSeries.detachPrimitive(overlayPrimitive); } catch { /* disposed */ }
     };
   }, [chart, candleSeries, symbol, timeframe, precision, volumePaneVisible, enabledKey]);

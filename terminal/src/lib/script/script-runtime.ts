@@ -4,14 +4,16 @@ import {
 } from './script-call-dispatch';
 import { asStr, createOutputCollector } from './script-outputs';
 import { parseScript } from './script-parser';
-import { createStrategySimState, stepStrategyBar } from './script-strategy-sim';
+import {
+  createStrategySimState, finalizeStrategySummary, recordStrategyEquityBar, stepStrategyBar,
+} from './script-strategy-sim';
 import { asNum } from './script-ta';
 import { ScriptFailure } from './script.types';
 import type { Bar, Timeframe } from '@/lib/market/market.types';
 import type { UserFn } from './script-call-dispatch';
 import type { ArgGetter } from './script-outputs';
 import type {
-  AstExpr, AstStmt, ScriptEvalResult, ScriptInputValue, ScriptRuntimeVal, SrcLoc,
+  AstExpr, AstStmt, ScriptEvalResult, ScriptInputValue, ScriptRuntimeVal, SrcLoc, StrategyCostOptions,
 } from './script.types';
 
 const MAX_STEPS = 2_000_000;
@@ -19,10 +21,8 @@ const MAX_LOOP_ITERS = 5_000;
 const MAX_CALL_DEPTH = 28;
 
 export interface ScriptRunOptions {
-  symbol: string;
-  timeframe: Timeframe;
-  mintick: number;
-  inputOverrides?: Record<string, ScriptInputValue>;
+  symbol: string; timeframe: Timeframe; mintick: number;
+  inputOverrides?: Record<string, ScriptInputValue>; strategyCosts?: StrategyCostOptions;
 }
 
 /**
@@ -35,7 +35,7 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
   try {
     const ast = parseScript(source);
     const out = createOutputCollector(bars.length);
-    const sim = createStrategySimState();
+    const sim = createStrategySimState(opts.strategyCosts);
     const taStore = new Map<string, unknown>();
     const varHistory = new Map<string, ScriptRuntimeVal[]>();
     const callHistory = new Map<string, ScriptRuntimeVal[]>();
@@ -217,6 +217,7 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
     for (barIdx = 0; barIdx < bars.length; barIdx += 1) {
       stepStrategyBar(sim, out, bars[barIdx], barIdx, opts.mintick);
       scopes.length = 0; scopes.push(new Map()); execBlock(ast);
+      if (out.isStrategy) recordStrategyEquityBar(sim, bars[barIdx], barIdx);
     }
     if (bars.length === 0) {
       const meta = ast.find((s) => s.kind === 'expr' && s.expr.kind === 'call' && s.expr.callee.kind === 'ident' && (s.expr.callee.name === 'indicator' || s.expr.callee.name === 'study' || s.expr.callee.name === 'strategy'));
@@ -232,6 +233,7 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
     return {
       ok: true, title: out.title, shortTitle: out.shortTitle, overlay: out.overlay,
       isStrategy: out.isStrategy, signalCount: out.signalCount,
+      strategySummary: out.isStrategy ? finalizeStrategySummary(sim, bars) : undefined,
       inputs: [...out.inputs.values()], plots: [...out.plots.values()], hlines: [...out.hlines.values()],
       fills: [...out.fills.values()], shapes: [...out.shapes.values()], bgColors: out.bgColors, barColors: out.barColors, error: null, durationMs,
     };

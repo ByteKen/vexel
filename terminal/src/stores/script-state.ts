@@ -78,6 +78,7 @@ interface ScriptStore {
   updateDraft: (code: string) => void;
   saveScript: (enableOnChart?: boolean, resolvedTitle?: string) => void;
   toggleScriptEnabled: (id: string) => void;
+  setScriptEnabled: (id: string, enabled: boolean) => void;
   createBlankScript: () => void;
   importScript: (name: string, code: string) => void;
   duplicateScript: (id: string) => void;
@@ -135,6 +136,14 @@ export const useScriptStore = create<ScriptStore>((set, get) => ({
   toggleScriptEnabled: (id) => {
     const { scripts, activeId, revision } = get();
     const next = scripts.map((s) => (s.id === id ? { ...s, enabled: !s.enabled, updatedAt: Date.now() } : s));
+    set({ scripts: next, revision: revision + 1 });
+    writeStored(next, activeId);
+  },
+  setScriptEnabled: (id, enabled) => {
+    const { scripts, activeId, revision } = get();
+    const cur = scripts.find((s) => s.id === id);
+    if (!cur || cur.enabled === enabled) return;
+    const next = scripts.map((s) => (s.id === id ? { ...s, enabled, updatedAt: Date.now() } : s));
     set({ scripts: next, revision: revision + 1 });
     writeStored(next, activeId);
   },

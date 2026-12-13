@@ -4,6 +4,7 @@ import { getSymbolSpec } from '@/constants/symbols';
 import { tickBus } from '@/lib/market/tick-bus';
 import { formatPrice, formatSignedPct } from '@/lib/risk/risk-utils';
 import { useChartAppearanceStore } from '@/stores/chart-appearance-state';
+import { useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { ChartIndicatorLegend } from './chart-indicator-legend';
 
@@ -25,6 +26,11 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const connected = useWorkspaceStore((s) => s.bridge.connected);
   const appearance = useChartAppearanceStore((s) => s.appearance);
+  const replayStatus = useReplayStore((s) => s.status);
+  const replaySourceLabel = useReplayStore((s) => s.sourceLabel);
+  const replayCursor = useReplayStore((s) => s.cursorIndex);
+  const replayBars = useReplayStore((s) => s.sourceBars);
+  const replayActive = replayStatus === 'active' && replayBars.length > 0;
 
   const openRef = useRef<HTMLSpanElement>(null);
   const highRef = useRef<HTMLSpanElement>(null);
@@ -66,11 +72,22 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
         writeOhlc(snap);
       } else {
         isHoveringRef.current = false;
-        const latest = tickBus.getLatest(symbol);
-        if (latest) writeOhlc(latest.bar);
+        const st = useReplayStore.getState();
+        if (st.status === 'active' && st.sourceBars[st.cursorIndex]) {
+          writeOhlc(st.sourceBars[st.cursorIndex]);
+        } else {
+          const latest = tickBus.getLatest(symbol);
+          if (latest) writeOhlc(latest.bar);
+        }
       }
     });
   });
+
+  useEffect(() => {
+    if (replayActive && !isHoveringRef.current && replayBars[replayCursor]) {
+      writeOhlc(replayBars[replayCursor]);
+    }
+  }, [replayActive, replayCursor, replayBars, spec.precision, appearance.bullBody, appearance.bearBody]);
 
   useEffect(() => {
     const clear = () => {
@@ -78,18 +95,12 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
         if (r.current) r.current.textContent = '—';
       }
     };
-    if (!tickBus.getLatest(symbol)) clear();
+    if (!replayActive && !tickBus.getLatest(symbol)) clear();
     return tickBus.subscribe(symbol, (quote) => {
+      if (useReplayStore.getState().status === 'active') return;
       if (!isHoveringRef.current) writeOhlc(quote.bar);
     });
-  }, [
-    symbol,
-    spec.precision,
-    appearance.bullBody,
-    appearance.bearBody,
-    appearance.showOhlc,
-    appearance.showOhlcVolume,
-  ]);
+  }, [symbol, replayActive, spec.precision, appearance.bullBody, appearance.bearBody, appearance.showOhlc, appearance.showOhlcVolume]);
 
   return (
     <div className="pointer-events-none flex w-full flex-col gap-0.5 px-3 pt-2">
@@ -101,9 +112,15 @@ export function ChartOhlcHeader({ onHoverBinder }: ChartOhlcHeaderProps) {
         <span className="text-ink-muted">·</span>
         <span className="font-num text-ink-secondary">{timeframe}</span>
         <span className="text-ink-muted">·</span>
-        <span className="text-[10.5px] text-ink-muted">
-          {connected ? 'MT5 Raw' : 'MT5 Offline'}
-        </span>
+        {replayActive ? (
+          <span className="rounded-[3px] border border-amber-500/60 bg-amber-500/15 px-1.5 py-0.2 font-num text-[9.5px] font-semibold uppercase tracking-[0.04em] text-amber-300">
+            REPLAY · {replaySourceLabel}
+          </span>
+        ) : (
+          <span className="text-[10.5px] text-ink-muted">
+            {connected ? 'MT5 Raw' : 'MT5 Offline'}
+          </span>
+        )}
 
         {(appearance.showOhlc || appearance.showOhlcVolume) && (
           <div className="flex items-center gap-1.5 font-num text-[11px] text-ink-secondary">

@@ -1,4 +1,4 @@
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, PanelRightClose, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AgentDockView } from '@/components/features/agent/agent-dock-view';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
@@ -6,6 +6,7 @@ import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { MiniWatchlistCard } from './mini-watchlist-card';
 import { OrderTicketCard } from './order-ticket-card';
+import { ReplaySimBanner } from './replay-sim-banner';
 import { TradeChecklistCard } from './trade-checklist-card';
 import { TradeGuardsCard } from './trade-guards-card';
 import type { SegmentedTabItem } from '@/components/ui/segmented-tabs';
@@ -22,19 +23,30 @@ const PANEL_FADE = { duration: 0.14, ease: [0.22, 1, 0.36, 1] as const };
 export function TradeDockView() {
   const tab = useWorkspaceStore((s) => s.rightDockTab);
   const setTab = useWorkspaceStore((s) => s.setRightDockTab);
+  const toggleRightDock = useWorkspaceStore((s) => s.toggleRightDock);
   const pinnedCount = useDrawingStore((s) => s.drawings.filter((d) => d.pinnedToAgent).length);
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-surface">
-      <div className="shrink-0 border-b border-line px-2">
+      <div className="flex shrink-0 items-center gap-1 border-b border-line px-2">
         <SegmentedTabs
           items={DOCK_TABS}
           value={tab}
           onChange={setTab}
           layoutGroup="right-dock"
           variant="underline"
+          className="flex-1"
           itemClassName="flex-1"
         />
+        <button
+          type="button"
+          onClick={toggleRightDock}
+          title="Hide sidebar (Ctrl+B)"
+          aria-label="Hide sidebar"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] text-ink-muted transition-colors hover:bg-hover hover:text-ink cursor-pointer"
+        >
+          <PanelRightClose className="h-3.5 w-3.5" />
+        </button>
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -48,6 +60,7 @@ export function TradeDockView() {
               transition={PANEL_FADE}
               className="flex h-full flex-col overflow-y-auto"
             >
+              <ReplaySimBanner />
               <OrderTicketCard />
               <div className="mx-3 h-px shrink-0 bg-line" />
               <TradeGuardsCard />
