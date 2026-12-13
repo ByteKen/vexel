@@ -98,8 +98,8 @@ export function renderFibRetracement(
   drawHorizontalLevels(ctx, cfg, rows, left, right, canvasWidth, canvasHeight, precision);
   drawFibTrendLine(ctx, [p1, p2], cfg, canvasWidth, canvasHeight);
   if (showHandles) {
-    if (isPointVisible(p1, canvasWidth, canvasHeight)) drawHandle(ctx, p1.x, p1.y, '#2962ff');
-    if (isPointVisible(p2, canvasWidth, canvasHeight)) drawHandle(ctx, p2.x, p2.y, '#2962ff');
+    if (isPointVisible(p1, canvasWidth, canvasHeight)) drawHandle(ctx, p1.x, p1.y, '#ffffff');
+    if (isPointVisible(p2, canvasWidth, canvasHeight)) drawHandle(ctx, p2.x, p2.y, '#ffffff');
   }
 }
 
@@ -125,7 +125,7 @@ export function renderFibExtension(
     drawHorizontalLevels(ctx, cfg, rows, left, right, canvasWidth, canvasHeight, precision);
   }
   if (showHandles) {
-    for (const pt of path) if (isPointVisible(pt, canvasWidth, canvasHeight)) drawHandle(ctx, pt.x, pt.y, '#2962ff');
+    for (const pt of path) if (isPointVisible(pt, canvasWidth, canvasHeight)) drawHandle(ctx, pt.x, pt.y, '#ffffff');
   }
 }
 
@@ -184,7 +184,7 @@ export function renderFibChannel(
     }
   }
   if (showHandles) {
-    for (const pt of path) if (isPointVisible(pt, canvasWidth, canvasHeight)) drawHandle(ctx, pt.x, pt.y, '#2962ff');
+    for (const pt of path) if (isPointVisible(pt, canvasWidth, canvasHeight)) drawHandle(ctx, pt.x, pt.y, '#ffffff');
   }
 }
 
@@ -224,6 +224,6 @@ export function renderFibTimeLines(
     }
   }
   if (showHandles) {
-    for (const pt of anchors) if (isPointVisible(pt, canvasWidth, canvasHeight)) drawHandle(ctx, pt.x, pt.y, '#2962ff');
+    for (const pt of anchors) if (isPointVisible(pt, canvasWidth, canvasHeight)) drawHandle(ctx, pt.x, pt.y, '#ffffff');
   }
 }

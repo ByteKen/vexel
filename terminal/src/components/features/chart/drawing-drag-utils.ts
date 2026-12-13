@@ -1,9 +1,13 @@
+import { DEFAULT_EMOJI_SIZE } from '@/constants/drawing-emojis';
 import { applyBoxHandleResize, isBoxHandle } from '@/lib/drawings/box-handle-utils';
+import { computeEmojiResizePx, isEmojiCornerHandle } from '@/lib/drawings/emoji-geometry-utils';
 import { isFibOrGannKind } from '@/lib/drawings/fib-presets';
+import { DEFAULT_TEXT_FONT_SIZE, isInlineTextKind } from '@/lib/drawings/text-geometry-utils';
 import { isMultiPointTool, parsePathHandleIndex } from '@/lib/drawings/shape-geometry-utils';
+import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useFibTemplatesStore } from '@/stores/fib-templates-state';
 import type { ISeriesApi } from 'lightweight-charts';
-import type { ChartPoint, DrawingItem, DrawingKind, HandleId } from '@/lib/drawings/drawing.types';
+import type { ChartPoint, DrawingItem, DrawingKind, HandleId, ScreenPoint } from '@/lib/drawings/drawing.types';
 import type { Position, SymbolSpec, Timeframe } from '@/lib/market/market.types';
 
 export interface ActiveSlTpDrag {
@@ -30,6 +34,7 @@ export function isSingleClickTool(kind: DrawingKind): boolean {
     kind === 'vertical' ||
     kind === 'cross-line' ||
     kind === 'text' ||
+    kind === 'emoji' ||
     kind === 'arrow-mark-up' ||
     kind === 'arrow-mark-down' ||
     kind === 'anchored-vwap' ||
@@ -78,6 +83,7 @@ export function createDraftItem(
     kind === 'vertical' ||
     kind === 'cross-line' ||
     kind === 'text' ||
+    kind === 'emoji' ||
     kind === 'arrow-mark-up' ||
     kind === 'arrow-mark-down' ||
     kind === 'anchored-vwap' ||
@@ -100,11 +106,9 @@ export function createDraftItem(
       ? `${timeframe} OB`
       : kind === 'fvg'
         ? `${timeframe} FVG`
-        : kind === 'text'
-          ? 'Text'
-          : kind === 'callout'
-            ? 'Callout'
-            : '';
+        : kind === 'emoji'
+          ? useDrawingPrefsStore.getState().selectedEmoji
+          : '';
 
   const multi = isMultiPointTool(kind);
   const defaultColor =
@@ -138,13 +142,15 @@ export function createDraftItem(
     path: isFreehandTool(kind) ? [pt] : multi ? [pt, pt] : undefined,
     fibConfig,
     color: defaultColor,
-    opacity: kind === 'highlighter' ? 0.28 : kind === 'fvg' ? 0.06 : kind === 'rectangle' || isChannel ? 0.08 : 0.1,
+    opacity: kind === 'emoji' ? 1 : kind === 'highlighter' ? 0.28 : kind === 'fvg' ? 0.06 : kind === 'rectangle' || isChannel ? 0.08 : 0.1,
     lineWidth: fibConfig ? fibConfig.levelsLineWidth : kind === 'highlighter' ? 1.5 : kind === 'arrow-marker' ? 2.2 : 1.25,
     lineStyle: fibConfig ? fibConfig.levelsLineStyle : kind === 'fvg' ? 'dashed' : 'solid',
     extendRight: fibConfig
       ? fibConfig.extendMode === 'right' || fibConfig.extendMode === 'both'
       : kind === 'horizontal' || kind === 'horizontal-ray' || kind === 'ray' || kind === 'extended-line',
     label,
+    emojiSize: kind === 'emoji' ? DEFAULT_EMOJI_SIZE : undefined,
+    fontSize: isInlineTextKind(kind) ? DEFAULT_TEXT_FONT_SIZE : undefined,
     locked: false,
     pinnedToAgent: false,
     createdAtMs: Date.now(),
@@ -157,7 +163,11 @@ export function computeDrawingMovePatch(
   origin: ChartPoint,
   next: ChartPoint,
   precision: number,
+  screenResize?: { center: ScreenPoint | null; cursor: ScreenPoint },
 ): Partial<DrawingItem> {
+  if (snapshot.kind === 'emoji' && isEmojiCornerHandle(handle)) {
+    return screenResize?.center ? { emojiSize: computeEmojiResizePx(screenResize.center, screenResize.cursor) } : {};
+  }
   if (isBoxHandle(handle)) {
     return applyBoxHandleResize(snapshot, handle, next, precision);
   }

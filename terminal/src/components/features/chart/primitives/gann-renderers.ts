@@ -138,8 +138,8 @@ export function renderGannBoxOrSquare(
   ctx.strokeRect(left + 0.5, top + 0.5, bw, bh);
 
   if (showHandles) {
-    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#2962ff');
-    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#2962ff');
+    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#ffffff');
+    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#ffffff');
     if (mode === 'square-fixed' && isPointVisible(corner, w, h)) drawHandle(ctx, corner.x, corner.y, '#9598a1');
   }
 }
@@ -199,7 +199,7 @@ export function renderGannFan(
   }
 
   if (showHandles) {
-    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#2962ff');
-    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#2962ff');
+    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#ffffff');
+    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#ffffff');
   }
 }

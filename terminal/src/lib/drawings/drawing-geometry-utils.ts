@@ -1,9 +1,11 @@
 import { hitTestBoxDrawing, isBoxDrawingKind } from './box-handle-utils';
 import { FIB_RATIOS } from './drawing.types';
+import { hitTestEmojiDrawing } from './emoji-geometry-utils';
 import { hitTestFibOrGann } from './fib-geometry-utils';
 import { isFibOrGannKind } from './fib-presets';
 import { hitTestForecastOrVolume, isForecastOrVolumeKind } from './forecast-volume-utils';
 import { hitTestArrowOrShape, isArrowOrShapeKind } from './shape-geometry-utils';
+import { hitTestTextBox } from './text-geometry-utils';
 import type { Bar, SymbolSpec } from '@/lib/market/market.types';
 import type { ChartPoint, DrawingItem, HandleId, ScreenPoint } from './drawing.types';
 
@@ -123,11 +125,8 @@ export function hitTestDrawing(
     const d = Math.min(Math.abs(cursor.x - p1.x), Math.abs(cursor.y - p1.y));
     return d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'p1', distance: d } : null;
   }
-  if (k === 'text') {
-    const inside = cursor.x >= p1.x - 6 && cursor.x <= p1.x + Math.max(76, drawing.label.length * 7 + 16)
-      && cursor.y >= p1.y - 16 && cursor.y <= p1.y + 12;
-    return inside ? { drawingId: drawing.id, handle: 'body', distance: 0 } : null;
-  }
+  if (k === 'text') return hitTestTextBox(cursor, drawing, p1, 'body', 'Text');
+  if (k === 'emoji') return hitTestEmojiDrawing(cursor, drawing, p1);
   if ((k === 'brush' || k === 'highlighter') && coords.path && coords.path.length > 1) {
     let min = Infinity;
     for (let i = 1; i < coords.path.length; i++) min = Math.min(min, distanceToSegment(cursor, coords.path[i - 1], coords.path[i]));
@@ -178,8 +177,9 @@ export function hitTestDrawing(
 
   if (k === 'trendline' || k === 'ray' || k === 'extended-line' || k === 'arrow' || k === 'callout') {
     const { start, end } = extendLineEndpoints(p1, p2, canvasWidth, k === 'extended-line', k === 'ray' || k === 'extended-line' || (k === 'trendline' && drawing.extendRight));
-    if (k === 'callout' && cursor.x >= p2.x - 6 && cursor.x <= p2.x + Math.max(76, drawing.label.length * 7 + 16) && cursor.y >= p2.y - 16 && cursor.y <= p2.y + 12) {
-      return { drawingId: drawing.id, handle: 'p2', distance: 0 };
+    if (k === 'callout') {
+      const boxHit = hitTestTextBox(cursor, drawing, p2, 'p2', 'Callout');
+      if (boxHit) return boxHit;
     }
     const dist = distanceToSegment(cursor, start, end);
     return dist <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'body', distance: dist } : null;
@@ -215,19 +215,18 @@ export function formatElapsedDuration(totalSec: number): string {
   const mins = Math.round(Math.abs(totalSec) / 60);
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
-  const remM = mins % 60;
-  if (hrs < 24) return remM > 0 ? `${hrs}h ${remM}m` : `${hrs}h`;
+  if (hrs < 24) return mins % 60 > 0 ? `${hrs}h ${mins % 60}m` : `${hrs}h`;
   const days = Math.floor(hrs / 24);
-  const remH = hrs % 24;
-  return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
+  return hrs % 24 > 0 ? `${days}d ${hrs % 24}h` : `${days}d`;
 }
 
 export function serializePinnedDrawingsForAgent(drawings: DrawingItem[], precision: number) {
   return drawings.filter((d) => d.pinnedToAgent).map((d) => {
     const round = (n: number) => Number(n.toFixed(precision));
     const base: Record<string, unknown> = { id: d.id, type: d.kind.toUpperCase().replace(/-/g, '_'), tf: d.timeframe, label: d.label || undefined };
-    if (d.kind === 'horizontal' || d.kind === 'horizontal-ray' || d.kind === 'cross-line' || d.kind === 'text') {
+    if (d.kind === 'horizontal' || d.kind === 'horizontal-ray' || d.kind === 'cross-line' || d.kind === 'text' || d.kind === 'emoji') {
       base.price = round(d.p1.price);
+      if (d.kind === 'emoji') base.time = d.p1.time;
     } else if (d.kind === 'vertical') {
       base.time = d.p1.time;
     } else if (d.kind === 'position-rr' || d.kind === 'long-position' || d.kind === 'short-position') {

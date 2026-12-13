@@ -1,11 +1,17 @@
 import {
   clipHorizontalRange,
   clipParallelChannelToViewport,
-  clipSegmentToViewport,
   clipVerticalRange,
   isPointVisible,
 } from '@/lib/drawings/drawing-clip-utils';
 import { computeMeasureMetrics, formatElapsedDuration } from '@/lib/drawings/drawing-geometry-utils';
+import {
+  getEmojiCornerPoints,
+  resolveEmojiGlyph,
+  resolveEmojiHalfExtent,
+  resolveEmojiOpacity,
+  resolveEmojiSizePx,
+} from '@/lib/drawings/emoji-geometry-utils';
 import { drawBadge, drawBoxHandles, drawHandle, hexToRgba } from './drawing-canvas-utils';
 import type { DrawingItem, ScreenPoint } from '@/lib/drawings/drawing.types';
 import type { SymbolSpec } from '@/lib/market/market.types';
@@ -141,50 +147,54 @@ export function renderRangeTool(
   }
 }
 
-export function renderCallout(
+export function renderEmojiDrawing(
   ctx: CanvasRenderingContext2D,
   d: DrawingItem,
   p1: ScreenPoint,
-  p2: ScreenPoint,
   canvasWidth: number,
   canvasHeight: number,
   selected: boolean,
-  showHandles: boolean,
+  hovered: boolean,
 ): void {
-  const seg = clipSegmentToViewport(p1, p2, canvasWidth, canvasHeight);
-  const p2Vis = p2.x >= -240 && p2.x <= canvasWidth + 40 && p2.y >= -24 && p2.y <= canvasHeight + 24;
-  if (!seg && !p2Vis) return;
+  const size = resolveEmojiSizePx(d);
+  const half = resolveEmojiHalfExtent(size);
+  if (p1.x + half < -14 || p1.x - half > canvasWidth + 14 || p1.y + half < -14 || p1.y - half > canvasHeight + 14) {
+    return;
+  }
 
   ctx.save();
-  ctx.setLineDash([]);
-  ctx.strokeStyle = d.color;
-  ctx.lineWidth = 1.2;
-  if (seg) {
-    ctx.beginPath();
-    ctx.moveTo(seg.start.x, seg.start.y);
-    ctx.lineTo(seg.end.x, seg.end.y);
-    ctx.stroke();
+  ctx.globalAlpha = resolveEmojiOpacity(d);
+  const glyphPx = Math.max(14, Math.round(size * 0.82));
+  ctx.font = `${glyphPx}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(resolveEmojiGlyph(d), p1.x, p1.y + glyphPx * 0.05);
+  ctx.globalAlpha = 1;
+
+  if (selected || hovered) {
+    const left = Math.round(p1.x - half) + 0.5;
+    const top = Math.round(p1.y - half) + 0.5;
+    const span = Math.round(half * 2);
+    ctx.setLineDash(selected ? [] : [4, 3]);
+    ctx.strokeStyle = selected ? '#ffffff' : 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = selected ? 1.5 : 1.15;
+    ctx.strokeRect(left, top, span, span);
+    ctx.setLineDash([]);
+    if (selected) {
+      ctx.fillStyle = '#0b0c10';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      for (const c of getEmojiCornerPoints(p1, size)) {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
   }
-  if (isPointVisible(p1, canvasWidth, canvasHeight, 6)) {
-    ctx.beginPath();
-    ctx.arc(p1.x, p1.y, 2.8, 0, Math.PI * 2);
-    ctx.fillStyle = d.color;
-    ctx.fill();
-  }
-  if (p2Vis) {
-    drawBadge(
-      ctx,
-      `${d.pinnedToAgent ? '◆ ' : ''}${d.label || 'Callout'}`,
-      p2.x,
-      p2.y,
-      'rgba(10,10,10,0.94)',
-      d.color,
-      selected ? '#ffffff' : '#444444',
-    );
+
+  if (d.pinnedToAgent) {
+    drawBadge(ctx, '◆', p1.x + half + 6, p1.y - half, 'rgba(0,0,0,0.88)', '#ffffff', '#525252');
   }
   ctx.restore();
-  if (showHandles) {
-    if (isPointVisible(p1, canvasWidth, canvasHeight)) drawHandle(ctx, p1.x, p1.y, d.color);
-    if (isPointVisible(p2, canvasWidth, canvasHeight)) drawHandle(ctx, p2.x, p2.y, d.color);
-  }
 }

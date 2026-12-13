@@ -16,12 +16,7 @@ const EDGE_PAD = 8;
 const RIGHT_AXIS_PAD = 82;
 const BOTTOM_AXIS_PAD = 36;
 
-function clampPos(
-  x: number,
-  y: number,
-  bounds: DOMRect,
-  bar: DOMRect,
-): { x: number; y: number } {
+function clampPos(x: number, y: number, bounds: DOMRect, bar: DOMRect): { x: number; y: number } {
   const maxX = Math.max(EDGE_PAD, bounds.width - bar.width - RIGHT_AXIS_PAD);
   const maxY = Math.max(EDGE_PAD, bounds.height - bar.height - BOTTOM_AXIS_PAD);
   return {
@@ -51,27 +46,38 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
   const reorder = useFavoriteReorder(visibleFavorites, reorderFavoriteTool);
 
   const barRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
-  const latestPosRef = useRef<{ x: number; y: number } | null>(savedPos);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  const lastDragMovedAtRef = useRef(0);
   const [livePos, setLivePos] = useState<{ x: number; y: number } | null>(savedPos);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    latestPosRef.current = savedPos;
     setLivePos(savedPos);
   }, [savedPos]);
 
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
+
+  // Re-clamp visual position whenever chart bounds change (window resize, sidebar toggle/resize, blotter drag)
+  // without mutating or resetting the user's saved preferred coordinates.
   useEffect(() => {
-    const onResize = () => {
+    const syncClamp = () => {
+      if (!savedPos) return;
       const bounds = boundsRef.current?.getBoundingClientRect();
       const bar = barRef.current?.getBoundingClientRect();
-      if (!bounds || !bar || !livePos) return;
-      const clamped = clampPos(livePos.x, livePos.y, bounds, bar);
-      if (clamped.x !== livePos.x || clamped.y !== livePos.y) setLivePos(clamped);
+      if (!bounds || !bar || bounds.width < 120 || bounds.height < 80) return;
+      const clamped = clampPos(savedPos.x, savedPos.y, bounds, bar);
+      setLivePos((prev) => (prev && prev.x === clamped.x && prev.y === clamped.y ? prev : clamped));
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [boundsRef, livePos]);
+    syncClamp();
+    const el = boundsRef.current;
+    const ro = typeof ResizeObserver !== 'undefined' && el ? new ResizeObserver(syncClamp) : null;
+    if (ro && el) ro.observe(el);
+    window.addEventListener('resize', syncClamp);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncClamp);
+    };
+  }, [boundsRef, savedPos, visibleFavorites.length]);
 
   if (!visible) return null;
 
@@ -82,37 +88,52 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
     if (!bounds || !bar) return;
     e.preventDefault();
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    dragCleanupRef.current?.();
+
+    const target = e.currentTarget;
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startY = e.clientY;
     const origX = bar.left - bounds.left;
     const origY = bar.top - bounds.top;
-    dragRef.current = { startX: e.clientX, startY: e.clientY, origX, origY };
+    let moved = false;
+    let latest: { x: number; y: number } = clampPos(origX, origY, bounds, bar);
+
+    try { target.setPointerCapture(pointerId); } catch { /* window fallback */ }
     setDragging(true);
-  };
 
-  const onGripMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const bounds = boundsRef.current?.getBoundingClientRect();
-    const bar = barRef.current?.getBoundingClientRect();
-    if (!bounds || !bar) return;
-    const next = clampPos(
-      drag.origX + (e.clientX - drag.startX),
-      drag.origY + (e.clientY - drag.startY),
-      bounds,
-      bar,
-    );
-    latestPosRef.current = next;
-    setLivePos(next);
-  };
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+      const curBounds = boundsRef.current?.getBoundingClientRect();
+      const curBar = barRef.current?.getBoundingClientRect();
+      if (!curBounds || !curBar) return;
+      latest = clampPos(origX + dx, origY + dy, curBounds, curBar);
+      setLivePos(latest);
+    };
 
-  const onGripUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!dragRef.current) return;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    dragRef.current = null;
-    setDragging(false);
-    if (latestPosRef.current) setBarPos(latestPosRef.current);
+    const finish = () => {
+      try {
+        if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
+      } catch { /* already released */ }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      window.removeEventListener('blur', finish);
+      dragCleanupRef.current = null;
+      setDragging(false);
+      if (moved) {
+        lastDragMovedAtRef.current = Date.now();
+        setBarPos(latest);
+      }
+    };
+
+    dragCleanupRef.current = finish;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    window.addEventListener('blur', finish);
   };
 
   const style: React.CSSProperties = livePos
@@ -134,10 +155,8 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
         aria-label="Drag favorite drawing toolbar"
         title="Drag to move · Double-click to reset position"
         onPointerDown={onGripDown}
-        onPointerMove={onGripMove}
-        onPointerUp={onGripUp}
-        onPointerCancel={onGripUp}
         onDoubleClick={() => {
+          if (Date.now() - lastDragMovedAtRef.current < 450) return;
           setLivePos(null);
           setBarPos(null);
         }}

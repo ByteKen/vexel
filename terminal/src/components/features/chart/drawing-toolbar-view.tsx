@@ -11,11 +11,14 @@ import {
 import { motion } from 'motion/react';
 import { DRAWING_SWATCHES } from '@/lib/drawings/drawing.types';
 import { isFibOrGannKind, resolveFibConfig, supportsFibExtend } from '@/lib/drawings/fib-presets';
+import { isInlineTextKind } from '@/lib/drawings/text-geometry-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
 import { cn } from '@/lib/utils';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useFibTemplatesStore } from '@/stores/fib-templates-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { EmojiToolbarControls } from './emoji-toolbar-controls';
+import { TextToolbarControls } from './text-toolbar-controls';
 import type { DrawingItem, LineStrokeStyle } from '@/lib/drawings/drawing.types';
 import type { SymbolSpec } from '@/lib/market/market.types';
 
@@ -34,6 +37,8 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
   const deleteDrawing = useDrawingStore((s) => s.deleteDrawing);
   const openFibSettings = useFibTemplatesStore((s) => s.openSettings);
 
+  const isEmojiTool = drawing.kind === 'emoji';
+  const isTextTool = isInlineTextKind(drawing.kind);
   const isFibTool = isFibOrGannKind(drawing.kind);
   const supportsExtend =
     drawing.kind === 'trendline' ||
@@ -58,60 +63,69 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 6, scale: 0.98 }}
       transition={{ duration: 0.14 }}
+      data-text-editor-keep="true"
       onPointerDown={(e) => e.stopPropagation()}
       className="pointer-events-auto absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[7px] border border-[#343434] bg-[#0a0a0a]/95 px-3 py-2 shadow-[0_14px_36px_rgba(0,0,0,0.88)] backdrop-blur-md"
     >
-      {/* Swatches */}
-      <div className="flex items-center gap-1.5 border-r border-line pr-2">
-        {DRAWING_SWATCHES.map((hex) => (
+      {isEmojiTool ? (
+        <EmojiToolbarControls drawing={drawing} />
+      ) : isTextTool ? (
+        <TextToolbarControls drawing={drawing} />
+      ) : (
+        <>
+          {/* Swatches */}
+          <div className="flex items-center gap-1.5 border-r border-line pr-2">
+            {DRAWING_SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                aria-label={`Color ${hex}`}
+                onClick={() => {
+                  if (isFibTool) {
+                    const cfg = resolveFibConfig(drawing);
+                    updateDrawing(drawing.id, { color: hex, fibConfig: { ...cfg, levels: cfg.levels.map((l) => ({ ...l, color: hex })) } }, true);
+                  } else {
+                    updateDrawing(drawing.id, { color: hex }, true);
+                  }
+                }}
+                className={cn(
+                  'h-[18px] w-[18px] rounded-full border transition-transform hover:scale-110 cursor-pointer',
+                  drawing.color.toLowerCase() === hex ? 'border-white scale-110' : 'border-white/25',
+                )}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+
+          {/* Inline Label */}
+          <input
+            type="text"
+            value={drawing.label}
+            placeholder="Label…"
+            aria-label="Drawing label"
+            onChange={(e) => updateDrawing(drawing.id, { label: e.target.value })}
+            className="h-[30px] w-32 rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
+          />
+
+          {/* Stroke Style */}
           <button
-            key={hex}
             type="button"
-            aria-label={`Color ${hex}`}
+            title={`Line style: ${drawing.lineStyle}`}
             onClick={() => {
+              const ns = nextStyle();
               if (isFibTool) {
                 const cfg = resolveFibConfig(drawing);
-                updateDrawing(drawing.id, { color: hex, fibConfig: { ...cfg, levels: cfg.levels.map((l) => ({ ...l, color: hex })) } }, true);
+                updateDrawing(drawing.id, { lineStyle: ns, fibConfig: { ...cfg, levelsLineStyle: ns } }, true);
               } else {
-                updateDrawing(drawing.id, { color: hex }, true);
+                updateDrawing(drawing.id, { lineStyle: ns }, true);
               }
             }}
-            className={cn(
-              'h-[18px] w-[18px] rounded-full border transition-transform hover:scale-110 cursor-pointer',
-              drawing.color.toLowerCase() === hex ? 'border-white scale-110' : 'border-white/25',
-            )}
-            style={{ backgroundColor: hex }}
-          />
-        ))}
-      </div>
-
-      {/* Inline Label */}
-      <input
-        type="text"
-        value={drawing.label}
-        placeholder="Label…"
-        aria-label="Drawing label"
-        onChange={(e) => updateDrawing(drawing.id, { label: e.target.value })}
-        className="h-[30px] w-32 rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
-      />
-
-      {/* Stroke Style */}
-      <button
-        type="button"
-        title={`Line style: ${drawing.lineStyle}`}
-        onClick={() => {
-          const ns = nextStyle();
-          if (isFibTool) {
-            const cfg = resolveFibConfig(drawing);
-            updateDrawing(drawing.id, { lineStyle: ns, fibConfig: { ...cfg, levelsLineStyle: ns } }, true);
-          } else {
-            updateDrawing(drawing.id, { lineStyle: ns }, true);
-          }
-        }}
-        className="flex h-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11px] uppercase text-ink-secondary hover:text-ink cursor-pointer"
-      >
-        {drawing.lineStyle === 'solid' ? '───' : drawing.lineStyle === 'dashed' ? '- - -' : '···'}
-      </button>
+            className="flex h-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11px] uppercase text-ink-secondary hover:text-ink cursor-pointer"
+          >
+            {drawing.lineStyle === 'solid' ? '───' : drawing.lineStyle === 'dashed' ? '- - -' : '···'}
+          </button>
+        </>
+      )}
 
       {/* Extend Right */}
       {supportsExtend && (

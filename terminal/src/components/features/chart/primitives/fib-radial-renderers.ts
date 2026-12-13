@@ -6,7 +6,7 @@ import type { ScreenPoint } from '@/lib/drawings/drawing.types';
 import type { FibConfig } from '@/lib/drawings/fib.types';
 
 function drawHandles(ctx: CanvasRenderingContext2D, pts: readonly ScreenPoint[], w: number, h: number): void {
-  for (const pt of pts) if (isPointVisible(pt, w, h)) drawHandle(ctx, pt.x, pt.y, '#2962ff');
+  for (const pt of pts) if (isPointVisible(pt, w, h)) drawHandle(ctx, pt.x, pt.y, '#ffffff');
 }
 
 function drawRay(

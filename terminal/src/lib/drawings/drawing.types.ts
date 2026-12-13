@@ -58,6 +58,7 @@ export type DrawingKind =
   | 'highlighter'
   | 'text'
   | 'callout'
+  | 'emoji'
   | 'measure';
 
 export type LineStrokeStyle = 'solid' | 'dashed' | 'dotted';
@@ -103,6 +104,10 @@ export interface DrawingItem {
   lineStyle: LineStrokeStyle;
   extendRight: boolean;
   label: string;
+  emojiSize?: number;
+  fontSize?: number;
+  fontBold?: boolean;
+  fontItalic?: boolean;
   locked: boolean;
   pinnedToAgent: boolean;
   createdAtMs: number;

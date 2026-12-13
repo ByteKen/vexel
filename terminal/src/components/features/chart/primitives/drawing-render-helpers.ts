@@ -18,13 +18,14 @@ import {
 } from './drawing-canvas-utils';
 import {
   drawArrowHead,
-  renderCallout,
+  renderEmojiDrawing,
   renderParallelChannel,
   renderRangeTool,
 } from './drawing-extra-renderers';
 import { renderFibOrGann } from './fib-gann-renderer';
 import { renderPositionRrOverlay } from './position-rr-renderer';
 import { renderArrowOrShape } from './shape-renderers';
+import { renderMultilineCallout, renderTextDrawing } from './text-canvas-renderer';
 import { renderForecastOrVolume } from './volume-profile-renderers';
 import type { ProjectedDrawingCoords } from '@/lib/drawings/drawing-geometry-utils';
 import type { DrawingItem, ScreenPoint } from '@/lib/drawings/drawing.types';
@@ -34,6 +35,7 @@ export interface RenderOptions {
   selected: boolean;
   hovered: boolean;
   isDraft?: boolean;
+  isEditing?: boolean;
   spec: SymbolSpec;
   stepSec: number;
   bars: Bar[];
@@ -99,10 +101,13 @@ export function renderDrawingItem(
   }
 
   if (d.kind === 'text') {
-    if (p1.x >= -320 && p1.x <= canvasWidth + 40 && p1.y >= -30 && p1.y <= canvasHeight + 30) {
-      ctx.setLineDash([]);
-      drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || 'Note'}`, p1.x, p1.y, 'rgba(10,10,10,0.92)', d.color, opts.selected ? '#ffffff' : '#3a3a3a');
-    }
+    renderTextDrawing(ctx, d, p1, canvasWidth, canvasHeight, opts.selected, opts.hovered, Boolean(opts.isEditing));
+    ctx.restore();
+    return;
+  }
+
+  if (d.kind === 'emoji') {
+    renderEmojiDrawing(ctx, d, p1, canvasWidth, canvasHeight, opts.selected, opts.hovered);
     ctx.restore();
     return;
   }
@@ -168,7 +173,7 @@ export function renderDrawingItem(
   } else if (d.kind === 'parallel-channel') {
     renderParallelChannel(ctx, d, p1, p2, slY, canvasWidth, canvasHeight, showHandles);
   } else if (d.kind === 'callout') {
-    renderCallout(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.selected, showHandles);
+    renderMultilineCallout(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.selected, opts.hovered, showHandles, Boolean(opts.isEditing));
   } else if (d.kind === 'rectangle' || d.kind === 'order-block' || d.kind === 'fvg') {
     const visX = clipHorizontalRange(p1.x, p2.x, canvasWidth, { minWidth: 6, extendRight: d.extendRight, pad: 4 });
     const visY = clipVerticalRange(p1.y, p2.y, canvasHeight, 2, 4);

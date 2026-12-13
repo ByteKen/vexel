@@ -123,8 +123,8 @@ function renderVolumeProfile(
   if (!profile) {
     drawBadge(ctx, isAnchored ? 'AVP (no bars)' : 'FRVP (no bars)', Math.max(8, Math.min(w - 120, left + 6)), Math.max(20, p1.y - 12), '#080808', '#9598a1', '#444444');
     if (showHandles) {
-      drawHandle(ctx, p1.x, p1.y, '#2962ff');
-      if (p2 && !isAnchored) drawHandle(ctx, p2.x, p2.y, '#2962ff');
+      drawHandle(ctx, p1.x, p1.y, '#ffffff');
+      if (p2 && !isAnchored) drawHandle(ctx, p2.x, p2.y, '#ffffff');
     }
     return;
   }
@@ -181,8 +181,8 @@ function renderVolumeProfile(
   drawKeyLine(profile.pocPrice, '#f23645', `POC ${formatPrice(profile.pocPrice, opts.spec.precision)}`, true, 1.5);
 
   if (showHandles) {
-    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#2962ff');
-    if (p2 && !isAnchored && isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#2962ff');
+    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#ffffff');
+    if (p2 && !isAnchored && isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#ffffff');
   }
 }
 

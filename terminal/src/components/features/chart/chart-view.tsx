@@ -11,7 +11,10 @@ import { useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
 import { useChartAppearanceStore } from '@/stores/chart-appearance-state';
 import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useDrawingStore } from '@/stores/drawing-state';
+import { useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { ReplayControlBar } from '@/components/features/replay/replay-control-bar';
+import { ReplayCutOverlay } from '@/components/features/replay/replay-cut-overlay';
 import { ChartContextMenu } from './chart-context-menu';
 import { ChartNewsMarkers } from './chart-news-markers';
 import { ChartOhlcHeader } from './chart-ohlc-header';
@@ -19,6 +22,7 @@ import { ChartSubpaneOverlays } from './chart-subpane-overlays';
 import { DrawingToolbarView } from './drawing-toolbar-view';
 import { FibSettingsModal } from './fib-settings/fib-settings-modal';
 import { IndicatorSettingsModal } from './indicator-settings/indicator-settings-modal';
+import { InlineTextEditorOverlay } from './inline-text-editor-overlay';
 import { armedToolHint } from './multi-point-draft-utils';
 import { usePositionBarStore } from './position-bar-state';
 import { PositionChartBarView } from './position-chart-bar-view';
@@ -37,6 +41,9 @@ export function ChartView() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const positions = useWorkspaceStore((s) => s.positions);
+  const replayActive = useReplayStore((s) => s.status === 'active');
+  const paperPositions = useReplayStore((s) => s.paper.positions);
+  const activePositions = replayActive ? paperPositions : positions;
   const ghostOrders = useWorkspaceStore((s) => s.ghostOrders);
   const showEma = useWorkspaceStore((s) => s.showEma);
   const showVwap = useWorkspaceStore((s) => s.showVwap);
@@ -52,12 +59,14 @@ export function ChartView() {
 
   const allDrawings = useDrawingStore((s) => s.drawings);
   const selectedId = useDrawingStore((s) => s.selectedId);
+  const editingTextId = useDrawingStore((s) => s.editingTextId);
   const selectedPosId = usePositionBarStore((s) => s.selectedId);
   useBrokerSymbolsStore((s) => s.version);
   const agentContext = useAgentStore((s) => s.context);
   const proposedGhost = useAgentStore((s) => s.proposedGhost);
   const appearance = useChartAppearanceStore((s) => s.appearance);
   const stayInDrawingMode = useDrawingPrefsStore((s) => s.stayInDrawingMode);
+  const selectedEmoji = useDrawingPrefsStore((s) => s.selectedEmoji);
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -68,7 +77,7 @@ export function ChartView() {
 
   const symbolDrawings = useMemo(() => allDrawings.filter((d) => d.symbol === symbol && isDrawingVisibleOnTimeframe(d, timeframe)), [allDrawings, symbol, timeframe]);
   const selectedDrawing = useMemo(() => symbolDrawings.find((d) => d.id === selectedId) ?? null, [symbolDrawings, selectedId]);
-  const selectedPosition = useMemo(() => positions.find((p) => p.symbol === symbol && p.id === selectedPosId) ?? null, [positions, symbol, selectedPosId]);
+  const selectedPosition = useMemo(() => activePositions.find((p) => p.symbol === symbol && p.id === selectedPosId) ?? null, [activePositions, symbol, selectedPosId]);
   const symbolGhosts = useMemo(() => ghostOrders.filter((g) => g.symbol === symbol), [ghostOrders, symbol]);
 
   const { chart, candleSeries, primitive, hasBars } = useChartEngine({
@@ -76,8 +85,8 @@ export function ChartView() {
   });
 
   useEffect(() => {
-    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, ghostOrders: symbolGhosts });
-  }, [primitive, symbolDrawings, drawingsVisible, selectedId, symbolGhosts]);
+    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, editingTextId, ghostOrders: symbolGhosts });
+  }, [primitive, symbolDrawings, drawingsVisible, selectedId, editingTextId, symbolGhosts]);
 
   const { slTpDrag, consumeRightClickCancel } = useDrawingInteractions({
     containerRef, chart, series: candleSeries, primitive, spec,
@@ -114,7 +123,7 @@ export function ChartView() {
   useChartAppearanceSync(chart, candleSeries, timeframe);
   usePriceAxisUx({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, pipSize: spec.pipSize, precision: spec.precision });
   useChartViewportSync({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars, panMode: chartPanMode, resetSeq: resetChartViewSeq });
-  useChartPriceLines({ series: candleSeries, symbol, positions, showAgentOverlay: agentOverlayOn, showGhostSetup: ghostSetupVisible, structure: activeStructure, proposedGhost });
+  useChartPriceLines({ series: candleSeries, symbol, positions: activePositions, showAgentOverlay: agentOverlayOn, showGhostSetup: ghostSetupVisible, structure: activeStructure, proposedGhost });
   useChartScripts({ chart, candleSeries, symbol, timeframe, precision: spec.precision, showVolume });
 
   const dragPnl = slTpDrag ? calculatePositionPnl({ side: slTpDrag.side, lots: slTpDrag.lots, entry: slTpDrag.entry }, slTpDrag.price, spec) : 0;
@@ -126,34 +135,15 @@ export function ChartView() {
       : `linear-gradient(180deg, ${appearance.bgTop} 0%, ${appearance.bgBottom} 100%)`;
 
   return (
-    <div
-      ref={wrapperRef}
-      style={{ background: canvasBg }}
-      className="chart-canvas-bg relative h-full w-full overflow-hidden"
-    >
-      {/* Subtle TradingView-style center watermark */}
+    <div ref={wrapperRef} style={{ background: canvasBg }} className="chart-canvas-bg relative h-full w-full overflow-hidden">
       {appearance.showWatermark && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
-        >
-          <span
-            style={{ color: appearance.watermarkColor }}
-            className="font-sans text-[58px] font-semibold tracking-[0.03em]"
-          >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center">
+          <span style={{ color: appearance.watermarkColor }} className="font-sans text-[58px] font-semibold tracking-[0.03em]">
             {symbol}, {timeframe.replace('m', '')}
           </span>
         </div>
       )}
-
-      {/* lightweight-charts GPU canvas + ISeriesPrimitive drawing plane */}
-      <div
-        ref={containerRef}
-        onContextMenu={handleContextMenu}
-        className="relative z-10 h-full w-full"
-      />
-
-      {/* TradingView-style economic news pins anchored above the time axis */}
+      <div ref={containerRef} onContextMenu={handleContextMenu} className="relative z-10 h-full w-full" />
       <ChartNewsMarkers containerRef={containerRef} chart={chart} series={candleSeries} symbol={symbol} timeframe={timeframe} hasBars={hasBars} />
 
       {/* Empty / Connecting state overlay when no live MT5 bars are loaded */}
@@ -192,8 +182,10 @@ export function ChartView() {
       </div>
       <ChartSubpaneOverlays wrapperRef={wrapperRef} containerRef={containerRef} chart={chart} />
 
-      {/* Draggable Floating Favorite Drawing Toolbar */}
       <QuickDrawBarView boundsRef={wrapperRef} />
+      <InlineTextEditorOverlay chart={chart} series={candleSeries} boundsRef={wrapperRef} />
+      <ReplayCutOverlay chart={chart} />
+      <ReplayControlBar />
 
       {/* Live SL/TP Dragging Readout Pill */}
       {slTpDrag && (
@@ -223,7 +215,9 @@ export function ChartView() {
       {activeTool !== 'crosshair' && (
         <div className="pointer-events-none glass-pill absolute bottom-9 left-3 z-20 flex items-center gap-1.5 rounded-[4px] border border-line-focus px-2.5 py-1 text-[10px] text-ink">
           <span className="h-1.5 w-1.5 rounded-full bg-white" />
-          <span className="font-medium">{ALL_TOOL_ITEMS[activeTool]?.label ?? activeTool}</span>
+          <span className="font-medium">
+            {activeTool === 'emoji' ? `Emoji ${selectedEmoji}` : (ALL_TOOL_ITEMS[activeTool]?.label ?? activeTool)}
+          </span>
           <span className="text-ink-muted">· {armedToolHint(activeTool, stayInDrawingMode)}</span>
         </div>
       )}

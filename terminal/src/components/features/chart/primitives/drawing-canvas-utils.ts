@@ -40,7 +40,7 @@ export function drawBoxHandles(
   canvasWidth: number,
   canvasHeight: number,
   extendRight: boolean,
-  accent = '#2962ff',
+  accent = '#ffffff',
 ): void {
   const handles = computeBoxHandlePoints(p1, p2, canvasWidth, extendRight);
   ctx.save();

@@ -60,7 +60,6 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       }
       return null;
     };
-
     const resolvePoint = (x: number, y: number, shiftKey: boolean, disableSnap = false): ChartPoint | null => {
       const ctx = getCoordCtx();
       const raw = screenToPoint(ctx, x, y);
@@ -79,7 +78,6 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       primitive.updateState({ snapHint: null });
       return { time: raw.time, price: Number(raw.price.toFixed(spec.precision)) };
     };
-
     const finishPolySession = () => {
       const sess = sessionRef.current;
       if (sess?.type !== 'create' || !isPolyClickTool(sess.draft.kind)) return false;
@@ -101,7 +99,6 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       if (e.button !== 0) return;
       const { x, y, width, height } = localXY(e);
       if (x > width || y > height) return;
-
       const ws = useWorkspaceStore.getState();
       const ds = useDrawingStore.getState();
       const ctx = getCoordCtx();
@@ -114,7 +111,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
           const step = advanceMultiPointDraft(draft, pt, { x, y }, pointToScreen(ctx, draft.p1));
           if (!step.done) { sessionRef.current.draft = step.draft; primitive.updateState({ draft: step.draft }); return; }
           ds.addDrawing(step.item);
-        } else if (pt && draft.kind !== 'measure') { const done = finalizeCreatedDrawing({ ...draft, p2: pt }, ctx.bars, ctx.stepSec); if (done) ds.addDrawing(done); }
+        } else if (pt && draft.kind !== 'measure') { const done = finalizeCreatedDrawing({ ...draft, p2: pt }, ctx.bars, ctx.stepSec); if (done) { ds.addDrawing(done); if (done.kind === 'callout') ds.startEditingText(done.id); } }
         clearDraft(); maybeResetTool(draft.kind);
         return;
       }
@@ -126,7 +123,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
         const pt = resolvePoint(x, y, e.shiftKey && ws.activeTool !== 'crosshair');
         if (!pt) return;
         const draft = createDraftItem(activeKind, ws.symbol, ws.timeframe, pt, spec, ctx.stepSec);
-        if (isSingleClickTool(activeKind)) { ds.addDrawing(draft); primitive.updateState({ snapHint: null }); maybeResetTool(activeKind); return; }
+        if (isSingleClickTool(activeKind)) { ds.addDrawing(draft); if (activeKind === 'text') ds.startEditingText(draft.id); primitive.updateState({ snapHint: null }); maybeResetTool(activeKind); return; }
         const clickMode = isMultiPointTool(activeKind);
         sessionRef.current = { type: 'create', draft, downX: x, downY: y, clickMode };
         primitive.updateState({ draft }); if (!clickMode) lockChart(true);
@@ -175,8 +172,9 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
         return;
       }
       if (sess?.type === 'drawing') {
-        const pt = resolvePoint(x, y, e.shiftKey, sess.handle === 'left' || sess.handle === 'right');
-        if (pt) useDrawingStore.getState().updateDrawing(sess.snapshot.id, computeDrawingMovePatch(sess.snapshot, sess.handle, sess.origin, pt, spec.precision));
+        const emojiResize = sess.snapshot.kind === 'emoji' && sess.handle !== 'body';
+        const pt = emojiResize ? sess.origin : resolvePoint(x, y, e.shiftKey, sess.handle === 'left' || sess.handle === 'right');
+        if (pt) useDrawingStore.getState().updateDrawing(sess.snapshot.id, computeDrawingMovePatch(sess.snapshot, sess.handle, sess.origin, pt, spec.precision, emojiResize ? { center: pointToScreen(getCoordCtx(), sess.snapshot.p1), cursor: { x, y } } : undefined));
         return;
       }
 
@@ -216,7 +214,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
         if (sess.clickMode) return;
         if (Math.hypot(x - sess.downX, y - sess.downY) < 6 && !isFreehandTool(sess.draft.kind)) { sess.clickMode = true; lockChart(false); return; }
         const kind = sess.draft.kind;
-        if (kind !== 'measure') { const c = getCoordCtx(); const done = finalizeCreatedDrawing(sess.draft, c.bars, c.stepSec); if (done) useDrawingStore.getState().addDrawing(done); }
+        if (kind !== 'measure') { const c = getCoordCtx(); const done = finalizeCreatedDrawing(sess.draft, c.bars, c.stepSec); if (done) { const ds = useDrawingStore.getState(); ds.addDrawing(done); if (done.kind === 'callout') ds.startEditingText(done.id); } }
         primitive.updateState({ draft: null, snapHint: null }); maybeResetTool(kind);
       } else { primitive.updateState({ snapHint: null }); setCursorStyle('crosshair'); }
       sessionRef.current = null; lockChart(false);
@@ -229,6 +227,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       const { x, y, width, height } = localXY(e);
       const found = findTopHit(getCoordCtx(), x, y, width, height, ws.symbol);
       if (found && isFibOrGannKind(found.item.kind)) useFibTemplatesStore.getState().openSettings(found.item.id);
+      else if (found && (found.item.kind === 'text' || found.item.kind === 'callout') && !ws.drawingsLocked && !found.item.locked) useDrawingStore.getState().startEditingText(found.item.id);
     };
     const onContext = (e: MouseEvent) => { if (useWorkspaceStore.getState().activeTool !== 'crosshair' || sessionRef.current?.type === 'create') e.preventDefault(); };
     const onKey = (e: KeyboardEvent) => {

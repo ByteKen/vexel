@@ -137,8 +137,8 @@ export function renderBarsPattern(
   drawGhostCandles(ctx, candles, n > 1 ? stepX : 8, d.color, w);
   if (showHandles) {
     drawBadge(ctx, `Pattern (${n}b)`, Math.max(6, left + 4), Math.max(12, top - 10), 'rgba(8,8,8,0.86)', d.color, hexToRgba(d.color, 0.5));
-    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#2962ff');
-    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#2962ff');
+    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#ffffff');
+    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#ffffff');
   }
 }
 
@@ -173,8 +173,8 @@ export function renderGhostFeed(
   drawGhostCandles(ctx, projected, spacing, d.color, w);
 
   if (showHandles) {
-    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#2962ff');
-    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#2962ff');
+    if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#ffffff');
+    if (isPointVisible(p2, w, h)) drawHandle(ctx, p2.x, p2.y, '#ffffff');
   }
 }
 
@@ -188,7 +188,7 @@ export function renderSectorTool(
   if (!c) {
     ctx.strokeStyle = d.color; ctx.lineWidth = d.lineWidth; applyDash(ctx, d.lineStyle);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    if (showHandles) { drawHandle(ctx, a.x, a.y, '#2962ff'); drawHandle(ctx, b.x, b.y, '#2962ff'); }
+    if (showHandles) { drawHandle(ctx, a.x, a.y, '#ffffff'); drawHandle(ctx, b.x, b.y, '#ffffff'); }
     return;
   }
   const a1 = Math.atan2(b.y - a.y, b.x - a.x);
@@ -216,6 +216,6 @@ export function renderSectorTool(
     drawBadge(ctx, `${deg.toFixed(1)}°`, a.x + Math.cos(midA) * lr - 16, a.y + Math.sin(midA) * lr, 'rgba(8,8,8,0.86)', d.color, hexToRgba(d.color, 0.45));
   }
   if (showHandles) {
-    for (const pt of path) if (isPointVisible(pt, w, h)) drawHandle(ctx, pt.x, pt.y, '#2962ff');
+    for (const pt of path) if (isPointVisible(pt, w, h)) drawHandle(ctx, pt.x, pt.y, '#ffffff');
   }
 }

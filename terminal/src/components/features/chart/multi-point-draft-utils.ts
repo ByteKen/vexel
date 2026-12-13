@@ -12,6 +12,10 @@ export function armedToolHint(tool: DrawingKind, stayInDrawingMode: boolean): st
   if (tool === 'bars-pattern') return 'Drag or click range to clone bars · Shift magnet · Esc exit';
   if (tool === 'anchored-vwap' || tool === 'anchored-vp') return 'Click a candle to anchor · Drag anchor to move · Esc exit';
   if (tool === 'frvp') return 'Drag or click range for volume profile · Esc exit';
+  if (tool === 'text') return 'Click chart to type directly · Enter newline · Esc done';
+  if (tool === 'emoji') {
+    return `${stayInDrawingMode ? 'Click chart to stamp repeatedly' : 'Click chart to place'} · Right-click / Esc exit`;
+  }
   const fixed = fixedClickPointCount(tool);
   const mode = fixed !== null
     ? `Click ${fixed} points`
