@@ -66,7 +66,7 @@ export function renderDrawingItem(
         ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(canvasWidth, y); ctx.stroke();
         ctx.setLineDash([]);
         const tag = [d.pinnedToAgent ? '◆' : '', d.label].filter(Boolean).join(' ');
-        if (tag) {
+        if (tag && !opts.isEditing) {
           drawBadge(ctx, tag, Math.max(10, startX + 10), y - 10, 'rgba(0,0,0,0.8)', d.color, 'rgba(255,255,255,0.2)');
         }
         if (showHandles) {
@@ -90,7 +90,7 @@ export function renderDrawingItem(
       if (hVis) { ctx.moveTo(0, y); ctx.lineTo(canvasWidth, y); }
       ctx.stroke();
       ctx.setLineDash([]);
-      if (vVis && (d.label || d.pinnedToAgent)) {
+      if (vVis && !opts.isEditing && (d.label || d.pinnedToAgent)) {
         const badgeY = Math.min(canvasHeight - 16, Math.max(24, y - 12));
         drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || (d.kind === 'vertical' ? 'Time' : 'Cross')}`, x + 6, badgeY, 'rgba(0,0,0,0.82)', d.color);
       }
@@ -135,7 +135,7 @@ export function renderDrawingItem(
   }
 
   if (isArrowOrShapeKind(d.kind)) {
-    renderArrowOrShape(ctx, d, coords, showHandles, Boolean(opts.isDraft));
+    renderArrowOrShape(ctx, d, coords, showHandles, Boolean(opts.isDraft), Boolean(opts.isEditing));
     ctx.restore();
     return;
   }
@@ -160,7 +160,7 @@ export function renderDrawingItem(
       if (d.kind === 'arrow' && isPointVisible(p2, canvasWidth, canvasHeight, 16)) {
         drawArrowHead(ctx, seg.start, p2, d.color, 9);
       }
-      if (d.label || d.pinnedToAgent) {
+      if (!opts.isEditing && (d.label || d.pinnedToAgent)) {
         const mx = (seg.start.x + seg.end.x) / 2 - 22;
         const my = (seg.start.y + seg.end.y) / 2 - 12;
         drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || 'Line'}`, mx, my, 'rgba(0,0,0,0.78)', d.color);
@@ -189,10 +189,23 @@ export function renderDrawingItem(
         ctx.beginPath(); ctx.moveTo(visX.left, rawMidY); ctx.lineTo(visX.right, rawMidY); ctx.stroke(); ctx.restore();
       }
       const text = [d.pinnedToAgent ? '◆' : '', d.label].filter(Boolean).join(' ');
-      if (text && visY.height >= 10) {
-        ctx.setLineDash([]); ctx.font = '500 10px "JetBrains Mono", monospace';
-        ctx.fillStyle = hexToRgba(d.color, 0.85);
-        ctx.fillText(text, Math.max(6, visX.left + 6), Math.max(12, visY.top + Math.min(visY.height - 5, 13)));
+      if (text && !opts.isEditing && visY.height >= 10) {
+        const fSize = d.fontSize ?? 11;
+        const lHeight = Math.round(fSize * 1.35);
+        const fWeight = d.fontBold ? '700' : '500';
+        const fStyle = d.fontItalic ? 'italic ' : '';
+        ctx.setLineDash([]);
+        ctx.font = `${fStyle}${fWeight} ${fSize}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = hexToRgba(d.color, 0.9);
+        ctx.textBaseline = 'top';
+        const lines = text.replace(/\r\n/g, '\n').split('\n');
+        const tx = Math.max(6, visX.left + 6);
+        const startY = Math.max(4, visY.top + 5);
+        for (let i = 0; i < lines.length; i++) {
+          const ly = startY + i * lHeight;
+          if (ly + fSize > visY.bottom + 2 && i > 0) break;
+          ctx.fillText(lines[i], tx, ly);
+        }
       }
     }
     if (showHandles) {
@@ -201,7 +214,7 @@ export function renderDrawingItem(
   } else if ((d.kind === 'position-rr' || d.kind === 'long-position' || d.kind === 'short-position') && slY !== null && tpY !== null) {
     renderPositionRrOverlay(ctx, d, p1, p2, slY, tpY, canvasWidth, canvasHeight, opts.spec.pipSize, opts.bars, opts.stepSec, opts.priceToY, opts.timeToX, showHandles);
   } else if (d.kind === 'price-range' || d.kind === 'date-range' || d.kind === 'date-price-range') {
-    renderRangeTool(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.spec, opts.stepSec, showHandles);
+    renderRangeTool(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.spec, opts.stepSec, showHandles, Boolean(opts.isEditing));
   } else if (d.kind === 'measure') {
     renderMeasureDrawing(ctx, d, p1, p2, canvasWidth, canvasHeight, opts.spec, opts.stepSec);
   }

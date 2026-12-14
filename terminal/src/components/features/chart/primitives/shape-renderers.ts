@@ -101,6 +101,7 @@ export function renderArrowOrShape(
   coords: ProjectedDrawingCoords,
   showHandles: boolean,
   isDraft: boolean,
+  isEditing = false,
 ): void {
   const { p1, p2, path, canvasWidth: w, canvasHeight: h = 900 } = coords;
   if (!p1) return;
@@ -233,6 +234,7 @@ export function renderArrowOrShape(
     ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = '#089981'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 7, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
-  drawOptionalLabel(ctx, d, pts[0].x + 8, pts[0].y - 12, w, h);
+  const labelPt = d.kind === 'path' ? pts[pts.length - 1] : pts[0];
+  if (!isEditing) drawOptionalLabel(ctx, d, labelPt.x + 8, labelPt.y - 12, w, h);
   if (showHandles) drawVertices(ctx, pts, d.color, w, h);
 }

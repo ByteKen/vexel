@@ -89,6 +89,7 @@ export function renderRangeTool(
   spec: SymbolSpec,
   stepSec: number,
   showHandles: boolean,
+  isEditing = false,
 ): void {
   if (!d.p2) return;
   const visX = clipHorizontalRange(p1.x, p2.x, canvasWidth, { minWidth: 6, pad: 4 });
@@ -98,11 +99,11 @@ export function renderRangeTool(
   const m = computeMeasureMetrics(d.p1, d.p2, spec, stepSec);
   const up = m.deltaPrice >= 0;
   const isDateOnly = d.kind === 'date-range';
-  const accent = isDateOnly ? '#9a9a9a' : up ? '#089981' : '#f23645';
+  const accent = isDateOnly ? (d.color || '#9a9a9a') : up ? '#089981' : '#f23645';
 
   ctx.save();
   ctx.fillStyle = isDateOnly
-    ? 'rgba(255,255,255,0.06)'
+    ? hexToRgba(d.color || '#ffffff', d.opacity > 0 && d.opacity <= 0.35 ? d.opacity : 0.06)
     : up
       ? 'rgba(8,153,129,0.13)'
       : 'rgba(242,54,69,0.13)';
@@ -134,13 +135,16 @@ export function renderRangeTool(
   const sign = up ? '+' : '';
   const pricePart = `${sign}${m.deltaPrice.toFixed(spec.precision)} (${sign}${m.deltaPct.toFixed(2)}%) · ${m.deltaPips.toFixed(0)}p`;
   const datePart = `${m.barCount} bars · ${dur}`;
-  const label =
+  const baseLabel =
     d.kind === 'price-range' ? pricePart : d.kind === 'date-range' ? datePart : `${pricePart} | ${datePart}`;
+  const label = d.label ? `${d.label} · ${baseLabel}` : baseLabel;
   const estW = label.length * 6 + 16;
   const tagX = Math.max(8, Math.min(canvasWidth - estW, visX.left + visX.width / 2 - estW / 2));
   const rawTagY = d.kind === 'date-range' ? visY.bottom + 12 : up ? visY.top - 12 : visY.bottom + 12;
   const tagY = Math.max(12, Math.min(canvasHeight - 12, rawTagY));
-  drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${label}`, tagX, tagY, '#050505', '#ffffff', accent);
+  if (!isEditing) {
+    drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${label}`, tagX, tagY, '#050505', '#ffffff', accent);
+  }
 
   if (showHandles) {
     drawBoxHandles(ctx, p1, p2, canvasWidth, canvasHeight, false);

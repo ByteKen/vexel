@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getMarketDataset } from '@/hooks/use-market-stream';
+import { isEditableLabelKind, resolveInlineEditorPlacement } from '@/lib/drawings/drawing-label-utils';
 import {
   TEXT_BOX_PAD_X,
   TEXT_BOX_PAD_Y,
   TEXT_FONT_FAMILY,
-  buildTextCanvasFont,
   isInlineTextKind,
-  resolveTextFontSize,
   resolveTextLineHeight,
 } from '@/lib/drawings/text-geometry-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
 import { cn } from '@/lib/utils';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
-import { pointToScreen } from './primitives/chart-coord-utils';
+import { projectDrawing } from './primitives/chart-coord-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
+import type { InlineEditorPlacement } from '@/lib/drawings/drawing-label-utils';
 import type { DrawingItem } from '@/lib/drawings/drawing.types';
 
 interface InlineTextEditorOverlayProps {
@@ -27,19 +27,13 @@ let measureCanvasCtx: CanvasRenderingContext2D | null = null;
 
 function measureLinePx(line: string, font: string): number {
   if (typeof document === 'undefined') return line.length * 8;
-  if (!measureCanvasCtx) {
-    measureCanvasCtx = document.createElement('canvas').getContext('2d');
-  }
+  if (!measureCanvasCtx) measureCanvasCtx = document.createElement('canvas').getContext('2d');
   if (!measureCanvasCtx) return line.length * 8;
   measureCanvasCtx.font = font;
   return measureCanvasCtx.measureText(line).width;
 }
 
-export function InlineTextEditorOverlay({
-  chart,
-  series,
-  boundsRef,
-}: InlineTextEditorOverlayProps) {
+export function InlineTextEditorOverlay({ chart, series, boundsRef }: InlineTextEditorOverlayProps) {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const drawings = useDrawingStore((s) => s.drawings);
@@ -50,65 +44,77 @@ export function InlineTextEditorOverlay({
   const startEditingText = useDrawingStore((s) => s.startEditingText);
 
   const drawing: DrawingItem | null = useMemo(
-    () => drawings.find((d) => d.id === editingTextId && d.symbol === symbol && isInlineTextKind(d.kind)) ?? null,
+    () => drawings.find((d) => d.id === editingTextId && d.symbol === symbol && isEditableLabelKind(d.kind)) ?? null,
     [drawings, editingTextId, symbol],
   );
 
   const [draft, setDraft] = useState('');
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [placement, setPlacement] = useState<InlineEditorPlacement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const draftRef = useRef('');
   const undoCapturedRef = useRef(false);
   const activeIdRef = useRef<string | null>(null);
+  const activeKindRef = useRef<DrawingItem['kind'] | null>(null);
 
-  const computeAnchorPos = useCallback(() => {
+  const computePlacement = useCallback((): InlineEditorPlacement | null => {
     if (!drawing || !chart || !series) return null;
     const bars = getMarketDataset(symbol, timeframe).bars;
     const stepSec = timeframeSeconds(timeframe);
-    const anchor = drawing.kind === 'callout' && drawing.p2 ? drawing.p2 : drawing.p1;
-    return pointToScreen({ chart, series, bars, stepSec }, anchor);
-  }, [drawing, chart, series, symbol, timeframe]);
+    const boundsW = boundsRef.current?.clientWidth ?? 1200;
+    const boundsH = boundsRef.current?.clientHeight ?? 800;
+    const priceAxisW = Math.max(52, chart.priceScale('right').width());
+    const coords = projectDrawing(
+      { chart, series, bars, stepSec },
+      drawing,
+      Math.max(120, boundsW - priceAxisW),
+      Math.max(120, boundsH - 26),
+    );
+    return resolveInlineEditorPlacement(drawing, coords);
+  }, [drawing, chart, series, symbol, timeframe, boundsRef]);
 
   useEffect(() => {
     if (!drawing) {
       activeIdRef.current = null;
+      activeKindRef.current = null;
       return;
     }
     if (activeIdRef.current !== drawing.id) {
       activeIdRef.current = drawing.id;
+      activeKindRef.current = drawing.kind;
       undoCapturedRef.current = false;
       setDraft(drawing.label);
       draftRef.current = drawing.label;
     }
-    setPos(computeAnchorPos());
-  }, [drawing, computeAnchorPos]);
+    setPlacement(computePlacement());
+  }, [drawing, computePlacement]);
 
   useLayoutEffect(() => {
-    if (!drawing || !pos) return;
+    if (!drawing || !placement) return;
     const ta = textareaRef.current;
     if (!ta) return;
     ta.focus({ preventScroll: true });
-    const end = ta.value.length;
-    ta.setSelectionRange(end, end);
-  }, [drawing?.id, Boolean(pos)]);
+    ta.select();
+  }, [drawing?.id, Boolean(placement)]);
 
   useEffect(() => {
     if (!drawing || !chart) return;
-    const sync = () => setPos(computeAnchorPos());
+    const sync = () => setPlacement(computePlacement());
     chart.timeScale().subscribeVisibleLogicalRangeChange(sync);
     window.addEventListener('resize', sync);
     return () => {
       try { chart.timeScale().unsubscribeVisibleLogicalRangeChange(sync); } catch { /* disposed */ }
       window.removeEventListener('resize', sync);
     };
-  }, [drawing, chart, computeAnchorPos]);
+  }, [drawing, chart, computePlacement]);
 
   const commit = useCallback(() => {
     const id = activeIdRef.current;
+    const kind = activeKindRef.current;
     if (!id) return;
     activeIdRef.current = null;
+    activeKindRef.current = null;
     const value = draftRef.current;
-    if (value.trim().length === 0) {
+    if (value.trim().length === 0 && kind && isInlineTextKind(kind)) {
       deleteDrawing(id);
     } else {
       updateDrawing(id, { label: value }, false);
@@ -128,23 +134,30 @@ export function InlineTextEditorOverlay({
     return () => window.removeEventListener('pointerdown', onPointerDown, true);
   }, [drawing, commit]);
 
-  if (!drawing || !pos) return null;
+  if (!drawing || !placement) return null;
 
-  const fontSize = resolveTextFontSize(drawing);
+  const isMono = placement.mode === 'box' || placement.mode === 'badge';
+  const fontFamily = isMono ? '"JetBrains Mono", monospace' : TEXT_FONT_FAMILY;
+  const fontSize = placement.fontSize;
   const lineHeight = resolveTextLineHeight(fontSize);
-  const canvasFont = buildTextCanvasFont(drawing);
+  const weight = drawing.fontBold ? 700 : 500;
+  const styleStr = drawing.fontItalic ? 'italic ' : '';
+  const canvasFont = `${styleStr}${weight} ${fontSize}px ${fontFamily}`;
   const lines = draft.replace(/\r\n/g, '\n').split('\n');
   const maxLineW = lines.reduce(
     (max, line) => Math.max(max, measureLinePx(line, canvasFont)),
     measureLinePx(draft ? '' : 'Add text…', canvasFont),
   );
-  const boxW = Math.ceil(Math.max(76, maxLineW + 10) + TEXT_BOX_PAD_X * 2);
-  const boxH = Math.ceil(Math.max(1, lines.length) * lineHeight + TEXT_BOX_PAD_Y * 2);
+  const padX = placement.mode === 'badge' ? 6 : TEXT_BOX_PAD_X;
+  const padY = placement.mode === 'badge' ? 2 : TEXT_BOX_PAD_Y;
+  const rawW = Math.ceil(Math.max(placement.minWidth, maxLineW + 14) + padX * 2);
+  const boxW = placement.maxWidth ? Math.min(rawW, placement.maxWidth) : rawW;
+  const boxH = Math.ceil(Math.max(1, lines.length) * lineHeight + padY * 2);
 
   const boundsW = boundsRef.current?.clientWidth ?? 1200;
   const boundsH = boundsRef.current?.clientHeight ?? 800;
-  const clampedX = Math.max(4, Math.min(pos.x, Math.max(4, boundsW - boxW - 64)));
-  const clampedY = Math.max(4, Math.min(pos.y, Math.max(4, boundsH - boxH - 36)));
+  const clampedX = Math.max(4, Math.min(placement.x, Math.max(4, boundsW - boxW - 64)));
+  const clampedY = Math.max(4, Math.min(placement.y, Math.max(4, boundsH - boxH - 36)));
 
   return (
     <div
@@ -166,14 +179,18 @@ export function InlineTextEditorOverlay({
             undoCapturedRef.current = true;
             snapshotForUndo();
           }
-          const next = e.target.value;
+          const raw = e.target.value;
+          const next = placement.multiline ? raw : raw.replace(/[\r\n]+/g, ' ');
           setDraft(next);
           draftRef.current = next;
           updateDrawing(drawing.id, { label: next }, false);
         }}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+          if (
+            e.key === 'Escape' ||
+            (e.key === 'Enter' && (!placement.multiline || e.ctrlKey || e.metaKey))
+          ) {
             e.preventDefault();
             commit();
           }
@@ -183,15 +200,19 @@ export function InlineTextEditorOverlay({
           height: boxH,
           fontSize,
           lineHeight: `${lineHeight}px`,
-          fontFamily: TEXT_FONT_FAMILY,
-          fontWeight: drawing.fontBold ? 700 : 500,
+          fontFamily,
+          fontWeight: weight,
           fontStyle: drawing.fontItalic ? 'italic' : 'normal',
           color: drawing.color || '#ffffff',
-          padding: `${TEXT_BOX_PAD_Y}px ${TEXT_BOX_PAD_X}px`,
+          padding: `${padY}px ${padX}px`,
         }}
         className={cn(
           'block resize-none overflow-hidden whitespace-pre border-[1.5px] border-white outline-none placeholder:text-white/35 select-text',
-          drawing.kind === 'callout' ? 'rounded-[4px] bg-[#0a0a0a]/92' : 'rounded-[1px] bg-transparent',
+          placement.mode === 'callout' || placement.mode === 'badge'
+            ? 'rounded-[4px] bg-[#0a0a0a]/95 shadow-lg'
+            : placement.mode === 'box'
+              ? 'rounded-[3px] bg-black/55'
+              : 'rounded-[1px] bg-transparent',
         )}
       />
     </div>

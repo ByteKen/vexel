@@ -1,15 +1,7 @@
-import {
-  ArrowRight,
-  Copy,
-  Lock,
-  MoveRight,
-  Settings,
-  Sparkles,
-  Trash2,
-  Unlock,
-} from 'lucide-react';
+import { ArrowRight, Copy, Lock, MoveRight, Settings, Sparkles, Trash2, Type, Unlock } from 'lucide-react';
 import { motion } from 'motion/react';
 import { DRAWING_SWATCHES } from '@/lib/drawings/drawing.types';
+import { isEditableLabelKind } from '@/lib/drawings/drawing-label-utils';
 import { isFibOrGannKind, resolveFibConfig, supportsFibExtend } from '@/lib/drawings/fib-presets';
 import { isInlineTextKind } from '@/lib/drawings/text-geometry-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
@@ -33,6 +25,7 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const loadTicketPreset = useWorkspaceStore((s) => s.loadTicketPreset);
   const updateDrawing = useDrawingStore((s) => s.updateDrawing);
+  const startEditingText = useDrawingStore((s) => s.startEditingText);
   const duplicateDrawing = useDrawingStore((s) => s.duplicateDrawing);
   const deleteDrawing = useDrawingStore((s) => s.deleteDrawing);
   const openFibSettings = useFibTemplatesStore((s) => s.openSettings);
@@ -97,7 +90,7 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
             ))}
           </div>
 
-          {/* Inline Label */}
+          {/* Inline Label + On-Chart Edit Shortcut */}
           <input
             type="text"
             value={drawing.label}
@@ -106,6 +99,16 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
             onChange={(e) => updateDrawing(drawing.id, { label: e.target.value })}
             className="h-[30px] w-32 rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
           />
+          {isEditableLabelKind(drawing.kind) && (
+            <button
+              type="button"
+              title="Edit text directly on chart (or double-click)"
+              onClick={() => startEditingText(drawing.id)}
+              className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated text-ink-secondary hover:border-line-focus hover:text-white cursor-pointer"
+            >
+              <Type className="h-3.5 w-3.5" />
+            </button>
+          )}
 
           {/* Stroke Style */}
           <button
