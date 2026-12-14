@@ -16,19 +16,15 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.3.0-2962ff?style=flat-square" alt="Version v0.3.0" />
+  <img src="https://img.shields.io/badge/version-v0.4.0-2962ff?style=flat-square" alt="Version v0.4.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2962ff?style=flat-square" alt="Platform Windows macOS Linux" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-2962ff?style=flat-square" alt="GPL-3.0 License" />
   <img src="https://img.shields.io/badge/MCP-ready-2962ff?style=flat-square" alt="MCP" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/ByteKen/vexel/actions/workflows/ci.yml">
-    <img src="https://github.com/ByteKen/vexel/actions/workflows/ci.yml/badge.svg" alt="CI" />
-  </a>
-  <a href="https://m8ven.ai/mcp/byteken/vexel?s=readme">
-    <img src="https://m8ven.ai/badge/mcp/byteken/vexel" alt="M8ven Score" />
-  </a>
+  <a href="https://github.com/ByteKen/vexel/actions/workflows/ci.yml"><img src="https://github.com/ByteKen/vexel/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://m8ven.ai/mcp/byteken/vexel?s=readme"><img src="https://m8ven.ai/badge/mcp/byteken/vexel" alt="M8ven Score" /></a>
 </p>
 
 ## About
@@ -44,8 +40,8 @@ Vexel is a free, open-source charting and trading app for **MetaTrader 5** on **
 - **Direct MT5 Trading:** Market, limit, and stop orders with lot size or `%` risk sizing, default SL/TP, pre-trade risk limits, clickable chart lines (one-click close, break-even, draggable stops), **Close All** layered position closing (`All`, active symbol, winning, or losing), and sleep/wake bridge recovery
 - **Bar Replay & Strategy Backtester:** Step candle-by-candle through MT5 history or imported CSV OHLCV files with an isolated in-memory paper broker (`SIM` — hard-blocked from ever touching live MT5 orders), or run Pine `strategy.*` backtests with spread, slippage, and commission friction, equity curves, and CSV export
 - **Script Indicators:** Local, read-only Pine Script v5-compatible indicator and strategy engine with built-in indicators, live `input.*` overrides, syntax highlighting, and `.pine` import/export
-- **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, direct on-chart multi-line inline text & callout editing, searchable ~1,900 Unicode emoji stamps with corner-handle resizing, Fibonacci & Gann templates, anchored VWAP, volume profiles, forecasting tools, and a persistent floating favorites bar
-- **Built-In AI Chat (BYOK) & Local MCP:** Resizable, hideable sidebar with bring-your-own-key chat (**OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Groq, Ollama**, or custom OpenAI-compatible endpoints), reasoning effort controls, chart/image attachments, optional SSRF-guarded web research, and a local read-only MCP server — AI can inspect structure and sketch dashed ghost previews, never execute live trades
+- **Full Drawing Suite:** Trendlines, channels, brushes, arrows, shapes, direct on-chart multi-line inline text editing (text, callouts, rectangles, order blocks, FVGs), searchable ~1,900 Unicode emoji stamps with corner-handle resizing, Fibonacci & Gann templates, anchored VWAP, fixed-range & anchored volume profiles, forecasting tools, a toggleable floating favorites bar, and a physics-animated **`Q` Radial Favorites** pie menu
+- **Built-In AI Chat (BYOK) & Local MCP:** Resizable, hideable sidebar with bring-your-own-key chat (**OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Groq, Ollama**, or custom OpenAI-compatible endpoints), streamed thinking & collapsible spring activity timeline, reasoning effort controls, chart/image attachments, optional SSRF-guarded web research, and a local non-executing MCP server — AI can read live 32-bin Volume Profiles / Anchored VWAP / session window stats and procedurally draw 30 native editable chart tools (`draw_chart_plan`), never execute live trades
 - **Desktop Price Alerts:** Crossing and level alerts with sound and system notifications — even when minimized to the system tray
 - **Trade Journal & Calendar:** Log trades with tags, grades, notes, and automatic chart screenshots (including drawings), linked to a monthly P&L calendar with PNG export
 - **Pre-Trade Checklist & Economic Calendar:** Built-in order checklist next to the ticket plus weekly macro news pulled locally from your connected MT5 terminal with optional chart pins
