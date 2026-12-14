@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 use serde_json::{json, Value};
-use crate::adapters::llm_http::{build_http_client, consume_sse_data, format_provider_http_error};
+use crate::adapters::llm_http::{
+    build_http_client, consume_sse_data, format_provider_http_error, LlmStreamChunk,
+};
 use crate::domain::chat::{AiChatConfig, LlmMessage, LlmToolCall, LlmTurnOutput};
 use crate::domain::market::ApiError;
 
@@ -103,7 +105,7 @@ pub async fn stream_anthropic_turn<F>(
     mut on_delta: F,
 ) -> Result<LlmTurnOutput, ApiError>
 where
-    F: FnMut(&str),
+    F: FnMut(LlmStreamChunk<'_>),
 {
     let client = build_http_client()?;
     let url = format!("{}/messages", base_url.trim_end_matches('/'));
@@ -115,7 +117,7 @@ where
         || model_lower.contains("-5.");
     let mut body = json!({
         "model": cfg.model,
-        "max_tokens": cfg.reasoning_effort.effective_max_tokens(cfg.max_tokens),
+        "max_tokens": cfg.reasoning_effort.effective_anthropic_max_tokens(cfg.max_tokens),
         "system": system_prompt,
         "messages": build_anthropic_messages(messages),
         "stream": true,
@@ -177,7 +179,13 @@ where
                     if let Some(txt) = v.pointer("/delta/text").and_then(Value::as_str) {
                         if !txt.is_empty() {
                             full_text.push_str(txt);
-                            on_delta(txt);
+                            on_delta(LlmStreamChunk::Text(txt));
+                        }
+                    }
+                } else if delta_type == "thinking_delta" {
+                    if let Some(think) = v.pointer("/delta/thinking").and_then(Value::as_str) {
+                        if !think.is_empty() {
+                            on_delta(LlmStreamChunk::Thinking(think));
                         }
                     }
                 } else if delta_type == "input_json_delta" {

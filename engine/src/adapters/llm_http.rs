@@ -5,10 +5,17 @@ use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
 use crate::domain::market::ApiError;
 
+#[derive(Debug, Clone, Copy)]
+pub enum LlmStreamChunk<'a> {
+    Text(&'a str),
+    Thinking(&'a str),
+}
+
 pub fn build_http_client() -> Result<Client, ApiError> {
     Client::builder()
         .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(120))
+        .read_timeout(Duration::from_secs(120))
+        .tcp_keepalive(Duration::from_secs(30))
         .user_agent("Vexel-Terminal/1.0")
         .build()
         .map_err(|e| ApiError::new("AI_HTTP_INIT", format!("HTTP client error: {e}")))
@@ -71,7 +78,10 @@ where
             buf.drain(..=nl);
             if let Some(payload) = line.strip_prefix("data:") {
                 let data = payload.trim();
-                if data.is_empty() || data == "[DONE]" {
+                if data == "[DONE]" {
+                    return Ok(());
+                }
+                if data.is_empty() {
                     continue;
                 }
                 on_data(data)?;

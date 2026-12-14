@@ -8,6 +8,8 @@ import {
   saveStoredChatMessages,
 } from '@/lib/chat/chat-stream-utils';
 import { DEFAULT_AI_CONFIG, FALLBACK_PROVIDER_PRESETS } from '@/lib/chat/chat.types';
+import { getBrokerOffsetSec } from '@/lib/market/chart-time-utils';
+import { resolveActiveChartTimezone } from './chart-appearance-state';
 import { useReplayStore } from './replay-state';
 import { useWorkspaceStore } from './workspace-state';
 import type { SavedCustomModelsMap } from '@/lib/chat/chat-stream-utils';
@@ -194,7 +196,7 @@ export const useChatStore = create<ChatStore>((set, get) => {
       const assistantMsg: ChatMessage = {
         id: reqId, role: 'assistant', content: '', tsUtc: nowUtc,
         provider: curCfg.provider, model: curCfg.model,
-        symbol: ws.symbol, timeframe: ws.timeframe, tools: [],
+        symbol: ws.symbol, timeframe: ws.timeframe, startedAtMs: Date.now(), tools: [],
       };
 
       const historyPayload = [...get().messages, userMsg]
@@ -211,10 +213,12 @@ export const useChatStore = create<ChatStore>((set, get) => {
       });
 
       try {
+        const tz = resolveActiveChartTimezone(getBrokerOffsetSec());
         await chatClient.sendMessage({
           requestId: reqId, symbol: ws.symbol, timeframe: ws.timeframe,
           messages: historyPayload, attachChartPng: pngDataUrl, replayActive,
           chartContext: buildActiveChartContextSummary(),
+          chartTzOffsetMin: tz.offsetMin, chartTzLabel: tz.label,
         });
       } catch (err) {
         const msg = extractChatError(err);

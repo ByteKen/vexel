@@ -154,6 +154,18 @@ export function resolveTimezoneOffsetMin(tz: ChartTimezoneId): number | 'broker'
   return CHART_TIMEZONE_OPTIONS.find((o) => o.id === tz)?.offsetMin ?? null;
 }
 
+export function resolveActiveChartTimezone(brokerOffsetSec: number | null): { offsetMin: number; label: string } {
+  const tzId = useChartAppearanceStore.getState().appearance.timezone;
+  const raw = resolveTimezoneOffsetMin(tzId);
+  const offsetMin = typeof raw === 'number'
+    ? raw
+    : raw === 'broker'
+      ? Math.round((brokerOffsetSec ?? 0) / 60)
+      : -new Date().getTimezoneOffset();
+  const label = CHART_TIMEZONE_OPTIONS.find((o) => o.id === tzId)?.label ?? `UTC${offsetMin >= 0 ? '+' : ''}${Math.round(offsetMin / 60)}`;
+  return { offsetMin, label };
+}
+
 export function loadChartAppearance(): ChartAppearanceConfig {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return DEFAULT_CHART_APPEARANCE;

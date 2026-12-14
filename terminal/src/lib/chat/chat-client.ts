@@ -22,6 +22,8 @@ export interface SendChatPayload {
   attachChartPng?: string | null;
   replayActive?: boolean;
   chartContext?: string | null;
+  chartTzOffsetMin?: number | null;
+  chartTzLabel?: string | null;
 }
 
 export const chatClient = {

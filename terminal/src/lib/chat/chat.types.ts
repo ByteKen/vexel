@@ -56,6 +56,8 @@ export interface ChatToolTrace {
   name: string;
   summary: string;
   status: 'running' | 'done' | 'error';
+  startedAtMs?: number;
+  durationMs?: number;
 }
 
 export interface AttachedChatImage {
@@ -78,17 +80,21 @@ export interface ChatMessage {
   hasChartPng?: boolean;
   imageName?: string;
   imagePreviewUrl?: string;
+  thinking?: string;
+  startedAtMs?: number;
+  thinkingMs?: number;
   tools?: ChatToolTrace[];
   error?: string;
 }
 
 export interface ChatStreamEvent {
   requestId: string;
-  kind: 'delta' | 'tool_start' | 'tool_end' | 'done' | 'error' | 'cancelled';
+  kind: 'delta' | 'thinking' | 'tool_start' | 'tool_end' | 'done' | 'error' | 'cancelled';
   text?: string;
   callId?: string;
   name?: string;
   summary?: string;
+  durationMs?: number;
   ok?: boolean;
   message?: string;
 }
@@ -105,7 +111,7 @@ export const DEFAULT_AI_CONFIG: AiChatConfig = {
   model: 'gpt-6.2-sol',
   customBaseUrl: '',
   temperature: 0.3,
-  maxTokens: 4096,
+  maxTokens: 0,
   enableTools: true,
   enableWebSearch: true,
   reasoningEffort: 'auto',
@@ -125,22 +131,22 @@ export const FALLBACK_PROVIDER_PRESETS: ProviderPreset[] = [
 
 export const CHAT_QUICK_PROMPTS = [
   {
+    id: 'build-setup',
+    label: 'Draw Setup Plan',
+    prompt: (sym: string, tf: string) =>
+      `Build a visual setup plan for ${sym} (${tf}): check HTF structure, key liquidity/POIs, weigh Bull vs Bear, and draw the levels, scenario path, and trade box on the chart.`,
+  },
+  {
+    id: 'session-window',
+    label: '10:30–12:00 Setup',
+    prompt: (sym: string, tf: string) =>
+      `Build me a setup for 10:30 - 12:00 on ${sym} (${tf}). Check historical stats for that window, weigh Bull vs Bear, and animate the session window, key levels, and plan onto my chart.`,
+  },
+  {
     id: 'market-read',
     label: 'Market Read',
     prompt: (sym: string, tf: string) =>
       `Give me your honest analyst read on ${sym} (${tf}): current market status, higher-timeframe context, key levels/liquidity, upcoming macro catalysts, and what you'd watch next.`,
-  },
-  {
-    id: 'two-stage',
-    label: '2-Stage Setup',
-    prompt: (sym: string, tf: string) =>
-      `Run a strict 2-Stage Setup Audit on ${sym} (${tf}): Stage 1 analyst synthesis (HTF bias, POIs, liquidity, regime) -> if a high-conviction trade exists, run Stage 2 adversarial risk critic with a chart snapshot and call propose_ghost_setup with cited_ids.`,
-  },
-  {
-    id: 'review-chart',
-    label: 'Visual Audit',
-    prompt: (sym: string, tf: string) =>
-      `Capture a chart snapshot of ${sym} (${tf}) and review my active chart and drawings. Point out clean structure, chop, or conflicting levels.`,
   },
   {
     id: 'pine-strategy',

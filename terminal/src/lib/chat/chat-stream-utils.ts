@@ -83,9 +83,27 @@ export function loadStoredChatMessages(): ChatMessage[] {
 export function saveStoredChatMessages(messages: ChatMessage[]): void {
   if (typeof window === 'undefined') return;
   try {
-    const slim = messages.slice(-MAX_STORED_MESSAGES).map(({ imagePreviewUrl: _omit, ...rest }) => rest);
+    const slim = messages.slice(-MAX_STORED_MESSAGES).map(({ imagePreviewUrl: _omit, thinking, ...rest }) => ({
+      ...rest,
+      ...(thinking ? { thinking: thinking.slice(0, 4000) } : {}),
+    }));
     window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(slim));
   } catch { /* quota */ }
+}
+
+export function formatToolPillLabel(name: string): string {
+  switch (name) {
+    case 'get_market_context': return 'Market Context';
+    case 'get_session_window_stats': return 'Window Stats';
+    case 'get_volume_profile': return 'Volume Profile';
+    case 'draw_chart_plan': return 'Draw Chart Plan';
+    case 'capture_chart_snapshot': return 'Chart Vision';
+    case 'get_pinned_drawings': return 'Pinned Drawings';
+    case 'propose_ghost_setup': return 'Ghost Setup';
+    case 'search_web': return 'Web Search';
+    case 'fetch_webpage': return 'Read Page';
+    default: return name;
+  }
 }
 
 export function describeChatActivity(msg: ChatMessage | undefined): string {
@@ -99,10 +117,16 @@ export function describeChatActivity(msg: ChatMessage | undefined): string {
         return running.summary ? `Reading ${running.summary}…` : 'Reading webpage…';
       case 'get_market_context':
         return running.summary ? `Loading ${running.summary} context…` : 'Loading market context…';
+      case 'get_session_window_stats':
+        return running.summary ? `Checking ${running.summary} history…` : 'Checking window history…';
+      case 'get_volume_profile':
+        return running.summary ? `Computing ${running.summary} volume profile…` : 'Computing volume profile…';
+      case 'draw_chart_plan':
+        return 'Drawing setup on chart…';
       case 'get_pinned_drawings':
         return 'Checking pinned drawings…';
       case 'capture_chart_snapshot':
-        return 'Capturing chart snapshot…';
+        return 'Inspecting live chart…';
       case 'propose_ghost_setup':
         return 'Preparing Ghost Setup…';
       default:
@@ -122,9 +146,29 @@ export function applyChatStreamEvent(
   messages: readonly ChatMessage[],
   ev: ChatStreamEvent,
 ): { messages: ChatMessage[]; finished: boolean; error: string | null } {
+  const now = Date.now();
+  if (ev.kind === 'thinking' && ev.text) {
+    return {
+      messages: messages.map((m) =>
+        m.id === ev.requestId
+          ? { ...m, startedAtMs: m.startedAtMs ?? now, thinking: (m.thinking ?? '') + ev.text }
+          : m,
+      ),
+      finished: false,
+      error: null,
+    };
+  }
+
   if (ev.kind === 'delta' && ev.text) {
     return {
-      messages: messages.map((m) => (m.id === ev.requestId ? { ...m, content: m.content + ev.text } : m)),
+      messages: messages.map((m) => {
+        if (m.id !== ev.requestId) return m;
+        const thinkingMs =
+          m.thinkingMs === undefined && m.startedAtMs && (m.thinking || (m.tools?.length ?? 0) > 0)
+            ? Math.max(100, now - m.startedAtMs)
+            : m.thinkingMs;
+        return { ...m, thinkingMs, content: m.content + ev.text };
+      }),
       finished: false,
       error: null,
     };
@@ -137,7 +181,8 @@ export function applyChatStreamEvent(
         const prev = m.tools ?? [];
         return {
           ...m,
-          tools: [...prev, { callId: ev.callId!, name: ev.name!, summary: ev.summary ?? '', status: 'running' }],
+          startedAtMs: m.startedAtMs ?? now,
+          tools: [...prev, { callId: ev.callId!, name: ev.name!, summary: ev.summary ?? '', status: 'running', startedAtMs: now }],
         };
       }),
       finished: false,
@@ -149,9 +194,16 @@ export function applyChatStreamEvent(
     return {
       messages: messages.map((m) => {
         if (m.id !== ev.requestId) return m;
-        const tools = (m.tools ?? []).map((t) =>
-          t.callId === ev.callId ? { ...t, status: (ev.ok ? 'done' : 'error') as 'done' | 'error' } : t,
-        );
+        const tools = (m.tools ?? []).map((t) => {
+          if (t.callId !== ev.callId) return t;
+          const durationMs = ev.durationMs ?? (t.startedAtMs ? Math.max(1, now - t.startedAtMs) : undefined);
+          return {
+            ...t,
+            status: (ev.ok ? 'done' : 'error') as 'done' | 'error',
+            summary: ev.summary || t.summary,
+            durationMs,
+          };
+        });
         return { ...m, tools };
       }),
       finished: false,
@@ -161,11 +213,12 @@ export function applyChatStreamEvent(
 
   if (ev.kind === 'done' || ev.kind === 'cancelled') {
     return {
-      messages: messages.map((m) =>
-        m.id === ev.requestId && ev.kind === 'cancelled' && !m.content.trim()
-          ? { ...m, content: '_Generation stopped._' }
-          : m,
-      ),
+      messages: messages.map((m) => {
+        if (m.id !== ev.requestId) return m;
+        const thinkingMs = m.thinkingMs ?? (m.startedAtMs ? Math.max(100, now - m.startedAtMs) : undefined);
+        const content = ev.kind === 'cancelled' && !m.content.trim() ? '_Generation stopped._' : m.content;
+        return { ...m, thinkingMs, content };
+      }),
       finished: true,
       error: null,
     };

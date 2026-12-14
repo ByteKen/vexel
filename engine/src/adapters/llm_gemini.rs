@@ -1,6 +1,8 @@
 use std::sync::atomic::AtomicBool;
 use serde_json::{json, Value};
-use crate::adapters::llm_http::{build_http_client, consume_sse_data, format_provider_http_error};
+use crate::adapters::llm_http::{
+    build_http_client, consume_sse_data, format_provider_http_error, LlmStreamChunk,
+};
 use crate::domain::chat::{AiChatConfig, LlmMessage, LlmToolCall, LlmTurnOutput};
 use crate::domain::market::ApiError;
 
@@ -83,7 +85,7 @@ pub async fn stream_gemini_turn<F>(
     mut on_delta: F,
 ) -> Result<LlmTurnOutput, ApiError>
 where
-    F: FnMut(&str),
+    F: FnMut(LlmStreamChunk<'_>),
 {
     let client = build_http_client()?;
     let model = cfg.model.trim().trim_start_matches("models/");
@@ -93,10 +95,10 @@ where
         model
     );
 
-    let mut gen_cfg = json!({
-        "temperature": cfg.temperature,
-        "maxOutputTokens": cfg.reasoning_effort.effective_max_tokens(cfg.max_tokens),
-    });
+    let mut gen_cfg = json!({ "temperature": cfg.temperature });
+    if let Some(tok) = cfg.reasoning_effort.effective_max_tokens(cfg.max_tokens) {
+        gen_cfg["maxOutputTokens"] = json!(tok);
+    }
     if let Some(level) = cfg.reasoning_effort.as_api_str() {
         gen_cfg["thinkingConfig"] = json!({ "thinkingLevel": level.to_ascii_uppercase() });
     }
@@ -140,13 +142,15 @@ where
             return Ok(());
         };
         for part in parts {
-            if part.get("thought").and_then(Value::as_bool) == Some(true) {
-                continue;
-            }
+            let is_thought = part.get("thought").and_then(Value::as_bool) == Some(true);
             if let Some(txt) = part.get("text").and_then(Value::as_str) {
                 if !txt.is_empty() {
-                    full_text.push_str(txt);
-                    on_delta(txt);
+                    if is_thought {
+                        on_delta(LlmStreamChunk::Thinking(txt));
+                    } else {
+                        full_text.push_str(txt);
+                        on_delta(LlmStreamChunk::Text(txt));
+                    }
                 }
             }
             if let Some(fc) = part.get("functionCall") {

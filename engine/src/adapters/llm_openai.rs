@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 use serde_json::{json, Value};
-use crate::adapters::llm_http::{build_http_client, consume_sse_data, format_provider_http_error};
+use crate::adapters::llm_http::{
+    build_http_client, consume_sse_data, format_provider_http_error, LlmStreamChunk,
+};
 use crate::domain::chat::{AiChatConfig, AiProviderId, LlmMessage, LlmToolCall, LlmTurnOutput};
 use crate::domain::market::ApiError;
 
@@ -110,7 +112,7 @@ pub async fn stream_openai_turn<F>(
     mut on_delta: F,
 ) -> Result<LlmTurnOutput, ApiError>
 where
-    F: FnMut(&str),
+    F: FnMut(LlmStreamChunk<'_>),
 {
     let client = build_http_client()?;
     let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
@@ -129,12 +131,16 @@ where
         "stream": true,
     });
     if use_max_completion {
-        body["max_completion_tokens"] = json!(max_tok);
+        if let Some(tok) = max_tok {
+            body["max_completion_tokens"] = json!(tok);
+        }
         if !is_o_series && !model_lower.contains("reasoner") && effort.is_none() {
             body["temperature"] = json!(cfg.temperature);
         }
     } else {
-        body["max_tokens"] = json!(max_tok);
+        if let Some(tok) = max_tok {
+            body["max_tokens"] = json!(tok);
+        }
         if !model_lower.contains("reasoner") && !(cfg.provider == AiProviderId::Openrouter && effort.is_some()) {
             body["temperature"] = json!(cfg.temperature);
         }
@@ -188,10 +194,19 @@ where
             return Err(ApiError::new("AI_STREAM_ERROR", err_msg.to_string()));
         }
         let Some(delta) = v.pointer("/choices/0/delta") else { return Ok(()); };
+        if let Some(think) = delta.get("reasoning_content").or_else(|| delta.get("reasoning")).and_then(Value::as_str) {
+            if !think.is_empty() { on_delta(LlmStreamChunk::Thinking(think)); }
+        } else if let Some(details) = delta.get("reasoning_details").and_then(Value::as_array) {
+            for d in details {
+                if let Some(txt) = d.get("text").or_else(|| d.get("summary")).and_then(Value::as_str) {
+                    if !txt.is_empty() { on_delta(LlmStreamChunk::Thinking(txt)); }
+                }
+            }
+        }
         if let Some(txt) = delta.get("content").and_then(Value::as_str) {
             if !txt.is_empty() {
                 full_text.push_str(txt);
-                on_delta(txt);
+                on_delta(LlmStreamChunk::Text(txt));
             }
         }
         if let Some(arr) = delta.get("tool_calls").and_then(Value::as_array) {

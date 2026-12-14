@@ -6,7 +6,7 @@ use vexel_lib::adapters::ai_config_store::{
 };
 use vexel_lib::domain::chat::{
     mask_api_key, migrate_retired_model, resolve_effective_base_url, validate_base_url,
-    AiChatConfig, AiProviderId, ReasoningEffort,
+    AiChatConfig, AiProviderId, ChatSendRequest, ReasoningEffort,
 };
 use vexel_lib::domain::market::{ApiError, Bar};
 use vexel_lib::domain::structure::LiveQuoteSnapshot;
@@ -101,25 +101,43 @@ fn stores_and_deletes_provider_keys_in_vault_never_in_json_config() {
     assert_eq!(resp.config.reasoning_effort, ReasoningEffort::Medium);
     assert_eq!(ReasoningEffort::Auto.as_api_str(), None);
     assert_eq!(ReasoningEffort::High.as_api_str(), Some("high"));
-    assert_eq!(ReasoningEffort::High.effective_max_tokens(2048), 8192);
+    assert_eq!(ReasoningEffort::High.effective_max_tokens(2048), Some(8192));
+    assert_eq!(ReasoningEffort::High.effective_max_tokens(0), None);
+    assert_eq!(ReasoningEffort::High.effective_anthropic_max_tokens(0), 16_384);
     assert!(resp.key_statuses.iter().any(|k| k.provider == AiProviderId::Anthropic && k.configured));
 
     let del = delete_provider_api_key(&vault, AiProviderId::Anthropic).unwrap();
     assert!(!del.configured);
     assert!(load_provider_api_key(&vault, AiProviderId::Anthropic).unwrap().is_none());
 
-    let prompt = build_chat_system_prompt(&cfg, "XAUUSD", "15m", true, Some("- Built-in overlays: EMA(21)=3720.50"));
+    let req = ChatSendRequest {
+        request_id: "r1".into(), symbol: "XAUUSD".into(), timeframe: "15m".into(),
+        messages: vec![], attach_chart_png: None, replay_active: true,
+        chart_context: Some("- Built-in overlays: EMA(21)=3720.50".into()),
+        chart_tz_offset_min: Some(480), chart_tz_label: Some("(UTC+8) Manila".into()),
+    };
+    let prompt = build_chat_system_prompt(&cfg, &req);
     assert!(prompt.contains("XAUUSD (15m)"));
     assert!(prompt.contains("READ-ONLY + GHOST-ONLY"));
     assert!(prompt.contains("Bar Replay"));
     assert!(prompt.contains("EMA(21)=3720.50"));
     assert!(prompt.contains("marketStatus"));
     assert!(prompt.contains("search_web"));
+    assert!(prompt.contains("get_volume_profile"));
+    assert!(prompt.contains("draw_chart_plan"));
+    assert!(prompt.contains("frvp"));
+    assert!(prompt.contains("bull case and bear/invalidation case"));
+    assert!(prompt.contains("(UTC+8) Manila"));
     assert!(!prompt.contains("Always follow the 2-Stage Reasoning Contract"));
 
     let mut no_web_cfg = cfg.clone();
     no_web_cfg.enable_web_search = false;
-    let no_web_prompt = build_chat_system_prompt(&no_web_cfg, "XAUUSD", "15m", false, None);
+    let no_web_req = ChatSendRequest {
+        request_id: "r2".into(), symbol: "XAUUSD".into(), timeframe: "15m".into(),
+        messages: vec![], attach_chart_png: None, replay_active: false, chart_context: None,
+        chart_tz_offset_min: None, chart_tz_label: None,
+    };
+    let no_web_prompt = build_chat_system_prompt(&no_web_cfg, &no_web_req);
     assert!(!no_web_prompt.contains("search_web"));
 
     let _ = std::fs::remove_dir_all(&tmp);
