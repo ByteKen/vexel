@@ -39,15 +39,18 @@ export function renderChartPng(
     // live price badge renders on the base price-axis canvas ('normal') so it is always included below crosshair.
     // includeCrosshair=false keeps the snapshot free of transient cursor lines.
     const raw = chart.takeScreenshot(true, false);
-    const w = raw.width;
-    const h = raw.height;
-    if (w <= 0 || h <= 0) return null;
+    if (raw.width <= 0 || raw.height <= 0) return null;
+    const scale = raw.width > 1280 ? 1280 / raw.width : 1;
+    const w = Math.max(1, Math.round(raw.width * scale));
+    const h = Math.max(1, Math.round(raw.height * scale));
 
     const out = document.createElement('canvas');
     out.width = w;
     out.height = h;
     const ctx = out.getContext('2d');
     if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const appearance = useChartAppearanceStore.getState().appearance;
     if (appearance.bgType === 'solid') {
@@ -70,7 +73,7 @@ export function renderChartPng(
       ctx.restore();
     }
 
-    ctx.drawImage(raw, 0, 0);
+    ctx.drawImage(raw, 0, 0, w, h);
 
     // Subtle top-left badge identifying the snapshot for vision agents
     ctx.save();
