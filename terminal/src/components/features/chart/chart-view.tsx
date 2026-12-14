@@ -15,6 +15,7 @@ import { useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { ReplayControlBar } from '@/components/features/replay/replay-control-bar';
 import { ReplayCutOverlay } from '@/components/features/replay/replay-cut-overlay';
+import { AiChartPlanBar } from './ai-chart-plan-bar';
 import { ChartContextMenu } from './chart-context-menu';
 import { ChartNewsMarkers } from './chart-news-markers';
 import { ChartOhlcHeader } from './chart-ohlc-header';
@@ -27,6 +28,7 @@ import { armedToolHint } from './multi-point-draft-utils';
 import { usePositionBarStore } from './position-bar-state';
 import { PositionChartBarView } from './position-chart-bar-view';
 import { QuickDrawBarView } from './quick-draw-bar-view';
+import { RadialFavoritesMenu } from './radial-favorites-menu';
 import { useChartAppearanceSync } from './use-chart-appearance-sync';
 import { useChartEngine } from './use-chart-engine';
 import { useChartPriceLines } from './use-chart-price-lines';
@@ -62,8 +64,8 @@ export function ChartView() {
   const editingTextId = useDrawingStore((s) => s.editingTextId);
   const selectedPosId = usePositionBarStore((s) => s.selectedId);
   useBrokerSymbolsStore((s) => s.version);
-  const agentContext = useAgentStore((s) => s.context);
-  const proposedGhost = useAgentStore((s) => s.proposedGhost);
+  const agentContext = useAgentStore((s) => s.context); const proposedGhost = useAgentStore((s) => s.proposedGhost);
+  const planReveal = useAgentStore((s) => s.planReveal);
   const appearance = useChartAppearanceStore((s) => s.appearance);
   const stayInDrawingMode = useDrawingPrefsStore((s) => s.stayInDrawingMode);
   const selectedEmoji = useDrawingPrefsStore((s) => s.selectedEmoji);
@@ -85,8 +87,8 @@ export function ChartView() {
   });
 
   useEffect(() => {
-    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, editingTextId, ghostOrders: symbolGhosts });
-  }, [primitive, symbolDrawings, drawingsVisible, selectedId, editingTextId, symbolGhosts]);
+    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, editingTextId, ghostOrders: symbolGhosts, reveal: planReveal });
+  }, [primitive, symbolDrawings, drawingsVisible, selectedId, editingTextId, symbolGhosts, planReveal]);
 
   const { slTpDrag, consumeRightClickCancel } = useDrawingInteractions({
     containerRef, chart, series: candleSeries, primitive, spec,
@@ -183,6 +185,8 @@ export function ChartView() {
       <ChartSubpaneOverlays wrapperRef={wrapperRef} containerRef={containerRef} chart={chart} />
 
       <QuickDrawBarView boundsRef={wrapperRef} />
+      <RadialFavoritesMenu boundsRef={wrapperRef} />
+      <AiChartPlanBar />
       <InlineTextEditorOverlay chart={chart} series={candleSeries} boundsRef={wrapperRef} />
       <ReplayCutOverlay chart={chart} />
       <ReplayControlBar />

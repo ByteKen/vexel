@@ -166,7 +166,7 @@ export function DrawingRailView() {
         <button
           type="button"
           onClick={toggleFavoritesBar}
-          title={showFavoritesBar ? 'Hide favorite drawings bar' : 'Show favorite drawings bar'}
+          title={showFavoritesBar ? 'Hide favorite bar (Hold Q for radial menu)' : 'Show favorite bar (Hold Q for radial menu)'}
           className={cn(
             'group/btn relative flex h-[34px] w-[36px] items-center justify-center rounded-[5px] transition-colors cursor-pointer',
             showFavoritesBar
@@ -175,7 +175,7 @@ export function DrawingRailView() {
           )}
         >
           <Star className={cn('h-[16px] w-[16px]', showFavoritesBar && 'fill-black')} />
-          <RailTooltip label={showFavoritesBar ? 'Hide Favorites Bar' : 'Show Favorites Bar'} />
+          <RailTooltip label={showFavoritesBar ? 'Hide Favorites Bar (Q = Radial)' : 'Show Favorites Bar (Q = Radial)'} />
         </button>
       </div>
 
