@@ -1,3 +1,4 @@
+pub mod ai_chart_plan;
 pub mod alert;
 pub mod bridge_protocol;
 pub mod chat;
