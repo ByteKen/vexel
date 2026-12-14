@@ -19,6 +19,7 @@ interface DrawingStore {
   selectDrawing: (id: string | null) => void;
   startEditingText: (id: string | null) => void;
   addDrawing: (item: DrawingItem) => void;
+  replaceDrawingsBatch: (removeIds: readonly string[], addItems: DrawingItem[]) => void;
   updateDrawing: (id: string, patch: Partial<DrawingItem>, recordUndo?: boolean) => void;
   snapshotForUndo: () => void;
   deleteDrawing: (id: string) => void;
@@ -80,6 +81,26 @@ export const useDrawingStore = create<DrawingStore>((set, get) => ({
     if (item.kind !== 'measure') {
       void workspaceStorage.saveDrawing(item, next);
     }
+  },
+
+  replaceDrawingsBatch: (removeIds, addItems) => {
+    const removeSet = new Set(removeIds);
+    if (removeSet.size === 0 && addItems.length === 0) return;
+    if (!get().hydrated) {
+      for (const id of removeSet) earlyDeletedIds.add(id);
+    }
+    const prev = get().drawings;
+    const kept = removeSet.size > 0 ? prev.filter((d) => !removeSet.has(d.id)) : prev;
+    const next = addItems.length > 0 ? [...kept, ...addItems] : kept;
+    if (next.length === prev.length && removeSet.size === 0 && addItems.length === 0) return;
+    set((s) => ({
+      drawings: next,
+      selectedId: s.selectedId && removeSet.has(s.selectedId) ? null : s.selectedId,
+      editingTextId: s.editingTextId && removeSet.has(s.editingTextId) ? null : s.editingTextId,
+      undoStack: [...s.undoStack.slice(-(MAX_HISTORY - 1)), prev],
+      redoStack: [],
+    }));
+    void workspaceStorage.syncDrawingsDiff(prev, next);
   },
 
   updateDrawing: (id, patch, recordUndo = false) => {

@@ -38,7 +38,9 @@ export interface ChartEngineHandles {
 export function useChartEngine({
   containerRef, symbol, timeframe, precision, showEma, showVwap, showVolume, onHover,
 }: UseChartEngineParams): ChartEngineHandles {
-  const [handles, setHandles] = useState<Omit<ChartEngineHandles, 'hasBars'>>({ chart: null, candleSeries: null, primitive: null });
+  const [handles, setHandles] = useState<Omit<ChartEngineHandles, 'hasBars'>>({
+    chart: null, candleSeries: null, primitive: null,
+  });
   const [hasBars, setHasBars] = useState(false);
   const activeChartRef = useRef<IChartApi | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
@@ -74,11 +76,11 @@ export function useChartEngine({
       priceFormat: { type: 'price', precision: initPrec, minMove: Number((1 / Math.pow(10, initPrec)).toFixed(initPrec)) },
     });
 
+    const getBars = () => getEffectiveChartBars(activeKeyRef.current.symbol, activeKeyRef.current.timeframe, getMarketDataset(activeKeyRef.current.symbol, activeKeyRef.current.timeframe).bars);
     const primitive = new VexelDrawingsPrimitive({
       drawings: [], draft: null, visible: true, selectedId: null, hoveredId: null,
       snapHint: null, ghostOrders: [], spec: getSymbolSpec(activeKey.symbol),
-      stepSec: timeframeSeconds(activeKey.timeframe),
-      getBars: () => getEffectiveChartBars(activeKeyRef.current.symbol, activeKeyRef.current.timeframe, getMarketDataset(activeKeyRef.current.symbol, activeKeyRef.current.timeframe).bars),
+      stepSec: timeframeSeconds(activeKey.timeframe), getBars,
     });
     candles.attachPrimitive(primitive);
 

@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
+import { buildRevealEntries } from '@/components/features/chart/primitives/drawing-reveal-utils';
+import { getMarketDataset } from '@/hooks/use-market-stream';
 import { agentClient } from '@/lib/bridge/agent-client';
+import { aiChartPlanToDrawings } from '@/lib/bridge/ai-chart-plan.types';
 import { captureActiveChartPng } from '@/lib/bridge/chart-snapshot-utils';
+import { timeframeSeconds } from '@/lib/market/market-series-utils';
 import { useAgentStore } from '@/stores/agent-state';
+import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { SymbolCode, Timeframe } from '@/lib/market/market.types';
 
@@ -34,6 +39,36 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
               `Ghost setup (${ghost.source}): ${ghost.side} ${ghost.symbol} @ ${ghost.entry} (manual confirm required)`,
             );
           }
+        },
+        onChartPlan: (plan) => {
+          const ag = useAgentStore.getState();
+          if (!plan) {
+            ag.setActiveChartPlan(null);
+            return;
+          }
+          const ws = useWorkspaceStore.getState();
+          const sym = (plan.symbol || ws.symbol) as SymbolCode;
+          const tf = (plan.timeframe || ws.timeframe) as Timeframe;
+          const bars = getMarketDataset(sym, tf).bars;
+          const recent = bars.slice(-60);
+          const anchorTime = bars[bars.length - 1]?.time ?? Math.floor(Date.now() / 1000);
+          const fallbackHigh = recent.length > 0 ? Math.max(...recent.map((b) => b.high)) : undefined;
+          const fallbackLow = recent.length > 0 ? Math.min(...recent.map((b) => b.low)) : undefined;
+          const created = aiChartPlanToDrawings(plan, sym, tf, {
+            anchorTime,
+            stepSec: timeframeSeconds(tf),
+            fallbackHigh,
+            fallbackLow,
+          });
+          const removePrevIds =
+            ag.activeChartPlan?.symbol.toUpperCase() === sym.toUpperCase()
+              ? ag.activePlanDrawingIds
+              : [];
+          if (!ws.drawingsVisible) ws.toggleDrawingsVisible();
+          // Start procedural reveal BEFORE inserting drawings so frame 0 begins at 0% with zero flash.
+          ag.setActiveChartPlan(plan, created.map((d) => d.id), buildRevealEntries(created));
+          useDrawingStore.getState().replaceDrawingsBatch(removePrevIds, created);
+          ws.appendBridgeLog('INFO', `AI Chart Plan drawn: ${plan.title} (${created.length} editable drawings)`);
         },
         onTrigger: (ev) => {
           useAgentStore.getState().pushTrigger(ev);

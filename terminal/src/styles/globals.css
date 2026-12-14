@@ -99,6 +99,31 @@ body,
   animation: heartbeat-pulse 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+@property --ai-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ai-beam-spin {
+  to {
+    --ai-beam-angle: 360deg;
+  }
+}
+
+.ai-plan-beam {
+  background: conic-gradient(
+    from var(--ai-beam-angle),
+    rgba(255, 255, 255, 0.12) 0deg,
+    rgba(255, 255, 255, 0.14) 210deg,
+    var(--beam-accent, rgba(255, 255, 255, 0.75)) 278deg,
+    rgba(255, 255, 255, 0.98) 310deg,
+    var(--beam-accent, rgba(255, 255, 255, 0.5)) 334deg,
+    rgba(255, 255, 255, 0.12) 360deg
+  );
+  animation: ai-beam-spin 5.2s linear infinite;
+}
+
 /* Remove default number input spinners */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {

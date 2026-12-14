@@ -1,8 +1,10 @@
 import { isTauriRuntime } from './mt5-client';
+import type { AiChartPlan } from './ai-chart-plan.types';
 import type { AnyMarketContextSnapshot, ContextSchemaVersion } from './agent-context-v2.types';
 import type { Bar, OrderSide, SymbolCode, Timeframe } from '@/lib/market/market.types';
 
 export type * from './agent-context-v2.types';
+export type { AiChartPlan } from './ai-chart-plan.types';
 export { isMarketContextV2, toOverlayStructure } from './agent-context-utils';
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -193,6 +195,11 @@ export const agentClient = {
     await call('clear_ghost_setup');
   },
 
+  async clearAiChartPlan(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await call('clear_ai_chart_plan');
+  },
+
   async submitSnapshot(params: {
     reqId?: string | null;
     symbol: string;
@@ -224,6 +231,7 @@ export const agentClient = {
 
   async subscribeEvents(handlers: {
     onGhost: (ghost: GhostSetupProposal | null) => void;
+    onChartPlan?: (plan: AiChartPlan | null) => void;
     onTrigger: (ev: AgentTriggerEvent) => void;
     onSnapshotReq: (req: { reqId: string; symbol?: string | null }) => void;
   }): Promise<() => void> {
@@ -231,6 +239,7 @@ export const agentClient = {
     const { listen } = await import('@tauri-apps/api/event');
     const unsubs = await Promise.all([
       listen<GhostSetupProposal | null>('vexel://ghost-setup', (e) => handlers.onGhost(e.payload)),
+      listen<AiChartPlan | null>('vexel://ai-chart-plan', (e) => handlers.onChartPlan?.(e.payload)),
       listen<AgentTriggerEvent>('vexel://agent-trigger', (e) => handlers.onTrigger(e.payload)),
       listen<{ reqId: string; symbol?: string | null }>('vexel://snapshot-req', (e) => handlers.onSnapshotReq(e.payload)),
     ]);
