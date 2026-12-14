@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Camera, ImagePlus, KeyRound, Send, ShieldCheck, Square, Wrench, X } from 'lucide-react';
+import { ArrowUp, Camera, ImagePlus, KeyRound, ShieldCheck, Square, Wrench, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { extractImageFileFromTransfer, imageFileToPngAttachment } from '@/lib/chat/chat-image-utils';
 import { cn } from '@/lib/utils';
@@ -25,6 +25,8 @@ interface ChatComposerProps {
   onToggleTools: () => void;
   onOpenSettings: () => void;
 }
+
+const TAP_SPRING = { type: 'spring' as const, stiffness: 520, damping: 28 };
 
 export function ChatComposer(p: ChatComposerProps) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -75,15 +77,15 @@ export function ChatComposer(p: ChatComposerProps) {
   return (
     <>
       {p.hydrated && p.needsKey && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[10px] text-amber-200">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11.5px] text-amber-200">
           <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-            <KeyRound className="h-3 w-3 shrink-0 text-amber-300" />
+            <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-300" />
             <span className="truncate">Add your {p.providerLabel} API key in Settings</span>
           </span>
           <button
             type="button"
             onClick={p.onOpenSettings}
-            className="shrink-0 rounded-[3px] bg-white px-2 py-0.5 text-[9.5px] font-semibold text-black hover:bg-neutral-200 cursor-pointer"
+            className="shrink-0 rounded-[5px] bg-white px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-neutral-200 cursor-pointer"
           >
             Settings
           </button>
@@ -94,10 +96,7 @@ export function ChatComposer(p: ChatComposerProps) {
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={handleDrop}
-        className={cn(
-          'shrink-0 border-t bg-surface-deep p-2 transition-colors',
-          dragOver ? 'border-white/70 bg-elevated/80' : 'border-line',
-        )}
+        className="shrink-0 border-t border-line bg-surface-deep p-2.5"
       >
         <input
           ref={fileRef}
@@ -120,58 +119,18 @@ export function ChatComposer(p: ChatComposerProps) {
         )}
 
         {imgErr && (
-          <div className="mb-1.5 flex items-center justify-between rounded-[3px] border border-bear/45 bg-bear/10 px-2 py-0.5 text-[9.5px] text-bear-bright">
+          <div className="mb-2 flex items-center justify-between rounded-[5px] border border-bear/45 bg-bear/10 px-2.5 py-1 text-[11px] text-bear-bright">
             <span>{imgErr}</span>
-            <button type="button" onClick={() => setImgErr(null)} className="cursor-pointer"><X className="h-2.5 w-2.5" /></button>
+            <button type="button" onClick={() => setImgErr(null)} className="cursor-pointer"><X className="h-3 w-3" /></button>
           </div>
         )}
 
-        <div className="mb-1.5 flex items-center justify-between gap-1">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              title="Attach an image file (or paste with Ctrl+V / drag & drop)"
-              className={cn(
-                'inline-flex h-[20px] items-center gap-1 rounded-[3px] border px-1.5 font-num text-[9px] transition-colors cursor-pointer',
-                isFileAttached ? 'border-white/70 bg-white font-semibold text-black' : 'border-line bg-elevated text-ink-muted hover:text-ink',
-              )}
-            >
-              <ImagePlus className="h-2.5 w-2.5" />
-              <span>Image</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleCaptureChart}
-              title="Capture current chart view immediately with live preview"
-              className={cn(
-                'inline-flex h-[20px] items-center gap-1 rounded-[3px] border px-1.5 font-num text-[9px] transition-colors cursor-pointer',
-                isChartAttached ? 'border-white/70 bg-white font-semibold text-black' : 'border-line bg-elevated text-ink-muted hover:text-ink',
-              )}
-            >
-              <Camera className="h-2.5 w-2.5" />
-              <span>{isChartAttached ? 'Re-snap' : '+ Chart'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={p.onToggleTools}
-              title="Allow agent to call Vexel read-only tools & web search"
-              className={cn(
-                'inline-flex h-[20px] items-center gap-1 rounded-[3px] border px-1.5 font-num text-[9px] transition-colors cursor-pointer',
-                p.enableTools ? 'border-bull/45 bg-bull/12 text-bull-bright' : 'border-line bg-elevated text-ink-muted hover:text-ink',
-              )}
-            >
-              <Wrench className="h-2.5 w-2.5" />
-              <span>Tools {p.enableTools ? 'ON' : 'OFF'}</span>
-            </button>
-          </div>
-          <span className="inline-flex items-center gap-1 font-num text-[8.5px] text-ink-muted">
-            <ShieldCheck className="h-2.5 w-2.5" />
-            Ghost only
-          </span>
-        </div>
-
-        <div className="flex items-end gap-1.5">
+        <div
+          className={cn(
+            'rounded-[10px] border bg-[#0c0c0f] p-2 transition-colors',
+            dragOver ? 'border-white/60 bg-[#121217]' : 'border-white/12 focus-within:border-white/30',
+          )}
+        >
           <textarea
             rows={2}
             value={p.draft}
@@ -182,32 +141,81 @@ export function ChatComposer(p: ChatComposerProps) {
             placeholder={
               p.needsKey
                 ? `Configure ${p.providerLabel} key in Settings…`
-                : `Message ${p.modelName} or paste an image (Ctrl+V)…`
+                : `Ask ${p.modelName} about ${p.symbol} ${p.timeframe}…`
             }
-            className="min-h-[42px] max-h-[110px] flex-1 resize-none rounded-[4px] border border-line bg-surface px-2 py-1.5 text-[11px] text-ink placeholder:text-ink-muted outline-none transition-colors focus:border-line-focus disabled:opacity-50"
+            className="min-h-[44px] max-h-[130px] w-full resize-none bg-transparent px-1.5 py-1 text-[13px] leading-[1.48] text-ink placeholder:text-ink-muted outline-none disabled:opacity-50"
           />
-          {p.streaming ? (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              onClick={p.onStop}
-              title="Stop generation"
-              className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[4px] border border-bear/60 bg-bear/20 text-bear-bright hover:bg-bear/30 cursor-pointer"
-            >
-              <Square className="h-3 w-3 fill-current" />
-            </motion.button>
-          ) : (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              disabled={!canSend}
-              onClick={p.onSend}
-              title="Send message"
-              className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[4px] bg-white text-black transition-colors hover:bg-neutral-200 disabled:opacity-35 cursor-pointer"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </motion.button>
-          )}
+
+          <div className="mt-1.5 flex items-center justify-between gap-1.5 border-t border-white/[0.07] pt-2">
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                title="Attach image (or paste Ctrl+V / drop)"
+                className={cn(
+                  'inline-flex h-[24px] items-center gap-1 rounded-[5px] border px-2 font-num text-[10.5px] transition-colors cursor-pointer',
+                  isFileAttached ? 'border-white/70 bg-white font-semibold text-black' : 'border-white/10 bg-white/[0.03] text-ink-secondary hover:border-white/25 hover:text-ink',
+                )}
+              >
+                <ImagePlus className="h-3 w-3" />
+                <span>Image</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCaptureChart}
+                title="Snapshot active chart view"
+                className={cn(
+                  'inline-flex h-[24px] items-center gap-1 rounded-[5px] border px-2 font-num text-[10.5px] transition-colors cursor-pointer',
+                  isChartAttached ? 'border-white/70 bg-white font-semibold text-black' : 'border-white/10 bg-white/[0.03] text-ink-secondary hover:border-white/25 hover:text-ink',
+                )}
+              >
+                <Camera className="h-3 w-3" />
+                <span>{isChartAttached ? 'Re-snap' : 'Chart'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={p.onToggleTools}
+                title="Allow read-only market tools, volume profile, chart drawing, & web search"
+                className={cn(
+                  'inline-flex h-[24px] items-center gap-1 rounded-[5px] border px-2 font-num text-[10.5px] transition-colors cursor-pointer',
+                  p.enableTools ? 'border-bull/45 bg-bull/12 text-bull-bright' : 'border-white/10 bg-white/[0.03] text-ink-muted hover:text-ink',
+                )}
+              >
+                <Wrench className="h-3 w-3" />
+                <span>Tools</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span title="Strictly read-only + ghost proposals; never auto-executes" className="hidden sm:inline-flex items-center gap-1 font-num text-[9.5px] text-ink-muted">
+                <ShieldCheck className="h-3 w-3" />
+              </span>
+              {p.streaming ? (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  transition={TAP_SPRING}
+                  onClick={p.onStop}
+                  title="Stop generation"
+                  className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[7px] border border-bear/60 bg-bear/20 text-bear-bright hover:bg-bear/30 cursor-pointer"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                </motion.button>
+              ) : (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  transition={TAP_SPRING}
+                  disabled={!canSend}
+                  onClick={p.onSend}
+                  title="Send message (Enter)"
+                  className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[7px] bg-white text-black transition-colors hover:bg-neutral-200 disabled:opacity-30 cursor-pointer"
+                >
+                  <ArrowUp className="h-4 w-4 stroke-[2.25]" />
+                </motion.button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </>

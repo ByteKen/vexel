@@ -150,10 +150,7 @@ export function RootLayout() {
 }
 
 function isEditableContextTarget(target: EventTarget | null): boolean {
-  const sel = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() : '';
-  if (sel) return true;
   const el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
-  if (el?.closest('[data-allow-copy]')) return true;
   const editable = el?.closest('textarea, input, [contenteditable]');
   if (!editable) return false;
   if (editable instanceof HTMLTextAreaElement) return !editable.disabled;

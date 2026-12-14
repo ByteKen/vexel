@@ -1,13 +1,14 @@
-import { memo, useState } from 'react';
-import { AlertCircle, Camera, Check, Copy, Image as ImageIcon, Loader2, User, Wrench } from 'lucide-react';
+import { memo, useRef, useState } from 'react';
+import { AlertCircle, Camera, Check, Copy, Image as ImageIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { formatAiModelDisplayName } from '@/lib/chat/ai-model-meta';
-import { describeChatActivity } from '@/lib/chat/chat-stream-utils';
 import { parseMessageBlocks } from '@/lib/chat/chat.types';
 import { cn } from '@/lib/utils';
 import { AiModelAvatar } from './ai-model-avatar';
+import { ChatActivityTimeline } from './chat-activity-timeline';
 import { CodeBlockCard, FormattedTextBlock } from './chat-message-blocks';
 import type { AiProviderId, ChatMessage } from '@/lib/chat/chat.types';
+import type { ChatContextMenuState } from './chat-context-menu';
 
 interface ChatMessageItemProps {
   message: ChatMessage;
@@ -16,7 +17,10 @@ interface ChatMessageItemProps {
   isStreaming: boolean;
   animateEntrance?: boolean;
   onOpenAiSettings: () => void;
+  onContextMenuRequest: (menu: ChatContextMenuState) => void;
 }
+
+const MSG_SPRING = { type: 'spring' as const, stiffness: 420, damping: 32, mass: 0.78 };
 
 export const ChatMessageItem = memo(function ChatMessageItem({
   message,
@@ -25,15 +29,15 @@ export const ChatMessageItem = memo(function ChatMessageItem({
   isStreaming,
   animateEntrance = false,
   onOpenAiSettings,
+  onContextMenuRequest,
 }: ChatMessageItemProps) {
   const [copiedMsg, setCopiedMsg] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const isUser = message.role === 'user';
   const blocks = parseMessageBlocks(message.content);
   const msgProvider = message.provider ?? fallbackProvider;
   const msgModel = message.model ?? fallbackModel;
   const aiLabel = formatAiModelDisplayName(msgModel, msgProvider);
-  const activityLabel = isStreaming ? describeChatActivity(message) : '';
-  const isDone = !isUser && !isStreaming && !message.error && (blocks.length > 0 || (message.tools?.length ?? 0) > 0);
   const canCopyMessage = !isStreaming && message.content.trim().length > 0;
 
   const handleCopyMessage = async () => {
@@ -44,166 +48,118 @@ export const ChatMessageItem = memo(function ChatMessageItem({
     } catch { /* clipboard unavailable */ }
   };
 
+  const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const sel = window.getSelection()?.toString().trim() ?? '';
+    onContextMenuRequest({
+      x: e.clientX,
+      y: e.clientY,
+      selection: sel,
+      messageContent: message.content || undefined,
+      messageEl: bodyRef.current,
+      isAssistant: !isUser,
+    });
+  };
+
   const Wrapper = animateEntrance ? motion.div : 'div';
   const wrapperMotion = animateEntrance
-    ? { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.14, ease: [0.22, 1, 0.36, 1] as const } }
+    ? { initial: { opacity: 0, y: 10, scale: 0.985 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: MSG_SPRING }
     : {};
 
+  if (isUser) {
+    return (
+      <Wrapper {...wrapperMotion} className="group flex flex-col items-end gap-1.5">
+        <div
+          ref={bodyRef}
+          onContextMenu={handleContextMenu}
+          className="max-w-[92%] rounded-[10px] border border-white/12 bg-[#16161b] px-3.5 py-2.5 text-[13px] leading-[1.55] text-white shadow-sm select-text"
+        >
+          {message.imagePreviewUrl && (
+            <img
+              src={message.imagePreviewUrl}
+              alt={message.imageName || 'Attached image'}
+              className="mb-2 max-h-[150px] w-auto rounded-[6px] border border-white/15 object-contain"
+            />
+          )}
+          <div className="whitespace-pre-wrap break-words">{message.content}</div>
+          {(message.hasChartPng || message.symbol) && (
+            <div className="mt-1.5 flex items-center justify-end gap-1.5 font-num text-[10px] text-ink-muted">
+              {message.hasChartPng && (
+                <span className="inline-flex items-center gap-1 rounded-[3px] border border-white/10 bg-black/40 px-1.5 py-0.25 text-ink-secondary">
+                  {message.imageName && !message.imageName.endsWith('chart') ? <ImageIcon className="h-2.5 w-2.5" /> : <Camera className="h-2.5 w-2.5" />}
+                  <span>{message.imageName ? 'IMG' : 'Chart'}</span>
+                </span>
+              )}
+              {message.symbol && <span>{message.symbol} {message.timeframe}</span>}
+            </div>
+          )}
+        </div>
+      </Wrapper>
+    );
+  }
+
   return (
-    <Wrapper
-      {...wrapperMotion}
-      className={cn('group flex flex-col gap-1', isUser ? 'items-end' : 'items-start')}
-    >
-      <div className="flex w-full items-center justify-between gap-1.5 font-num text-[9.5px] text-ink-muted">
-        <div className={cn('flex min-w-0 items-center gap-1.5', isUser && 'ml-auto')}>
-          {isUser ? (
-            <>
-              <User className="h-3 w-3" />
-              <span>You</span>
-            </>
-          ) : (
-            <>
-              <AiModelAvatar model={msgModel} provider={msgProvider} size="xs" />
-              <span className="truncate font-medium text-ink-secondary">{aiLabel}</span>
-            </>
-          )}
-          {message.symbol && <span className="shrink-0">· {message.symbol} {message.timeframe}</span>}
-          {!isUser && isStreaming && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-amber-500/45 bg-amber-500/12 px-1.5 py-0.25 text-[8.5px] font-medium text-amber-200">
-              <Loader2 className="h-2.5 w-2.5 animate-spin text-amber-300" />
-              <span>Working</span>
-            </span>
-          )}
-          {isDone && (
-            <span
-              title="Response complete"
-              className="inline-flex shrink-0 items-center gap-0.5 text-[8.5px] text-bull-bright/80"
-            >
-              <Check className="h-2.5 w-2.5" />
-              <span>Done</span>
-            </span>
-          )}
-          {message.hasChartPng && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border border-line bg-elevated px-1 text-[8.5px] text-ink-secondary">
-              {message.imageName && !message.imageName.endsWith('chart')
-                ? <ImageIcon className="h-2 w-2" />
-                : <Camera className="h-2 w-2" />}
-              <span>{message.imageName ? 'IMG' : 'PNG'}</span>
+    <Wrapper {...wrapperMotion} className="group flex flex-col items-start gap-1">
+      <div className="flex w-full items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <AiModelAvatar model={msgModel} provider={msgProvider} size="xs" />
+          <span className="truncate text-[12px] font-semibold tracking-[-0.01em] text-ink">{aiLabel}</span>
+          {message.symbol && (
+            <span className="shrink-0 font-num text-[10.5px] text-ink-muted">
+              {message.symbol} {message.timeframe}
             </span>
           )}
         </div>
 
         {canCopyMessage && (
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.92 }}
             onClick={() => void handleCopyMessage()}
-            title="Copy full message"
+            title="Copy message"
             className={cn(
-              'inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-transparent px-1.5 py-0.25 text-[8.5px] transition-opacity cursor-pointer',
+              'inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-transparent px-1.5 py-0.5 text-[10.5px] transition-opacity cursor-pointer',
               copiedMsg
-                ? 'border-bull/45 bg-bull/10 text-bull-bright opacity-100'
+                ? 'border-bull/45 bg-bull/12 text-bull-bright opacity-100'
                 : 'text-ink-muted opacity-0 hover:border-line hover:bg-hover hover:text-ink group-hover:opacity-100',
             )}
           >
-            {copiedMsg ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
+            {copiedMsg ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             <span>{copiedMsg ? 'Copied' : 'Copy'}</span>
-          </button>
+          </motion.button>
         )}
       </div>
 
-      {/* Tool call trace pills */}
-      {!isUser && message.tools && message.tools.length > 0 && (
-        <div className="flex w-full flex-wrap gap-1">
-          {message.tools.map((t) => (
-            <span
-              key={t.callId}
-              title={
-                t.status === 'error' && t.name === 'fetch_webpage'
-                  ? 'Blocked by site (Cloudflare/bot protection, paywall, or JS-only) — analyst used other open sources'
-                  : t.summary || t.name
-              }
-              className={cn(
-                'inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-num text-[9px] transition-colors duration-200',
-                t.status === 'running'
-                  ? 'border-amber-500/45 bg-amber-500/10 text-amber-200 animate-pulse'
-                  : t.status === 'error'
-                    ? 'border-bear/45 bg-bear/10 text-bear-bright'
-                    : 'border-line bg-surface-deep text-ink-secondary',
-              )}
-            >
-              {t.status === 'running' ? (
-                <Loader2 className="h-2.5 w-2.5 animate-spin" />
-              ) : t.status === 'error' ? (
-                <AlertCircle className="h-2.5 w-2.5" />
-              ) : (
-                <Wrench className="h-2.5 w-2.5 text-bull-bright" />
-              )}
-              <span>{t.name}</span>
-              {t.summary && <span className="text-ink-muted">· {t.summary}</span>}
-            </span>
-          ))}
-        </div>
-      )}
+      <ChatActivityTimeline message={message} isStreaming={isStreaming} />
 
       <div
-        data-allow-copy="true"
-        className={cn(
-          'max-w-full select-text cursor-text rounded-[6px] border px-2.5 py-2 text-[11px] leading-[1.48] break-words transition-colors duration-150',
-          isUser
-            ? 'w-fit max-w-[92%] border-white/25 bg-elevated text-ink'
-            : 'w-full border-line bg-surface-deep text-[#dedede]',
-        )}
+        ref={bodyRef}
+        onContextMenu={handleContextMenu}
+        className="w-full break-words pl-0.5 text-[13px] leading-[1.64] text-[#e6e6eb] select-text"
       >
-        {message.imagePreviewUrl && (
-          <div className="mb-1.5 overflow-hidden rounded-[4px] border border-line bg-surface">
-            <img
-              src={message.imagePreviewUrl}
-              alt={message.imageName ?? 'Attached image'}
-              className="max-h-[150px] w-auto max-w-full object-contain"
-            />
-          </div>
+        {blocks.map((b, idx) =>
+          b.kind === 'code' ? (
+            <CodeBlockCard key={idx} lang={b.lang ?? 'text'} code={b.content} isPine={Boolean(b.isPine)} />
+          ) : (
+            <FormattedTextBlock key={idx} text={b.content} />
+          ),
         )}
-        {blocks.length > 0 ? (
-          blocks.map((b, idx) =>
-            b.kind === 'code' ? (
-              <CodeBlockCard key={idx} lang={b.lang || 'text'} code={b.content} isPine={Boolean(b.isPine)} />
-            ) : (
-              <FormattedTextBlock key={idx} text={b.content} />
-            ),
-          )
-        ) : isStreaming ? (
-          <span className="inline-flex items-center gap-1.5 font-num text-[10px] text-ink-muted">
-            <span>Thinking</span>
-            <span className="inline-flex items-center gap-0.5">
-              {[0, 1, 2].map((d) => (
-                <motion.span
-                  key={d}
-                  animate={{ opacity: [0.25, 1, 0.25], y: [0, -1.5, 0] }}
-                  transition={{ duration: 0.9, repeat: Infinity, delay: d * 0.16, ease: 'easeInOut' }}
-                  className="h-1 w-1 rounded-full bg-ink-secondary"
-                />
-              ))}
-            </span>
-          </span>
-        ) : null}
 
         {isStreaming && blocks.length > 0 && (
-          <div className="mt-2 flex items-center gap-1.5 border-t border-line-muted pt-1.5 font-num text-[9.5px] text-amber-200/90">
-            <Loader2 className="h-2.5 w-2.5 shrink-0 animate-spin text-amber-300" />
-            <span className="truncate">{activityLabel}</span>
-          </div>
+          <span className="ml-0.5 inline-block h-[13px] w-[6px] translate-y-[2px] animate-pulse rounded-[1px] bg-white/80 align-baseline" />
         )}
 
         {message.error && (
-          <div className="mt-1.5 flex flex-col gap-1.5 rounded-[4px] border border-bear/45 bg-bear/12 p-2 text-[10px] text-bear-bright">
-            <span className="inline-flex items-start gap-1.5">
-              <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
-              <span>{message.error}</span>
-            </span>
+          <div className="mt-2 flex flex-col gap-2 rounded-[8px] border border-bear/45 bg-bear/10 p-3 text-[12px] text-bear-bright">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="leading-snug">{message.error}</span>
+            </div>
             <button
               type="button"
               onClick={onOpenAiSettings}
-              className="w-fit rounded-[3px] border border-line-focus bg-surface px-2 py-0.5 text-[9.5px] font-medium text-ink hover:bg-hover cursor-pointer"
+              className="self-start rounded-[5px] border border-bear/45 bg-surface px-2.5 py-1 text-[11px] font-medium text-ink hover:border-line-focus cursor-pointer"
             >
               Open AI Chat Settings
             </button>
