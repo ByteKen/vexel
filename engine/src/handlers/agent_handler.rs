@@ -113,6 +113,11 @@ pub fn clear_ghost_setup(state: State<'_, AppState>) {
 }
 
 #[tauri::command]
+pub fn clear_ai_chart_plan(state: State<'_, AppState>) {
+    state.agent_hub.set_chart_plan(None);
+}
+
+#[tauri::command]
 pub fn submit_chart_snapshot(
     state: State<'_, AppState>,
     req_id: Option<String>,

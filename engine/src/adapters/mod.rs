@@ -9,6 +9,8 @@ pub mod llm_gemini;
 pub mod llm_http;
 pub mod llm_openai;
 pub mod mcp_http;
+pub mod mcp_plan_schemas;
+pub mod mcp_plan_tools;
 pub mod mcp_server;
 pub mod mcp_tools;
 pub mod mt5_bridge;

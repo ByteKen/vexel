@@ -21,6 +21,7 @@ pub fn web_tool_definitions() -> Vec<Value> {
         json!({
             "name": "search_web",
             "description": "Read-only web & market news search (zero-key). Use for breaking financial/macro news, Fed/central bank speeches, geopolitical catalysts, earnings, or web lookups not already in MT5 data.",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true },
             "inputSchema": {
                 "type": "object",
                 "required": ["query"],
@@ -34,6 +35,7 @@ pub fn web_tool_definitions() -> Vec<Value> {
         json!({
             "name": "fetch_webpage",
             "description": "Read-only HTTPS webpage reader for deep research. Opens a public https:// URL returned by search_web (or pasted by the user) and extracts clean article text. Fails cleanly if paywalled or blocked.",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true },
             "inputSchema": {
                 "type": "object",
                 "required": ["url"],

@@ -1,13 +1,14 @@
 use std::time::Duration;
 use serde_json::{json, Value};
+use crate::adapters::mcp_plan_tools::{handle_plan_tool_call, plan_tool_definitions};
 use crate::adapters::mcp_server::{build_warm_context_json, McpDeps};
 use crate::domain::context_v2::ContextSchemaVersion;
 use crate::domain::market::OrderSide;
 use crate::use_cases::market_context::{build_validated_ghost_setup, extract_pinned_drawings, now_iso_utc};
 
 pub fn tool_definitions() -> Value {
-    json!([
-        {
+    let mut list = vec![
+        json!({
             "name": "get_market_context",
             "description": "Read-only: returns live vexel.market_context.v2 (or v1) JSON with quote, compact OHLCV tuples, MTF htfSummary (1D/4H/1H/15m), alternating swings, quality-scored BOS/CHoCH, FVGs/OBs/EQH-EQL pools/sweeps, named sessions, ER20 regime, eventContext, pinned drawings, and MT5 exposure.",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
@@ -20,20 +21,20 @@ pub fn tool_definitions() -> Value {
                     "schema_version": { "type": "string", "enum": ["v1", "v2"], "description": "Schema version ('v2' enriched deterministic engine or 'v1' legacy)." }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": "get_pinned_drawings",
             "description": "Read-only: returns user chart drawings explicitly pinned to the agent (order blocks, FVGs, trendlines, horizontal levels, Fibs).",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
             "inputSchema": { "type": "object", "properties": { "symbol": { "type": "string" } } }
-        },
-        {
+        }),
+        json!({
             "name": "capture_chart_snapshot",
             "description": "Read-only: captures a PNG screenshot of the annotated live Vexel chart canvas (candles + indicators + user drawings).",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "inputSchema": { "type": "object", "properties": { "symbol": { "type": "string" } } }
-        },
-        {
+        }),
+        json!({
             "name": "propose_ghost_setup",
             "description": "Non-executing: plots a dashed Ghost Setup on the Vexel chart for manual human review and ticket pre-fill. NEVER executes a live MT5 order. Pass cited_ids / entry_ref_id / sl_ref_id / tp_ref_id to ground every level to v2 context IDs.",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
@@ -48,8 +49,10 @@ pub fn tool_definitions() -> Value {
                     "entry_ref_id": { "type": "string" }, "sl_ref_id": { "type": "string" }, "tp_ref_id": { "type": "string" }
                 }
             }
-        }
-    ])
+        }),
+    ];
+    list.extend(plan_tool_definitions());
+    Value::Array(list)
 }
 
 fn collect_arg_citations(args: &Value) -> Vec<String> {
@@ -66,6 +69,18 @@ fn collect_arg_citations(args: &Value) -> Vec<String> {
 }
 
 pub async fn handle_tool_call(deps: &McpDeps, name: &str, args: &Value) -> Value {
+    handle_tool_call_with_tz(deps, name, args, None).await
+}
+
+pub async fn handle_tool_call_with_tz(
+    deps: &McpDeps,
+    name: &str,
+    args: &Value,
+    default_tz_offset_min: Option<i32>,
+) -> Value {
+    if let Some(res) = handle_plan_tool_call(deps, name, args, default_tz_offset_min).await {
+        return res;
+    }
     match name {
         "get_market_context" => {
             let sym = args.get("symbol").and_then(Value::as_str);
@@ -129,5 +144,51 @@ pub async fn handle_tool_call(deps: &McpDeps, name: &str, args: &Value) -> Value
             }
         }
         _ => json!({ "isError": true, "content": [{ "type": "text", "text": format!("Unknown tool: {name}") }] }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use serde_json::Value;
+    use super::tool_definitions;
+    use crate::adapters::web_research::web_tool_definitions;
+
+    #[test]
+    fn every_mcp_and_web_tool_declares_all_four_boolean_annotation_hints() {
+        let mut all: Vec<Value> = tool_definitions().as_array().cloned().unwrap_or_default();
+        all.extend(web_tool_definitions());
+
+        let expected: HashSet<&str> = [
+            "get_market_context",
+            "get_pinned_drawings",
+            "capture_chart_snapshot",
+            "propose_ghost_setup",
+            "get_session_window_stats",
+            "get_volume_profile",
+            "draw_chart_plan",
+            "search_web",
+            "fetch_webpage",
+        ].into_iter().collect();
+
+        let mut seen = HashSet::new();
+        for tool in &all {
+            let name = tool.get("name").and_then(Value::as_str).expect("tool name");
+            assert!(tool.get("description").and_then(Value::as_str).is_some_and(|d| !d.trim().is_empty()), "{name} missing description");
+            assert_eq!(tool.pointer("/inputSchema/type").and_then(Value::as_str), Some("object"), "{name} invalid inputSchema");
+            let ann = tool.get("annotations").and_then(Value::as_object).unwrap_or_else(|| panic!("{name} missing annotations"));
+            for hint in ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] {
+                assert!(ann.get(hint).and_then(Value::as_bool).is_some(), "{name} missing boolean hint {hint}");
+            }
+            assert_eq!(ann.get("destructiveHint").and_then(Value::as_bool), Some(false), "{name} must be non-destructive");
+            if matches!(name, "search_web" | "fetch_webpage") {
+                assert_eq!(ann.get("openWorldHint").and_then(Value::as_bool), Some(true));
+                assert_eq!(ann.get("readOnlyHint").and_then(Value::as_bool), Some(true));
+            } else {
+                assert_eq!(ann.get("openWorldHint").and_then(Value::as_bool), Some(false));
+            }
+            seen.insert(name);
+        }
+        assert_eq!(seen, expected);
     }
 }

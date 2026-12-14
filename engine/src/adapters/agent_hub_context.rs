@@ -2,6 +2,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use crate::adapters::agent_hub::AgentHub;
 use crate::adapters::econ_calendar::cached_macro_items;
+use crate::domain::ai_chart_plan::AiChartPlan;
 use crate::domain::context_v2::{
     CitationValidationReport, ContextSchemaVersion, MarketContextV2Snapshot,
 };
@@ -111,5 +112,30 @@ impl AgentHub {
         let expected = symbol.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
         self.emit_ui("vexel://snapshot-req", serde_json::json!({ "reqId": req_id, "symbol": expected }));
         self.snapshots.await_or_cached(&req_id, expected.as_deref(), rx, timeout).await
+    }
+
+    pub fn set_chart_plan(&self, plan: Option<AiChartPlan>) {
+        if let Ok(mut g) = self.inner.lock() {
+            g.active_chart_plan = plan.clone();
+        }
+        self.emit_ui("vexel://ai-chart-plan", serde_json::json!(plan));
+    }
+
+    pub fn active_chart_plan(&self) -> Option<AiChartPlan> {
+        self.inner.lock().ok().and_then(|g| g.active_chart_plan.clone())
+    }
+
+    pub fn cached_bars(&self, symbol: &str, timeframe: &str) -> Vec<crate::domain::market::Bar> {
+        self.inner.lock().map(|g| g.mtf.get_bars(symbol, timeframe)).unwrap_or_default()
+    }
+
+    pub fn broker_offset_sec(&self) -> i64 {
+        self.inner.lock().map(|g| g.broker_offset_sec).unwrap_or(0)
+    }
+
+    pub fn latest_bar_time(&self, symbol: &str, timeframe: &str) -> i64 {
+        self.inner.lock().ok()
+            .and_then(|g| g.mtf.get_bars(symbol, timeframe).last().map(|b| b.time))
+            .unwrap_or(0)
     }
 }

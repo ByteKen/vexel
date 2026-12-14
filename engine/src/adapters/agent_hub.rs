@@ -9,6 +9,7 @@ use crate::adapters::agent_hub_context::{estimate_broker_offset, now_utc_secs};
 use crate::adapters::agent_snapshot::SnapshotStore;
 use crate::adapters::mt5_bridge::EventSink;
 use crate::adapters::mtf_cache::MtfBarCache;
+use crate::domain::ai_chart_plan::AiChartPlan;
 use crate::domain::context_v2::ContextSchemaVersion;
 use crate::domain::market::{AccountSnapshot, ApiError, Bar, Position};
 use crate::domain::structure::{
@@ -28,7 +29,7 @@ pub(crate) struct HubInner {
     last_spread_alert: HashMap<String, Instant>, pub(crate) groundable_ids: HashMap<String, HashSet<String>>,
     pub(crate) account: Option<AccountSnapshot>, pub(crate) positions: Vec<Position>,
     cached_drawings: Vec<Value>, pub(crate) config: AgentStreamConfig,
-    pub(crate) active_ghost: Option<GhostSetupProposal>, recent_triggers: VecDeque<AgentTriggerEvent>,
+    pub(crate) active_ghost: Option<GhostSetupProposal>, pub(crate) active_chart_plan: Option<AiChartPlan>, recent_triggers: VecDeque<AgentTriggerEvent>,
     pub(crate) last_tokens: u32, pub(crate) last_build_ms: f64,
 }
 
@@ -41,7 +42,7 @@ impl Default for HubInner {
             last_bos_time: HashMap::new(), touch_cooldowns: HashMap::new(),
             last_spread_alert: HashMap::new(), groundable_ids: HashMap::new(),
             account: None, positions: Vec::new(), cached_drawings: Vec::new(),
-            config: AgentStreamConfig::default(), active_ghost: None,
+            config: AgentStreamConfig::default(), active_ghost: None, active_chart_plan: None,
             recent_triggers: VecDeque::with_capacity(25), last_tokens: 0, last_build_ms: 0.0,
         }
     }
