@@ -26,22 +26,34 @@ export function timeToX(ctx: CoordContext, time: number): number | null {
   return logicalToScreenX(logical, intCoord);
 }
 
-export function xToTime(ctx: CoordContext, x: number): number | null {
-  const ts = ctx.chart.timeScale();
-  const logical = ts.coordinateToLogical(x);
-  const { bars, stepSec } = ctx;
-  if (logical === null || bars.length === 0) return null;
-
-  const idx = Number(logical);
-  const rounded = Math.round(idx);
-  if (rounded >= 0 && rounded < bars.length) {
-    return bars[rounded].time;
-  }
-  if (rounded < 0) {
-    return Math.round(bars[0].time + rounded * stepSec);
-  }
+export function logicalIndexToTime(bars: Bar[], stepSec: number, logical: number): number {
+  const rounded = Math.round(logical);
+  if (bars.length === 0) return 0;
+  if (rounded >= 0 && rounded < bars.length) return bars[rounded].time;
+  if (rounded < 0) return Math.round(bars[0].time + rounded * stepSec);
   const lastIdx = bars.length - 1;
   return Math.round(bars[lastIdx].time + (rounded - lastIdx) * stepSec);
+}
+
+/**
+ * Translates a timestamp by a chart bar-index delta (`dLogical`), so horizontal drags glide
+ * 1:1 with the cursor across weekend/session gaps instead of getting trapped in missing-bar time.
+ */
+export function shiftTimeByLogicalDelta(
+  bars: Bar[],
+  stepSec: number,
+  time: number,
+  dLogical: number,
+): number {
+  const origIdx = timeToLogicalIndex(bars, stepSec, time);
+  if (origIdx === null) return Math.round(time + dLogical * stepSec);
+  return logicalIndexToTime(bars, stepSec, origIdx + dLogical);
+}
+
+export function xToTime(ctx: CoordContext, x: number): number | null {
+  const logical = ctx.chart.timeScale().coordinateToLogical(x);
+  if (logical === null || ctx.bars.length === 0) return null;
+  return logicalIndexToTime(ctx.bars, ctx.stepSec, Number(logical));
 }
 
 export function nearestBarAtX(ctx: CoordContext, x: number): Bar | undefined {

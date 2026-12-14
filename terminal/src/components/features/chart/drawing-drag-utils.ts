@@ -60,7 +60,7 @@ export function cursorForHandle(handle: HandleId, dragging = false, kind?: Drawi
   if ((kind === 'fib-time-zone' || kind === 'fib-trend-time') && handle === 'body') return 'ew-resize';
   if ((kind === 'position-rr' || kind === 'long-position' || kind === 'short-position') && handle === 'p2') return 'ew-resize';
   if (kind === 'cross-line') return 'move';
-  if (handle === 'body' || kind === 'horizontal-ray') return dragging ? 'grabbing' : 'grab';
+  if (handle === 'body') return dragging ? 'grabbing' : 'grab';
   return dragging ? 'grabbing' : 'pointer';
 }
 
@@ -164,13 +164,12 @@ export function computeDrawingMovePatch(
   next: ChartPoint,
   precision: number,
   screenResize?: { center: ScreenPoint | null; cursor: ScreenPoint },
+  shiftTime?: (time: number) => number,
 ): Partial<DrawingItem> {
   if (snapshot.kind === 'emoji' && isEmojiCornerHandle(handle)) {
     return screenResize?.center ? { emojiSize: computeEmojiResizePx(screenResize.center, screenResize.cursor) } : {};
   }
-  if (isBoxHandle(handle)) {
-    return applyBoxHandleResize(snapshot, handle, next, precision);
-  }
+  if (isBoxHandle(handle)) return applyBoxHandleResize(snapshot, handle, next, precision);
   const rnd = (n: number) => Number(n.toFixed(precision));
   const dp = next.price - origin.price;
   if (handle === 'p1') return { p1: next };
@@ -178,27 +177,25 @@ export function computeDrawingMovePatch(
   const pathIdx = parsePathHandleIndex(handle);
   if (pathIdx !== null && snapshot.path && pathIdx < snapshot.path.length) {
     const nextPath = snapshot.path.map((pt, i) => (i === pathIdx ? next : pt));
-    return {
-      path: nextPath,
-      p1: nextPath[0] ?? snapshot.p1,
-      p2: nextPath[1] ?? nextPath[0] ?? snapshot.p2,
-    };
+    return { path: nextPath, p1: nextPath[0] ?? snapshot.p1, p2: nextPath[1] ?? nextPath[0] ?? snapshot.p2 };
   }
   if (handle === 'tp') return { tpPrice: rnd(next.price) };
   if (handle === 'sl') {
-    if (snapshot.kind === 'parallel-channel' && snapshot.slPrice !== undefined) {
-      return { slPrice: rnd(snapshot.slPrice + dp) };
-    }
-    return { slPrice: rnd(next.price) };
+    return snapshot.kind === 'parallel-channel' && snapshot.slPrice !== undefined
+      ? { slPrice: rnd(snapshot.slPrice + dp) }
+      : { slPrice: rnd(next.price) };
   }
 
   const dt = next.time - origin.time;
+  const moveT = shiftTime ?? ((t: number) => t + dt);
+  if (snapshot.kind === 'horizontal') return { p1: { time: snapshot.p1.time, price: rnd(snapshot.p1.price + dp) } };
+  if (snapshot.kind === 'vertical') return { p1: { time: moveT(snapshot.p1.time), price: snapshot.p1.price } };
   return {
-    p1: { time: snapshot.p1.time + dt, price: rnd(snapshot.p1.price + dp) },
-    p2: snapshot.p2 ? { time: snapshot.p2.time + dt, price: rnd(snapshot.p2.price + dp) } : undefined,
+    p1: { time: moveT(snapshot.p1.time), price: rnd(snapshot.p1.price + dp) },
+    p2: snapshot.p2 ? { time: moveT(snapshot.p2.time), price: rnd(snapshot.p2.price + dp) } : undefined,
     slPrice: snapshot.slPrice !== undefined ? rnd(snapshot.slPrice + dp) : undefined,
     tpPrice: snapshot.tpPrice !== undefined ? rnd(snapshot.tpPrice + dp) : undefined,
-    path: snapshot.path?.map((p) => ({ time: p.time + dt, price: p.price + dp })),
+    path: snapshot.path?.map((p) => ({ time: moveT(p.time), price: rnd(p.price + dp) })),
   };
 }
 

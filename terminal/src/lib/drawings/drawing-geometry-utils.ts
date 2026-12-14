@@ -1,4 +1,5 @@
 import { hitTestBoxDrawing, isBoxDrawingKind } from './box-handle-utils';
+import { hitTestDrawingBadge } from './drawing-label-utils';
 import { FIB_RATIOS } from './drawing.types';
 import { hitTestEmojiDrawing } from './emoji-geometry-utils';
 import { hitTestFibOrGann } from './fib-geometry-utils';
@@ -110,20 +111,21 @@ export function hitTestDrawing(
 
   if (k === 'horizontal') {
     const d = Math.abs(cursor.y - p1.y);
-    return d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'p1', distance: d } : null;
+    return d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'body', distance: d } : hitTestDrawingBadge(cursor, drawing, coords);
   }
   if (k === 'horizontal-ray') {
     if (distanceBetween(cursor, p1) <= HANDLE_HIT_PX) return { drawingId: drawing.id, handle: 'p1', distance: 0 };
     const d = Math.abs(cursor.y - p1.y);
-    return cursor.x >= p1.x - 4 && d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'p1', distance: d } : null;
+    return cursor.x >= p1.x - 4 && d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'body', distance: d } : hitTestDrawingBadge(cursor, drawing, coords);
   }
   if (k === 'vertical') {
     const d = Math.abs(cursor.x - p1.x);
-    return d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'p1', distance: d } : null;
+    return d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'body', distance: d } : hitTestDrawingBadge(cursor, drawing, coords);
   }
   if (k === 'cross-line') {
+    if (distanceBetween(cursor, p1) <= HANDLE_HIT_PX) return { drawingId: drawing.id, handle: 'p1', distance: 0 };
     const d = Math.min(Math.abs(cursor.x - p1.x), Math.abs(cursor.y - p1.y));
-    return d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'p1', distance: d } : null;
+    return d <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'body', distance: d } : hitTestDrawingBadge(cursor, drawing, coords);
   }
   if (k === 'text') return hitTestTextBox(cursor, drawing, p1, 'body', 'Text');
   if (k === 'emoji') return hitTestEmojiDrawing(cursor, drawing, p1);
@@ -132,13 +134,13 @@ export function hitTestDrawing(
     for (let i = 1; i < coords.path.length; i++) min = Math.min(min, distanceToSegment(cursor, coords.path[i - 1], coords.path[i]));
     return min <= (k === 'highlighter' ? 11 : LINE_HIT_PX) ? { drawingId: drawing.id, handle: 'body', distance: min } : null;
   }
-  if (isArrowOrShapeKind(k)) return hitTestArrowOrShape(cursor, drawing, coords, HANDLE_HIT_PX, LINE_HIT_PX);
+  if (isArrowOrShapeKind(k)) return hitTestArrowOrShape(cursor, drawing, coords, HANDLE_HIT_PX, LINE_HIT_PX) ?? hitTestDrawingBadge(cursor, drawing, coords);
   if (isFibOrGannKind(k)) return hitTestFibOrGann(cursor, drawing, coords, HANDLE_HIT_PX, LINE_HIT_PX);
   if (isForecastOrVolumeKind(k)) return hitTestForecastOrVolume(cursor, drawing, coords, HANDLE_HIT_PX, LINE_HIT_PX);
   if (!p2) return null;
 
   if (isBoxDrawingKind(k)) {
-    return hitTestBoxDrawing(cursor, drawing.id, p1, p2, canvasWidth, drawing.extendRight, HANDLE_HIT_PX, 5);
+    return hitTestBoxDrawing(cursor, drawing.id, p1, p2, canvasWidth, drawing.extendRight, HANDLE_HIT_PX, 5) ?? hitTestDrawingBadge(cursor, drawing, coords);
   }
 
   if (distanceBetween(cursor, p1) <= HANDLE_HIT_PX) return { drawingId: drawing.id, handle: 'p1', distance: distanceBetween(cursor, p1) };
@@ -182,7 +184,7 @@ export function hitTestDrawing(
       if (boxHit) return boxHit;
     }
     const dist = distanceToSegment(cursor, start, end);
-    return dist <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'body', distance: dist } : null;
+    return dist <= LINE_HIT_PX ? { drawingId: drawing.id, handle: 'body', distance: dist } : hitTestDrawingBadge(cursor, drawing, coords);
   }
 
   const rawMinX = Math.min(p1.x, p2.x);
