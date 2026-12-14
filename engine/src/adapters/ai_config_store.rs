@@ -17,7 +17,7 @@ pub fn load_ai_config(app_dir: &Path) -> AiChatConfig {
     let mut cfg = serde_json::from_str::<AiChatConfig>(&text).unwrap_or_default();
     cfg.model = migrate_retired_model(cfg.provider, &cfg.model);
     cfg.temperature = cfg.temperature.clamp(0.0, 2.0);
-    cfg.max_tokens = cfg.max_tokens.clamp(128, 16_384);
+    cfg.max_tokens = if cfg.max_tokens == 0 { 0 } else { cfg.max_tokens.clamp(256, 131_072) };
     cfg
 }
 
@@ -29,7 +29,7 @@ pub fn save_ai_config(app_dir: &Path, mut cfg: AiChatConfig) -> Result<AiChatCon
     cfg.custom_base_url = cfg.custom_base_url.trim().to_string();
     cfg.custom_instructions = cfg.custom_instructions.chars().take(2000).collect();
     cfg.temperature = cfg.temperature.clamp(0.0, 2.0);
-    cfg.max_tokens = cfg.max_tokens.clamp(128, 16_384);
+    cfg.max_tokens = if cfg.max_tokens == 0 { 0 } else { cfg.max_tokens.clamp(256, 131_072) };
     let _ = resolve_effective_base_url(&cfg)?;
 
     let _ = std::fs::create_dir_all(app_dir);

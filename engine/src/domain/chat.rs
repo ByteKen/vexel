@@ -111,7 +111,7 @@ pub struct AiChatConfig {
 }
 
 fn default_temp() -> f32 { 0.3 }
-fn default_max_tokens() -> u32 { 4096 }
+fn default_max_tokens() -> u32 { 0 }
 fn default_true() -> bool { true }
 
 impl Default for AiChatConfig {
@@ -168,6 +168,10 @@ pub struct ChatSendRequest {
     pub replay_active: bool,
     #[serde(default)]
     pub chart_context: Option<String>,
+    #[serde(default)]
+    pub chart_tz_offset_min: Option<i32>,
+    #[serde(default)]
+    pub chart_tz_label: Option<String>,
 }
 
 #[derive(Debug, Clone)]

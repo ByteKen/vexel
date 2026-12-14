@@ -12,6 +12,13 @@ const REASONING_OPTIONS: ReadonlyArray<{ id: ReasoningEffort; label: string; hin
   { id: 'high', label: 'High', hint: 'Deep multi-step reasoning for complex setups & Pine scripts' },
 ];
 
+const PLAYBOOK_RULE_CHIPS = [
+  'Minimum 1:2 R:R required',
+  'Skip setups 15m before high-impact USD news',
+  'Only trade in the direction of the 1H trend',
+  'Max 1% account risk per setup',
+] as const;
+
 interface AiChatModelSectionProps {
   config: AiChatConfig;
   activePreset: ProviderPreset | undefined;
@@ -113,16 +120,42 @@ export function AiChatModelSection({
         </button>
       </div>
 
-      <label className="flex flex-col gap-1 text-[10px] text-ink-muted">
-        <span>Custom Analyst Instructions (optional)</span>
+      <div className="flex flex-col gap-1.5 text-[10px] text-ink-muted">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-medium text-ink-secondary">My Trading Playbook (AI checks every setup against these rules)</span>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {PLAYBOOK_RULE_CHIPS.map((rule) => {
+            const added = config.customInstructions.toLowerCase().includes(rule.toLowerCase());
+            return (
+              <button
+                key={rule}
+                type="button"
+                onClick={() => {
+                  if (added) return;
+                  const cur = config.customInstructions.trim();
+                  onUpdate({ customInstructions: cur ? `${cur}\n- ${rule}` : `- ${rule}` });
+                }}
+                className={cn(
+                  'rounded-[3px] border px-1.5 py-0.5 text-[9.5px] transition-colors cursor-pointer',
+                  added
+                    ? 'border-bull/45 bg-bull/10 text-bull-bright'
+                    : 'border-line bg-surface text-ink-muted hover:border-line-focus hover:text-ink',
+                )}
+              >
+                {added ? '✓ ' : '+ '}{rule}
+              </button>
+            );
+          })}
+        </div>
         <textarea
-          rows={2}
+          rows={3}
           value={config.customInstructions}
           onChange={(e) => onUpdate({ customInstructions: e.target.value })}
-          placeholder="e.g. Focus on London/NY session sweeps, minimum 1:2 R:R, and concise bullet answers…"
+          placeholder="e.g. - Trade Gold 10:30-12:00 killzone\n- Minimum 1:2 R:R\n- Wait for liquidity sweep before entry"
           className="resize-none rounded-[4px] border border-line bg-surface px-2 py-1.5 text-[10.5px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
         />
-      </label>
+      </div>
 
       <div className="pt-0.5">
         <button
@@ -152,15 +185,35 @@ export function AiChatModelSection({
                     className="h-[24px] accent-white cursor-pointer"
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[10px] text-ink-muted">
-                  <span>Max Reply Length (Tokens)</span>
+                <div className="flex flex-col gap-1 text-[10px] text-ink-muted">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Max Reply Length</span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdate({ maxTokens: config.maxTokens === 0 ? 4096 : 0 })}
+                      className={cn(
+                        'rounded-[2px] border px-1.5 py-0.25 font-num text-[9px] cursor-pointer',
+                        config.maxTokens === 0
+                          ? 'border-bull/45 bg-bull/12 text-bull-bright font-medium'
+                          : 'border-line text-ink-muted hover:text-ink',
+                      )}
+                    >
+                      {config.maxTokens === 0 ? 'Auto (No Limit)' : 'Set Unlimited'}
+                    </button>
+                  </div>
                   <input
-                    type="number" min={256} max={16384} step={256}
-                    value={config.maxTokens}
-                    onChange={(e) => onUpdate({ maxTokens: Math.max(256, Number(e.target.value) || 4096) })}
-                    className="h-[26px] rounded-[4px] border border-line bg-surface px-2 font-num text-[11px] text-ink outline-none focus:border-line-focus"
+                    type="number" min={256} max={131072} step={256}
+                    value={config.maxTokens === 0 ? '' : config.maxTokens}
+                    placeholder="Auto (Model Max)"
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      if (!raw) { onUpdate({ maxTokens: 0 }); return; }
+                      const n = Number(raw);
+                      if (Number.isFinite(n)) onUpdate({ maxTokens: Math.max(256, Math.min(131072, Math.round(n))) });
+                    }}
+                    className="h-[26px] rounded-[4px] border border-line bg-surface px-2 font-num text-[11px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
                   />
-                </label>
+                </div>
               </div>
             </motion.div>
           )}

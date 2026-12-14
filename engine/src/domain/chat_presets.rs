@@ -21,12 +21,21 @@ impl ReasoningEffort {
         }
     }
 
-    pub fn effective_max_tokens(self, configured: u32) -> u32 {
-        match self {
+    /// Returns `None` when `configured == 0` (Auto / No Limit — let the provider use model max).
+    pub fn effective_max_tokens(self, configured: u32) -> Option<u32> {
+        if configured == 0 {
+            return None;
+        }
+        Some(match self {
             Self::High => configured.max(8192),
             Self::Medium => configured.max(4096),
             Self::Low | Self::Auto => configured,
-        }
+        })
+    }
+
+    /// Anthropic's Messages API requires an explicit numeric `max_tokens`; `0` maps to a generous 16k ceiling.
+    pub fn effective_anthropic_max_tokens(self, configured: u32) -> u32 {
+        self.effective_max_tokens(configured).unwrap_or(16_384)
     }
 }
 
