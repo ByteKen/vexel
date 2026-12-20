@@ -1,4 +1,5 @@
 import { Keyboard } from 'lucide-react';
+import { SettingsSection } from './settings-primitives';
 
 interface ShortcutGroup {
   title: string;
@@ -11,6 +12,9 @@ const GROUPS: ShortcutGroup[] = [
     items: [
       { keys: ['Ctrl', 'K'], action: 'Open Command Palette (search symbols, timeframes, commands)' },
       { keys: ['Ctrl', ','], action: 'Open Workspace Settings modal' },
+      { keys: ['Ctrl', 'B'], action: 'Toggle right sidebar drawer (Agent / Trading / Watchlist)' },
+      { keys: ['Ctrl', 'J'], action: 'Open Trade Journal modal' },
+      { keys: ['Q'], action: 'Open Radial Favorites drawing dial (hold or tap to pin)' },
       { keys: ['Ctrl', '+ / - / 0'], action: 'Zoom UI scale up, down, or reset to 100%' },
       { keys: ['Shift', 'B'], action: 'Instant Market BUY (respects risk guards)' },
       { keys: ['Shift', 'S'], action: 'Instant Market SELL (respects risk guards)' },
@@ -51,22 +55,23 @@ const GROUPS: ShortcutGroup[] = [
 
 export function ShortcutsTabView() {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3.5">
       {GROUPS.map((group) => (
-        <section key={group.title} className="rounded-[6px] border border-line bg-surface-deep">
-          <div className="flex items-center gap-1.5 border-b border-line px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
-            <Keyboard className="h-3.5 w-3.5 text-ink" />
-            {group.title}
-          </div>
+        <SettingsSection
+          key={group.title}
+          title={group.title}
+          icon={<Keyboard className="h-3.5 w-3.5 text-ink" />}
+          padded={false}
+        >
           <div className="divide-y divide-line-muted">
             {group.items.map((row) => (
-              <div key={row.action} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 text-[11px]">
+              <div key={row.action} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px]">
                 <span className="text-ink-secondary">{row.action}</span>
                 <div className="flex items-center gap-1">
                   {row.keys.map((k) => (
                     <kbd
                       key={k}
-                      className="rounded-[3px] border border-line bg-surface px-1.5 py-0.5 font-num text-[9.5px] font-medium text-ink"
+                      className="rounded-[3px] border border-line bg-surface px-1.5 py-0.5 font-num text-[10px] font-medium text-ink"
                     >
                       {k}
                     </kbd>
@@ -75,7 +80,7 @@ export function ShortcutsTabView() {
               </div>
             ))}
           </div>
-        </section>
+        </SettingsSection>
       ))}
     </div>
   );

@@ -14,7 +14,7 @@
   /* Crisp Neutral Hairline Borders */
   --border-subtle: #242424;
   --border-muted: #191919;
-  --border-focus: #525252;
+  --border-focus: #6a6a72;
 
   /* Monochrome White & Silver Accents (zero eye-strain tint) */
   --accent-primary: #ffffff;
@@ -46,10 +46,10 @@
   --cta-sell-tint: rgba(242, 54, 69, 0.1);
   --cta-sell-border: #f23645;
 
-  /* Pure Neutral Typography Hierarchy */
+  /* Pure Neutral Typography Hierarchy (WCAG AA >= 4.5:1 on surface/surface-deep/elevated) */
   --text-primary: #f0f0f0;
-  --text-secondary: #9a9a9a;
-  --text-muted: #5c5c5c;
+  --text-secondary: #a2a2aa;
+  --text-muted: #808088;
   --watermark-color: rgba(255, 255, 255, 0.075);
 
   /* Status & Telemetry */

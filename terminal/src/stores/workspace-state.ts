@@ -14,7 +14,7 @@ import { useReplayStore } from './replay-state';
 import { checkPreTradeChecklistGuard, resetChecklistAfterOrder } from './trade-checklist-state';
 import {
   applyClosePosition, applyConfirmedClosePositions, computeCloseLots, computeTodayRealizedPnl,
-  mergeMt5Deals, utcClock, utcIsoTimestamp,
+  mergeLivePositions, mergeMt5Deals, utcClock, utcIsoTimestamp,
 } from './workspace-actions-utils';
 import type { GhostOrderLine, JournalEntry, TradeHistoryRecord } from '@/lib/drawings/drawing.types';
 import type {
@@ -32,8 +32,8 @@ interface WorkspaceStore {
   symbol: SymbolCode; timeframe: Timeframe; rightDockTab: RightDockTab; rightDockOpen: boolean; rightDockWidth: number;
   blotterTab: BlotterTab; blotterOpen: boolean; blotterHeight: number; activeTool: DrawingToolId;
   magnetSnap: boolean; drawingsLocked: boolean; drawingsVisible: boolean; chartPanMode: ChartPanMode; resetChartViewSeq: number;
-  showEma: boolean; showVwap: boolean; showVolume: boolean; agentOverlayOn: boolean; ghostSetupVisible: boolean;
-  connectModalOpen: boolean; commandPaletteOpen: boolean; historyModalOpen: boolean; settingsModalOpen: boolean; settingsModalTab: SettingsModalTab; ticketPreset: TicketPreset | null;
+  showEma: boolean; showVwap: boolean; showVolume: boolean; ghostSetupVisible: boolean;
+  connectModalOpen: boolean; commandPaletteOpen: boolean; historyModalOpen: boolean; newsModalOpen: boolean; scriptModalOpen: boolean; settingsModalOpen: boolean; settingsModalTab: SettingsModalTab; ticketPreset: TicketPreset | null;
   balance: number; equity: number | null; realizedDayPnl: number; maxDailyDrawdownPct: number;
   riskGuards: RiskGuardConfig; guardError: string | null; orderNotice: string | null;
   positions: Position[]; pendingOrders: PendingOrder[]; ghostOrders: GhostOrderLine[]; closingPositionIds: string[];
@@ -45,10 +45,9 @@ interface WorkspaceStore {
   setRightDockTab: (tab: RightDockTab) => void; toggleRightDock: () => void; setRightDockWidth: (width: number) => void; setBlotterTab: (tab: BlotterTab) => void;
   toggleBlotter: () => void; setBlotterHeight: (height: number) => void; setActiveTool: (tool: DrawingToolId) => void;
   toggleMagnet: () => void; toggleDrawingsLocked: () => void; toggleDrawingsVisible: () => void;
-  toggleEma: () => void; toggleVwap: () => void; toggleVolume: () => void;
-  toggleAgentOverlay: () => void; toggleGhostSetup: () => void;
+  toggleEma: () => void; toggleVwap: () => void; toggleVolume: () => void; toggleGhostSetup: () => void;
   setChartPanMode: (mode: ChartPanMode) => void; toggleChartPanMode: () => void; requestChartViewReset: () => void;
-  setConnectModalOpen: (open: boolean) => void; setCommandPaletteOpen: (open: boolean) => void; setHistoryModalOpen: (open: boolean) => void; openSettingsModal: (tab?: SettingsModalTab) => void; closeSettingsModal: () => void;
+  setConnectModalOpen: (open: boolean) => void; setCommandPaletteOpen: (open: boolean) => void; setHistoryModalOpen: (open: boolean) => void; setNewsModalOpen: (open: boolean) => void; setScriptModalOpen: (open: boolean) => void; openSettingsModal: (tab?: SettingsModalTab) => void; closeSettingsModal: () => void;
   loadTicketPreset: (preset: TicketPreset) => void; clearTicketPreset: () => void; clearGuardError: () => void; clearOrderNotice: () => void;
   toggleContextChip: (id: string) => void; saveMt5Profile: (profile: Mt5AccountProfile) => void;
   updateRiskGuards: (guards: RiskGuardConfig) => void; setBridgeTelemetry: (status: BridgeStatus) => void;
@@ -71,8 +70,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   magnetSnap: SAVED_PREFS.magnetSnap ?? true, drawingsLocked: SAVED_PREFS.drawingsLocked ?? false,
   drawingsVisible: SAVED_PREFS.drawingsVisible ?? true, chartPanMode: SAVED_PREFS.chartPanMode ?? 'fixed', resetChartViewSeq: 0,
   showEma: SAVED_PREFS.showEma ?? true, showVwap: SAVED_PREFS.showVwap ?? false, showVolume: SAVED_PREFS.showVolume ?? true,
-  agentOverlayOn: false, ghostSetupVisible: SAVED_PREFS.ghostSetupVisible ?? true,
-  connectModalOpen: false, commandPaletteOpen: false, historyModalOpen: false, settingsModalOpen: false, settingsModalTab: 'appearance', ticketPreset: null,
+  ghostSetupVisible: SAVED_PREFS.ghostSetupVisible ?? true,
+  connectModalOpen: false, commandPaletteOpen: false, historyModalOpen: false, newsModalOpen: false, scriptModalOpen: false, settingsModalOpen: false, settingsModalTab: 'appearance', ticketPreset: null,
   balance: 0, equity: null, realizedDayPnl: 0, maxDailyDrawdownPct: 3.0,
   riskGuards: INITIAL_RISK_GUARDS, guardError: null, orderNotice: null,
   positions: INITIAL_POSITIONS, pendingOrders: INITIAL_PENDING_ORDERS, ghostOrders: [], closingPositionIds: [],
@@ -89,13 +88,12 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   setActiveTool: (activeTool) => set({ activeTool }), toggleMagnet: () => set((s) => ({ magnetSnap: !s.magnetSnap })),
   toggleDrawingsLocked: () => set((s) => ({ drawingsLocked: !s.drawingsLocked })), toggleDrawingsVisible: () => set((s) => ({ drawingsVisible: !s.drawingsVisible })),
   toggleEma: () => set((s) => ({ showEma: !s.showEma })), toggleVwap: () => set((s) => ({ showVwap: !s.showVwap })),
-  toggleVolume: () => set((s) => ({ showVolume: !s.showVolume })), toggleAgentOverlay: () => set((s) => ({ agentOverlayOn: !s.agentOverlayOn })),
-  toggleGhostSetup: () => set((s) => ({ ghostSetupVisible: !s.ghostSetupVisible })),
+  toggleVolume: () => set((s) => ({ showVolume: !s.showVolume })), toggleGhostSetup: () => set((s) => ({ ghostSetupVisible: !s.ghostSetupVisible })),
   setChartPanMode: (chartPanMode) => set((s) => (s.chartPanMode === chartPanMode ? s : { chartPanMode })),
   toggleChartPanMode: () => set((s) => ({ chartPanMode: s.chartPanMode === 'free' ? 'fixed' : 'free' })),
   requestChartViewReset: () => set((s) => ({ resetChartViewSeq: s.resetChartViewSeq + 1 })),
   setConnectModalOpen: (connectModalOpen) => set({ connectModalOpen }), setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
-  setHistoryModalOpen: (historyModalOpen) => set({ historyModalOpen }),
+  setHistoryModalOpen: (historyModalOpen) => set({ historyModalOpen }), setNewsModalOpen: (newsModalOpen) => set({ newsModalOpen }), setScriptModalOpen: (scriptModalOpen) => set({ scriptModalOpen }),
   openSettingsModal: (tab) => set((s) => ({ settingsModalOpen: true, settingsModalTab: tab ?? s.settingsModalTab })), closeSettingsModal: () => set({ settingsModalOpen: false }),
   loadTicketPreset: (ticketPreset) => set({ ticketPreset, symbol: ticketPreset.symbol, rightDockTab: 'trade', rightDockOpen: true }), clearTicketPreset: () => set({ ticketPreset: null }),
   clearGuardError: () => set({ guardError: null }), clearOrderNotice: () => set({ orderNotice: null }),
@@ -104,7 +102,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   setBridgeTelemetry: (bridge) =>
     set((s) => (bridge.connected ? { bridge } : { bridge, closingPositionIds: [], positions: s.bridge.connected ? [] : s.positions, pendingOrders: s.bridge.connected ? [] : s.pendingOrders })),
   syncLiveAccount: (balance, equity) => set({ balance, equity: equity ?? balance }),
-  syncLivePositions: (positions) => set({ positions }), syncLiveOrders: (pendingOrders) => set({ pendingOrders }),
+  syncLivePositions: (positions) => set((s) => ({ positions: mergeLivePositions(s.positions, positions) })), syncLiveOrders: (pendingOrders) => set({ pendingOrders }),
   syncLiveDeals: (deals) => set((s) => { const m = mergeMt5Deals(s.history, deals); return { history: m, historySyncing: false, realizedDayPnl: computeTodayRealizedPnl(m) }; }),
   requestMt5DealsSync: async (days = 90) => {
     if (!mt5Client.isNative() || !get().bridge.connected) return;

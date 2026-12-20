@@ -11,8 +11,8 @@ import type {
 const PREFS_KEY = 'vexel.chart.prefs.v1';
 const VIEWPORTS_KEY = 'vexel.chart.viewports.v1';
 const MAX_VIEWPORTS = 48;
-const VALID_RIGHT_TABS: ReadonlySet<string> = new Set(['trade', 'watchlist', 'agent']);
-const VALID_BLOTTER_TABS: ReadonlySet<string> = new Set(['positions', 'pending', 'history', 'journal', 'economic', 'script', 'backtest', 'mt5-log']);
+const VALID_RIGHT_TABS: ReadonlySet<string> = new Set(['trade', 'watchlist', 'objects', 'agent']);
+const VALID_BLOTTER_TABS: ReadonlySet<string> = new Set(['positions', 'pending', 'backtest', 'mt5-log']);
 
 export interface ChartViewportState {
   v?: number;
@@ -30,7 +30,6 @@ export interface PersistedWorkspacePrefs {
   showEma: boolean;
   showVwap: boolean;
   showVolume: boolean;
-  agentOverlayOn: boolean;
   ghostSetupVisible: boolean;
   magnetSnap: boolean;
   drawingsLocked: boolean;
@@ -57,7 +56,6 @@ export function sanitizeWorkspacePrefs(raw: unknown): Partial<PersistedWorkspace
   if (typeof obj.showEma === 'boolean') out.showEma = obj.showEma;
   if (typeof obj.showVwap === 'boolean') out.showVwap = obj.showVwap;
   if (typeof obj.showVolume === 'boolean') out.showVolume = obj.showVolume;
-  if (typeof obj.agentOverlayOn === 'boolean') out.agentOverlayOn = obj.agentOverlayOn;
   if (typeof obj.ghostSetupVisible === 'boolean') out.ghostSetupVisible = obj.ghostSetupVisible;
   if (typeof obj.magnetSnap === 'boolean') out.magnetSnap = obj.magnetSnap;
   if (typeof obj.drawingsLocked === 'boolean') out.drawingsLocked = obj.drawingsLocked;

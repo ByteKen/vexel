@@ -138,6 +138,10 @@ export function buildChartOptions(
       barSpacing: 8,
       tickMarkFormatter: timeFmt.timeScale?.tickMarkFormatter,
     },
+    kineticScroll: {
+      touch: true,
+      mouse: false,
+    },
     width,
     height,
   };

@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SETTINGS_FOCUS_RING, SettingsSegmentedControl } from './settings-primitives';
 
 export function ColorSwatch({
   value,
@@ -16,7 +17,7 @@ export function ColorSwatch({
     <label
       title={`${label} (${value})`}
       className={cn(
-        'relative flex h-[26px] w-[26px] shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-line-focus/80 bg-surface p-[2px] transition-opacity',
+        'relative flex h-[28px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-line-focus/80 bg-surface p-[2px] transition-opacity focus-within:ring-1 focus-within:ring-white/65 focus-within:ring-offset-1 focus-within:ring-offset-surface',
         disabled ? 'opacity-35 pointer-events-none' : 'cursor-pointer hover:border-white/75',
       )}
     >
@@ -48,7 +49,10 @@ export function CheckOption({
       role="checkbox"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex items-center gap-2 text-left text-[11.5px] text-ink transition-colors hover:text-white cursor-pointer"
+      className={cn(
+        'inline-flex min-h-[26px] items-center gap-2 rounded-[4px] pr-1 text-left text-[11.5px] text-ink transition-colors hover:text-white cursor-pointer',
+        SETTINGS_FOCUS_RING,
+      )}
     >
       <span
         className={cn(
@@ -65,7 +69,7 @@ export function CheckOption({
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-2 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
+    <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-ink-secondary">
       {children}
     </div>
   );
@@ -74,27 +78,20 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
 export function SegmentedPills<T extends string>({
   value,
   options,
+  ariaLabel,
   onChange,
 }: {
   value: T;
   options: { id: T; label: string }[];
+  ariaLabel: string;
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="flex rounded-[4px] border border-line bg-surface p-0.5 text-[10px]">
-      {options.map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          onClick={() => onChange(opt.id)}
-          className={cn(
-            'rounded-[3px] px-2 py-0.5 font-medium transition-colors cursor-pointer',
-            value === opt.id ? 'bg-white text-black' : 'text-ink-secondary hover:text-ink',
-          )}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
+    <SettingsSegmentedControl
+      value={value}
+      options={options}
+      ariaLabel={ariaLabel}
+      onChange={onChange}
+    />
   );
 }

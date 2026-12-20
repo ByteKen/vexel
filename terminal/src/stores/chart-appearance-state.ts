@@ -24,6 +24,7 @@ export interface ChartAppearanceConfig {
   bullWick: string;
   bearWick: string;
   showPriceLine: boolean;
+  showPositionZones: boolean;
 
   // Canvas & Scales
   bgType: ChartBgType;
@@ -64,6 +65,7 @@ export const DEFAULT_CHART_APPEARANCE: ChartAppearanceConfig = {
   bullWick: '#089981',
   bearWick: '#f23645',
   showPriceLine: true,
+  showPositionZones: true,
 
   bgType: 'gradient',
   bgTop: '#202020',

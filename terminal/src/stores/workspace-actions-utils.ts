@@ -32,6 +32,17 @@ export function utcIsoTimestamp(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+export function mergeLivePositions(prev: readonly Position[], incoming: Position[]): Position[] {
+  if (prev.length === 0) return incoming;
+  const prevById = new Map(prev.map((p) => [p.id, p]));
+  return incoming.map((p) => {
+    const old = prevById.get(p.id);
+    return old && old.openedAtUtc.includes('T') && !p.openedAtUtc.includes('T')
+      ? { ...p, openedAtUtc: old.openedAtUtc }
+      : p;
+  });
+}
+
 export function mergeMt5Deals(
   existing: TradeHistoryRecord[],
   incoming: TradeHistoryRecord[],

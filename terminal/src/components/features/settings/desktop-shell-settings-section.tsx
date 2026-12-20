@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Monitor } from 'lucide-react';
 import { extractErrorMessage, isTauriRuntime, mt5Client } from '@/lib/bridge/mt5-client';
-import { detectDesktopOs } from '@/lib/platform';
-import { useWorkspaceStore } from '@/stores/workspace-state';
 import {
   loadAutoBootMt5,
   loadCloseToTray,
@@ -16,7 +14,14 @@ import {
   subscribeUiScale,
   UI_SCALE_PRESETS,
 } from '@/lib/persistence/ui-scale-storage';
+import { detectDesktopOs } from '@/lib/platform';
 import { cn } from '@/lib/utils';
+import { useWorkspaceStore } from '@/stores/workspace-state';
+import {
+  SETTINGS_FOCUS_RING,
+  SettingsSection,
+  SettingsSegmentedControl,
+} from './settings-primitives';
 
 interface DesktopShellSettingsSectionProps {
   onFlash: (msg: string) => void;
@@ -63,46 +68,38 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
     onFlash(`Interface scale set to ${formatUiScalePct(applied)}`);
   };
 
-  const isCustomScale = !UI_SCALE_PRESETS.some((p) => Math.round(p * 100) === Math.round(uiScale * 100));
+  const currentScaleKey = String(Math.round(uiScale * 100));
+  const scaleOptions = UI_SCALE_PRESETS.map((preset) => ({
+    id: String(Math.round(preset * 100)),
+    label: formatUiScalePct(preset),
+  }));
+  const isCustomScale = !scaleOptions.some((o) => o.id === currentScaleKey);
 
   return (
-    <section className="rounded-[6px] border border-line bg-surface-deep">
-      <div className="flex items-center gap-1.5 border-b border-line px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
-        <Monitor className="h-3.5 w-3.5 text-ink" />
-        Desktop Shell
-      </div>
+    <SettingsSection title="Desktop Shell" icon={<Monitor className="h-3.5 w-3.5 text-ink" />} padded={false}>
       <div className="divide-y divide-line-muted">
         <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-[11.5px] font-medium text-ink">Interface Scale</div>
-            <div className="text-[10px] text-ink-muted">
+            <div className="mt-0.5 text-[10.5px] leading-snug text-ink-muted">
               Shortcut: <span className="font-num text-ink-secondary">Ctrl + / - / 0</span>
               {!isTauriRuntime() ? ' (browser zoom active outside desktop app)' : ''}
             </div>
           </div>
-          <div className="flex items-center gap-0.5 rounded-[4px] border border-line bg-surface p-0.5 font-num text-[10px]">
-            {UI_SCALE_PRESETS.map((preset) => {
-              const active = Math.round(uiScale * 100) === Math.round(preset * 100);
-              return (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => handleScale(preset)}
-                  className={cn(
-                    'rounded-[3px] px-2 py-1 font-medium transition-colors cursor-pointer',
-                    active ? 'bg-white text-black' : 'text-ink-secondary hover:text-ink',
-                  )}
-                >
-                  {formatUiScalePct(preset)}
-                </button>
-              );
-            })}
-            {isCustomScale && (
-              <span className="rounded-[3px] bg-white/15 px-2 py-1 font-medium text-ink">
-                {formatUiScalePct(uiScale)}
-              </span>
-            )}
-          </div>
+          <SettingsSegmentedControl
+            ariaLabel="Interface scale"
+            mono
+            value={currentScaleKey}
+            options={scaleOptions}
+            onChange={(key) => handleScale(Number(key) / 100)}
+            trailing={
+              isCustomScale ? (
+                <span className="inline-flex min-h-[24px] items-center rounded-[3px] bg-white/15 px-2 py-0.5 font-medium text-ink">
+                  {formatUiScalePct(uiScale)}
+                </span>
+              ) : null
+            }
+          />
         </div>
 
         <ShellToggleRow
@@ -135,7 +132,7 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
           onChange={() => void handleAutostart()}
         />
       </div>
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -144,28 +141,40 @@ function ShellToggleRow({
 }: {
   label: string; detail: string; checked: boolean; onChange: () => void;
 }) {
+  const labelId = useId();
+  const detailId = useId();
+
   return (
     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-      <div className="min-w-0">
-        <div className="text-[11.5px] font-medium text-ink">{label}</div>
-        <div className="truncate text-[10px] text-ink-muted">{detail}</div>
+      <div className="min-w-0 flex-1">
+        <div id={labelId} className="text-[11.5px] font-medium text-ink">{label}</div>
+        <div id={detailId} className="mt-0.5 text-[10.5px] leading-snug text-ink-muted">{detail}</div>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-labelledby={labelId}
+        aria-describedby={detailId}
         onClick={onChange}
         className={cn(
-          'relative h-[18px] w-[32px] shrink-0 rounded-full transition-colors cursor-pointer',
-          checked ? 'bg-white' : 'bg-[#2a2a2a]',
+          'inline-flex h-[28px] w-[38px] shrink-0 items-center justify-center rounded-full cursor-pointer',
+          SETTINGS_FOCUS_RING,
         )}
       >
         <span
           className={cn(
-            'absolute top-[2px] h-[14px] w-[14px] rounded-full transition-all',
-            checked ? 'left-[16px] bg-black' : 'left-[2px] bg-[#8e8e8e]',
+            'relative flex h-[20px] w-[36px] items-center rounded-full border p-[2px] transition-colors',
+            checked ? 'border-white bg-white' : 'border-line-focus bg-active',
           )}
-        />
+        >
+          <span
+            className={cn(
+              'h-[14px] w-[14px] rounded-full transition-transform duration-150',
+              checked ? 'translate-x-[16px] bg-black' : 'translate-x-0 bg-ink-secondary',
+            )}
+          />
+        </span>
       </button>
     </div>
   );

@@ -6,7 +6,6 @@ import { tradesToCsv } from '@/lib/backtest/backtest-metrics';
 import { parseCsvOhlcv } from '@/lib/backtest/csv-ohlcv-parser';
 import { isStrategyCode } from '@/lib/backtest/strategy-backtest-runner';
 import { useBacktestStore } from '@/stores/backtest-state';
-import { useReplayStore } from '@/stores/replay-state';
 import { useScriptStore } from '@/stores/script-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { BacktestErrorState, BacktestIdleState } from './backtest-empty-state';
@@ -20,7 +19,7 @@ export function StrategyTesterView() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const connected = useWorkspaceStore((s) => s.bridge.connected);
-  const setBlotterTab = useWorkspaceStore((s) => s.setBlotterTab);
+  const setScriptModalOpen = useWorkspaceStore((s) => s.setScriptModalOpen);
 
   const scripts = useScriptStore((s) => s.scripts);
   const selectScript = useScriptStore((s) => s.selectScript);
@@ -142,13 +141,6 @@ export function StrategyTesterView() {
     URL.revokeObjectURL(url);
   };
 
-  const handleLaunchReplay = () => {
-    if (activeBars.length < 2) return;
-    if (activeScript && !activeScript.enabled) setScriptEnabled(activeScript.id, true);
-    const label = dataSource === 'csv' && csvDataset ? `CSV: ${csvDataset.name}` : 'MT5';
-    useReplayStore.getState().startReplayAt(Math.max(1, Math.floor(activeBars.length * 0.45)), activeBars, symbol, timeframe, label);
-  };
-
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#080808]">
       <input ref={fileRef} type="file" accept=".csv,.tsv,.txt" className="hidden" onChange={(e) => void handleCsvUpload(e)} />
@@ -171,12 +163,11 @@ export function StrategyTesterView() {
         onChartVisible={Boolean(activeScript?.enabled)}
         justRanMs={justRanMs}
         onSelectScript={handleSelectScript}
-        onEditScript={(id) => { selectScript(id); setBlotterTab('script'); }}
+        onEditScript={(id) => { selectScript(id); setScriptModalOpen(true); }}
         onSelectSubTab={setSubTab}
         onLoadMore={() => void loadMoreHistory(symbol, timeframe, Math.min(20_000, liveBars.length + 5_000))}
         onImportCsvClick={() => fileRef.current?.click()}
         onClearCsv={clearCsvDataset}
-        onLaunchReplay={handleLaunchReplay}
         onExportCsv={handleExportCsv}
         onToggleChartOverlay={() => activeScript && setScriptEnabled(activeScript.id, !activeScript.enabled)}
         onRun={handleRun}
@@ -209,7 +200,7 @@ export function StrategyTesterView() {
           <BacktestErrorState
             message={report.error}
             onImportCsv={() => fileRef.current?.click()}
-            onOpenScriptEditor={() => setBlotterTab('script')}
+            onOpenScriptEditor={() => setScriptModalOpen(true)}
           />
         ) : subTab === 'overview' ? (
           <BacktestOverviewView report={report} />

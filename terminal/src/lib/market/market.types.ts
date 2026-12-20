@@ -13,9 +13,9 @@ export type OrderType = 'MARKET' | 'LIMIT' | 'STOP';
 
 export type SettingsModalTab = 'appearance' | 'workspace' | 'ai' | 'mcp' | 'shortcuts' | 'about';
 
-export type RightDockTab = 'trade' | 'watchlist' | 'agent';
+export type RightDockTab = 'trade' | 'watchlist' | 'objects' | 'agent';
 
-export type BlotterTab = 'positions' | 'pending' | 'history' | 'journal' | 'economic' | 'script' | 'backtest' | 'mt5-log';
+export type BlotterTab = 'positions' | 'pending' | 'backtest' | 'mt5-log';
 
 export type ChartPanMode = 'fixed' | 'free';
 

@@ -1,5 +1,5 @@
 import {
-  Check, Code2, Database, Download, Eye, EyeOff, Loader2, Play, RotateCw, Rewind, Upload, X,
+  Check, Code2, Database, Download, Eye, EyeOff, Loader2, Play, RotateCw, Upload, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Timeframe } from '@/lib/market/market.types';
@@ -30,7 +30,6 @@ interface BacktestToolbarProps {
   onLoadMore: () => void;
   onImportCsvClick: () => void;
   onClearCsv: () => void;
-  onLaunchReplay: () => void;
   onExportCsv: () => void;
   onToggleChartOverlay: () => void;
   onRun: () => void;
@@ -42,7 +41,7 @@ export function BacktestToolbar(props: BacktestToolbarProps) {
     scripts, activeScript, subTab, hasReport, tradeCount, barCount, dataSource, csvName,
     symbol, timeframe, connected, loadingHistory, historyProgress, canExport, onChartVisible,
     justRanMs, onSelectScript, onEditScript, onSelectSubTab, onLoadMore, onImportCsvClick,
-    onClearCsv, onLaunchReplay, onExportCsv, onToggleChartOverlay, onRun, onCloseBacktest,
+    onClearCsv, onExportCsv, onToggleChartOverlay, onRun, onCloseBacktest,
   } = props;
 
   return (
@@ -135,17 +134,6 @@ export function BacktestToolbar(props: BacktestToolbarProps) {
         >
           <Upload className="h-2.5 w-2.5" />
           <span className="hidden lg:inline">CSV</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={barCount < 2}
-          onClick={onLaunchReplay}
-          title="Watch this strategy execute candle-by-candle in Bar Replay"
-          className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-amber-500/45 bg-amber-500/10 px-1.5 text-[9.5px] font-medium text-amber-300 hover:bg-amber-500/20 disabled:opacity-40 cursor-pointer whitespace-nowrap"
-        >
-          <Rewind className="h-2.5 w-2.5" />
-          <span className="hidden md:inline">Replay</span>
         </button>
 
         {activeScript && (

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AiModelAvatar } from '@/components/features/agent/ai-model-avatar';
-import { formatAiModelDisplayName } from '@/lib/chat/ai-model-meta';
+import { formatAiModelDisplayName, sortModelsByBrandOrder } from '@/lib/chat/ai-model-meta';
 import { cn } from '@/lib/utils';
+import { SETTINGS_FOCUS_RING, SETTINGS_INPUT_CLASS } from './settings-primitives';
 import type { AiProviderId, ProviderPreset } from '@/lib/chat/chat.types';
 
 interface AiModelComboboxProps {
@@ -23,136 +24,192 @@ export function AiModelCombobox({
   onChangeModel,
   onRemoveCustomModel,
 }: AiModelComboboxProps) {
+  const reducedMotion = useReducedMotion();
+  const inputId = useId();
+  const listId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const comboRef = useRef<HTMLDivElement>(null);
 
+  const presetModels = useMemo(
+    () => sortModelsByBrandOrder(activePreset?.models ?? [], provider),
+    [activePreset?.models, provider],
+  );
+  const customModels = useMemo(
+    () => sortModelsByBrandOrder(savedCustomModels.filter((m) => !presetModels.includes(m)), provider),
+    [savedCustomModels, presetModels, provider],
+  );
+  const flatModels = useMemo(() => [...customModels, ...presetModels], [customModels, presetModels]);
+  const hasMenuItems = flatModels.length > 0;
+
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen) { setActiveIdx(-1); return; }
     const onDown = (e: MouseEvent) => {
       if (comboRef.current && !comboRef.current.contains(e.target as Node)) setMenuOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+    const onEscCapture = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setMenuOpen(false);
+      }
     };
     window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onEscCapture, true);
     return () => {
       window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onEscCapture, true);
     };
   }, [menuOpen]);
 
-  const presetModels = activePreset?.models ?? [];
-  const customModels = savedCustomModels.filter((m) => !presetModels.includes(m));
-  const hasMenuItems = customModels.length > 0 || presetModels.length > 0;
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!hasMenuItems) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!menuOpen) { setMenuOpen(true); setActiveIdx(0); return; }
+      setActiveIdx((i) => (i + 1) % flatModels.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!menuOpen) { setMenuOpen(true); setActiveIdx(flatModels.length - 1); return; }
+      setActiveIdx((i) => (i <= 0 ? flatModels.length - 1 : i - 1));
+    } else if (e.key === 'Enter' && menuOpen && activeIdx >= 0 && flatModels[activeIdx]) {
+      e.preventDefault();
+      onChangeModel(flatModels[activeIdx]);
+      setMenuOpen(false);
+    }
+  };
 
   return (
-    <div ref={comboRef} className="relative flex flex-col gap-1">
-      <div className="flex items-center justify-between text-[10px] text-ink-muted">
-        <span>Model (select preset or type any custom ID)</span>
-        <span className="font-num text-[9px] text-ink-muted">{activePreset?.label}</span>
+    <div ref={comboRef} className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2 text-[10.5px] text-ink-muted">
+        <label htmlFor={inputId}>Model (select preset or type any custom ID)</label>
+        <span className="font-num text-[10px] text-ink-muted">{activePreset?.label}</span>
       </div>
+
       <div className="relative flex items-center">
         <div className="pointer-events-none absolute left-2 flex items-center">
           <AiModelAvatar model={model} provider={provider} size="xs" bare />
         </div>
         <input
+          id={inputId}
           type="text"
-          aria-label="Model ID"
+          role="combobox"
+          aria-expanded={menuOpen && hasMenuItems}
+          aria-controls={listId}
+          aria-autocomplete="list"
           value={model}
           onFocus={() => setMenuOpen(true)}
+          onKeyDown={handleInputKeyDown}
           onChange={(e) => onChangeModel(e.target.value)}
           placeholder={activePreset?.defaultModel ?? 'Enter model ID…'}
-          className="h-[30px] w-full rounded-[4px] border border-line bg-surface pl-7 pr-8 font-num text-[11px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
+          className={cn(SETTINGS_INPUT_CLASS, 'w-full pl-7 pr-9 font-num')}
         />
         <button
           type="button"
           aria-label="Toggle model presets"
+          aria-expanded={menuOpen && hasMenuItems}
           onClick={() => setMenuOpen((v) => !v)}
-          className="absolute right-1 flex h-[22px] w-[22px] items-center justify-center rounded-[3px] text-ink-muted hover:bg-hover hover:text-ink cursor-pointer"
+          className={cn(
+            'absolute right-1 flex h-6 w-6 items-center justify-center rounded-[4px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink cursor-pointer',
+            SETTINGS_FOCUS_RING,
+          )}
         >
           <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', menuOpen && 'rotate-180')} />
         </button>
-      </div>
 
-      <AnimatePresence>
-        {menuOpen && hasMenuItems && (
-          <motion.div
-            initial={{ opacity: 0, y: -4, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.985 }}
-            transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute left-0 right-0 top-[52px] z-30 max-h-[220px] origin-top overflow-y-auto rounded-[5px] border border-line-focus bg-[#0d0d0d] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.9)]"
-          >
-            {customModels.length > 0 && (
-              <div className="mb-1 border-b border-line-muted pb-1">
-                <div className="px-2 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
-                  Saved Custom
-                </div>
-                {customModels.map((m) => {
-                  const selected = model === m;
-                  return (
-                    <div
-                      key={`custom:${m}`}
-                      className={cn(
-                        'group flex w-full items-center justify-between gap-1 rounded-[4px] px-2 py-1 transition-colors',
-                        selected ? 'bg-white/12 text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink',
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => { onChangeModel(m); setMenuOpen(false); }}
-                        className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+        <AnimatePresence>
+          {menuOpen && hasMenuItems && (
+            <motion.div
+              id={listId}
+              role="listbox"
+              aria-label="Model presets"
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.985 }}
+              transition={{ duration: reducedMotion ? 0 : 0.13, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 max-h-[220px] origin-top overflow-y-auto rounded-[6px] border border-line-focus bg-surface-deep p-1 shadow-[0_14px_34px_rgba(0,0,0,0.9)]"
+            >
+              {customModels.length > 0 && (
+                <div className="mb-1 border-b border-line-muted pb-1">
+                  <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
+                    Saved Custom
+                  </div>
+                  {customModels.map((m, idx) => {
+                    const selected = model === m;
+                    const highlighted = activeIdx === idx;
+                    return (
+                      <div
+                        key={`custom:${m}`}
+                        role="option"
+                        aria-selected={selected}
+                        className={cn(
+                          'group flex w-full items-center justify-between gap-1 rounded-[4px] px-2 py-1 transition-colors',
+                          selected || highlighted ? 'bg-white/12 text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink',
+                        )}
                       >
-                        <AiModelAvatar model={m} provider={provider} size="xs" bare />
-                        <span className="truncate font-num text-[10.5px] font-medium">
-                          {formatAiModelDisplayName(m, provider)}
-                        </span>
-                        <span className="hidden sm:inline truncate font-num text-[9.5px] text-ink-muted">{m}</span>
-                      </button>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {selected && <Check className="h-3 w-3 text-white" />}
                         <button
                           type="button"
-                          title="Remove saved custom model"
-                          onClick={(e) => { e.stopPropagation(); onRemoveCustomModel(m); }}
-                          className="flex h-4 w-4 items-center justify-center rounded-[3px] text-ink-muted opacity-60 hover:bg-bear/15 hover:text-bear-bright group-hover:opacity-100 cursor-pointer"
+                          onClick={() => { onChangeModel(m); setMenuOpen(false); }}
+                          className={cn('flex min-h-[24px] min-w-0 flex-1 items-center gap-2 rounded-[3px] text-left cursor-pointer', SETTINGS_FOCUS_RING)}
                         >
-                          <X className="h-2.5 w-2.5" />
+                          <AiModelAvatar model={m} provider={provider} size="xs" bare />
+                          <span className="truncate font-num text-[11px] font-medium">
+                            {formatAiModelDisplayName(m, provider)}
+                          </span>
+                          <span className="hidden sm:inline truncate font-num text-[10px] text-ink-muted">{m}</span>
                         </button>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {selected && <Check className="h-3.5 w-3.5 text-white" />}
+                          <button
+                            type="button"
+                            title="Remove saved custom model"
+                            aria-label={`Remove saved custom model ${m}`}
+                            onClick={(e) => { e.stopPropagation(); onRemoveCustomModel(m); }}
+                            className={cn(
+                              'flex h-6 w-6 items-center justify-center rounded-[4px] text-ink-muted transition-colors hover:bg-bear/15 hover:text-bear-bright cursor-pointer',
+                              SETTINGS_FOCUS_RING,
+                            )}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
 
-            {presetModels.map((m) => {
-              const selected = model === m;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => { onChangeModel(m); setMenuOpen(false); }}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-[4px] px-2 py-1.5 text-left transition-colors cursor-pointer',
-                    selected ? 'bg-white/12 text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink',
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <AiModelAvatar model={m} provider={provider} size="xs" bare />
-                    <span className="truncate font-num text-[10.5px] font-medium">
-                      {formatAiModelDisplayName(m, provider)}
+              {presetModels.map((m, pIdx) => {
+                const selected = model === m;
+                const highlighted = activeIdx === customModels.length + pIdx;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => { onChangeModel(m); setMenuOpen(false); }}
+                    className={cn(
+                      'flex min-h-[28px] w-full items-center justify-between gap-2 rounded-[4px] px-2 py-1 text-left transition-colors cursor-pointer',
+                      SETTINGS_FOCUS_RING,
+                      selected || highlighted ? 'bg-white/12 text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink',
+                    )}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <AiModelAvatar model={m} provider={provider} size="xs" bare />
+                      <span className="truncate font-num text-[11px] font-medium">
+                        {formatAiModelDisplayName(m, provider)}
+                      </span>
+                      <span className="hidden sm:inline truncate font-num text-[10px] text-ink-muted">{m}</span>
                     </span>
-                    <span className="hidden sm:inline truncate font-num text-[9.5px] text-ink-muted">{m}</span>
-                  </span>
-                  {selected && <Check className="h-3 w-3 shrink-0 text-white" />}
-                </button>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
+                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
+                  </button>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

@@ -3,15 +3,19 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AlertModal } from '@/components/features/alerts/alert-modal';
 import { AlertToastStack } from '@/components/features/alerts/alert-toast-stack';
 import { HistoryCalendarModal } from '@/components/features/blotter/history-calendar-modal';
+import { NewsCalendarModal } from '@/components/features/blotter/news-calendar-modal';
 import { JournalModal } from '@/components/features/journal/journal-modal';
+import { ScriptEditorModal } from '@/components/features/script/script-editor-modal';
 import { SettingsModal } from '@/components/features/settings/settings-modal';
 import { BootSplashOverlay } from '@/components/features/terminal/boot-splash-overlay';
 import { CommandPaletteModal } from '@/components/features/terminal/command-palette-modal';
 import { ConnectMt5Modal } from '@/components/features/terminal/connect-mt5-modal';
+import { IndicatorsModal } from '@/components/features/terminal/indicators-modal';
 import { TerminalScreen } from '@/components/features/terminal/terminal-screen';
 import { UpdateChangelogModal } from '@/components/features/terminal/update-changelog-modal';
 import { useAgentBridge } from '@/hooks/use-agent-bridge';
 import { useAlertEngine } from '@/hooks/use-alert-engine';
+import { useChatWatchEngine } from '@/hooks/use-chat-watch-engine';
 import { useMarketStream } from '@/hooks/use-market-stream';
 import { isTauriRuntime, mt5Client } from '@/lib/bridge/mt5-client';
 import { saveWorkspacePrefs } from '@/lib/persistence/chart-state-storage';
@@ -41,6 +45,7 @@ export function RootLayout() {
   useMarketStream(symbol, timeframe);
   useAgentBridge(symbol, timeframe);
   useAlertEngine();
+  useChatWatchEngine();
 
   useEffect(() => {
     let toastTimer: number | null = null;
@@ -95,7 +100,7 @@ export function RootLayout() {
       const prefs = {
         symbol: s.symbol, timeframe: s.timeframe, chartPanMode: s.chartPanMode,
         showEma: s.showEma, showVwap: s.showVwap, showVolume: s.showVolume,
-        agentOverlayOn: s.agentOverlayOn, ghostSetupVisible: s.ghostSetupVisible,
+        ghostSetupVisible: s.ghostSetupVisible,
         magnetSnap: s.magnetSnap, drawingsLocked: s.drawingsLocked, drawingsVisible: s.drawingsVisible,
         rightDockTab: s.rightDockTab, rightDockOpen: s.rightDockOpen, rightDockWidth: s.rightDockWidth,
         blotterTab: s.blotterTab, blotterOpen: s.blotterOpen, blotterHeight: s.blotterHeight,
@@ -123,9 +128,12 @@ export function RootLayout() {
 
         <ConnectMt5Modal />
         <CommandPaletteModal />
+        <IndicatorsModal />
         <SettingsModal />
         <HistoryCalendarModal />
+        <NewsCalendarModal />
         <JournalModal />
+        <ScriptEditorModal />
         <AlertModal />
         <AlertToastStack />
         <UpdateChangelogModal />

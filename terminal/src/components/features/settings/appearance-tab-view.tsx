@@ -1,10 +1,12 @@
 import { RotateCcw } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import {
   CHART_APPEARANCE_PRESETS,
   CHART_TIMEZONE_OPTIONS,
   useChartAppearanceStore,
 } from '@/stores/chart-appearance-state';
-import { CheckOption, ColorSwatch, SectionTitle, SegmentedPills } from './appearance-controls';
+import { CheckOption, ColorSwatch, SegmentedPills } from './appearance-controls';
+import { SETTINGS_FOCUS_RING, SETTINGS_INPUT_CLASS, SettingsSection } from './settings-primitives';
 import type { ChartBgType, ChartGridMode, ChartLineStyleKind, ChartTimezoneId } from '@/stores/chart-appearance-state';
 
 export function AppearanceTabView() {
@@ -15,27 +17,33 @@ export function AppearanceTabView() {
 
   return (
     <div className="flex flex-col gap-3.5">
-      {/* Theme Templates */}
-      <section className="rounded-[6px] border border-line bg-surface-deep p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <SectionTitle>Templates</SectionTitle>
+      <SettingsSection
+        title="Templates"
+        trailing={
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-elevated px-2 text-[9.5px] text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
+            className={cn(
+              'inline-flex h-[26px] items-center gap-1 rounded-[4px] border border-line bg-elevated px-2.5 text-[10.5px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink cursor-pointer',
+              SETTINGS_FOCUS_RING,
+            )}
           >
-            <RotateCcw className="h-2.5 w-2.5" /> Reset Defaults
+            <RotateCcw className="h-3 w-3" /> Reset Defaults
           </button>
-        </div>
+        }
+      >
         <div className="flex flex-wrap gap-1.5">
           {CHART_APPEARANCE_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => applyPreset(preset.id)}
-              className="inline-flex items-center gap-1.5 rounded-[4px] border border-line bg-surface px-2.5 py-1 text-[10.5px] font-medium text-ink-secondary transition-colors hover:border-line-focus hover:text-ink cursor-pointer"
+              className={cn(
+                'inline-flex min-h-[28px] items-center gap-1.5 rounded-[4px] border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-secondary transition-colors hover:border-line-focus hover:text-ink cursor-pointer',
+                SETTINGS_FOCUS_RING,
+              )}
             >
-              <span className="flex items-center gap-0.5">
+              <span className="flex items-center gap-0.5" aria-hidden="true">
                 <span className="h-2.5 w-2.5 rounded-[2px]" style={{ backgroundColor: preset.patch.bullBody }} />
                 <span className="h-2.5 w-2.5 rounded-[2px]" style={{ backgroundColor: preset.patch.bearBody }} />
               </span>
@@ -43,11 +51,9 @@ export function AppearanceTabView() {
             </button>
           ))}
         </div>
-      </section>
+      </SettingsSection>
 
-      {/* Candles (TradingView Symbol Tab Style) */}
-      <section className="rounded-[6px] border border-line bg-surface-deep p-3.5">
-        <SectionTitle>Candles</SectionTitle>
+      <SettingsSection title="Candles">
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3">
             <CheckOption checked={cfg.showBody} label="Body" onChange={(showBody) => update({ showBody })} />
@@ -73,20 +79,20 @@ export function AppearanceTabView() {
             </div>
           </div>
 
-          <div className="border-t border-line-muted pt-2.5">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line-muted pt-2.5">
             <CheckOption checked={cfg.showPriceLine} label="Last price horizontal line" onChange={(showPriceLine) => update({ showPriceLine })} />
+            <CheckOption checked={cfg.showPositionZones} label="Live position R:R zones" onChange={(showPositionZones) => update({ showPositionZones })} />
           </div>
         </div>
-      </section>
+      </SettingsSection>
 
-      {/* Canvas, Grid & Scales */}
-      <section className="rounded-[6px] border border-line bg-surface-deep p-3.5">
-        <SectionTitle>Canvas &amp; Scales</SectionTitle>
+      <SettingsSection title="Canvas & Scales">
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11.5px] text-ink">Background</span>
             <div className="flex items-center gap-2">
               <SegmentedPills<ChartBgType>
+                ariaLabel="Chart background style"
                 value={cfg.bgType}
                 options={[{ id: 'gradient', label: 'Gradient' }, { id: 'solid', label: 'Solid' }]}
                 onChange={(bgType) => update({ bgType })}
@@ -102,6 +108,7 @@ export function AppearanceTabView() {
             <span className="text-[11.5px] text-ink">Grid lines</span>
             <div className="flex items-center gap-2">
               <SegmentedPills<ChartGridMode>
+                ariaLabel="Chart grid line visibility"
                 value={cfg.gridMode}
                 options={[
                   { id: 'both', label: 'Both' },
@@ -119,6 +126,7 @@ export function AppearanceTabView() {
             <span className="text-[11.5px] text-ink">Crosshair</span>
             <div className="flex items-center gap-2">
               <SegmentedPills<ChartLineStyleKind>
+                ariaLabel="Crosshair line style"
                 value={cfg.crosshairStyle}
                 options={[
                   { id: 'dashed', label: 'Dashed' },
@@ -135,6 +143,7 @@ export function AppearanceTabView() {
             <span className="text-[11.5px] text-ink">Scale text</span>
             <div className="flex items-center gap-2">
               <SegmentedPills<'11' | '12' | '13'>
+                ariaLabel="Price scale font size"
                 value={String(cfg.scaleFontSize) as '11' | '12' | '13'}
                 options={[{ id: '11', label: '11px' }, { id: '12', label: '12px' }, { id: '13', label: '13px' }]}
                 onChange={(v) => update({ scaleFontSize: Number(v) as 11 | 12 | 13 })}
@@ -148,11 +157,9 @@ export function AppearanceTabView() {
             <ColorSwatch value={cfg.watermarkColor} label="Watermark color" disabled={!cfg.showWatermark} onChange={(watermarkColor) => update({ watermarkColor })} />
           </div>
         </div>
-      </section>
+      </SettingsSection>
 
-      {/* Status Line & Timezone */}
-      <section className="rounded-[6px] border border-line bg-surface-deep p-3.5">
-        <SectionTitle>Status Line &amp; Timezone</SectionTitle>
+      <SettingsSection title="Status Line & Timezone">
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <CheckOption checked={cfg.showOhlc} label="OHLC values" onChange={(showOhlc) => update({ showOhlc })} />
@@ -160,22 +167,24 @@ export function AppearanceTabView() {
             <CheckOption checked={cfg.showIndicatorValues} label="EMA / VWAP readout" onChange={(showIndicatorValues) => update({ showIndicatorValues })} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-muted pt-2.5">
-            <span className="text-[11.5px] text-ink">Timezone</span>
+            <label htmlFor="settings-chart-timezone" className="text-[11.5px] text-ink">
+              Timezone
+            </label>
             <select
-              aria-label="Chart timezone"
+              id="settings-chart-timezone"
               value={cfg.timezone}
               onChange={(e) => update({ timezone: e.target.value as ChartTimezoneId })}
-              className="h-[28px] rounded-[4px] border border-line bg-surface px-2.5 font-num text-[10.5px] text-ink outline-none focus:border-line-focus cursor-pointer"
+              className={cn(SETTINGS_INPUT_CLASS, 'font-num cursor-pointer')}
             >
               {CHART_TIMEZONE_OPTIONS.map((tz) => (
-                <option key={tz.id} value={tz.id} className="bg-[#111111] text-ink">
+                <option key={tz.id} value={tz.id} className="bg-elevated text-ink">
                   {tz.label}
                 </option>
               ))}
             </select>
           </div>
         </div>
-      </section>
+      </SettingsSection>
     </div>
   );
 }

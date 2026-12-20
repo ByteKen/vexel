@@ -1,9 +1,14 @@
-import { useState } from 'react';
-import { Check, Copy, ShieldCheck, Terminal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Circle, Copy, ShieldCheck, Terminal } from 'lucide-react';
 import { StatusDot } from '@/components/ui/status-dot';
 import { agentClient } from '@/lib/bridge/agent-client';
 import { cn } from '@/lib/utils';
 import { useAgentStore } from '@/stores/agent-state';
+import {
+  SETTINGS_FOCUS_RING,
+  SettingsSection,
+  SettingsSegmentedControl,
+} from './settings-primitives';
 
 type ClientKind = 'antigravity' | 'standard';
 
@@ -25,6 +30,11 @@ export function McpTabView() {
   const setConfig = useAgentStore((s) => s.setConfig);
   const [client, setClient] = useState<ClientKind>('antigravity');
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+  }, []);
 
   const snippet =
     client === 'antigravity'
@@ -36,8 +46,12 @@ export function McpTabView() {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(snippet);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1400);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopied(false);
+      }, 1500);
     } catch {
       // Clipboard unavailable
     }
@@ -50,78 +64,77 @@ export function McpTabView() {
   };
 
   return (
-    <section className="rounded-[6px] border border-line bg-surface-deep p-3.5">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
-          <Terminal className="h-3.5 w-3.5 text-ink" />
-          Local MCP Server · v2 Context
-        </div>
-        <span className="inline-flex items-center gap-1.5 font-num text-[9.5px] text-ink-muted">
+    <SettingsSection
+      title="Local MCP Server · v2 Context"
+      icon={<Terminal className="h-3.5 w-3.5 text-ink" />}
+      trailing={
+        <span className="inline-flex items-center gap-1.5 font-num text-[10px] text-ink-muted">
           <StatusDot tone={telemetry.mcpListening ? 'bull' : 'muted'} />
           {telemetry.mcpUrl} · {telemetry.mcpRequests} reqs
         </span>
-      </div>
-
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex rounded-[4px] border border-line bg-surface p-0.5 text-[10px]">
-          {CLIENT_TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setClient(t.id)}
-              className={cn(
-                'rounded-[3px] px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
-                client === t.id ? 'bg-white text-black' : 'text-ink-secondary hover:text-ink',
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      }
+    >
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <SettingsSegmentedControl
+          ariaLabel="MCP client format"
+          value={client}
+          onChange={setClient}
+          options={CLIENT_TABS.map(({ id, label }) => ({ id, label }))}
+        />
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex h-[25px] items-center gap-1 rounded-[4px] border border-line bg-elevated px-2 text-[10px] font-medium text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
+          className={cn(
+            'inline-flex h-[28px] items-center gap-1.5 rounded-[4px] border border-line bg-elevated px-2.5 text-[10.5px] font-medium text-ink-secondary transition-colors hover:border-line-focus hover:text-ink cursor-pointer',
+            SETTINGS_FOCUS_RING,
+          )}
         >
           {copied ? <Check className="h-3 w-3 text-bull-bright" /> : <Copy className="h-3 w-3" />}
-          {copied ? 'Copied' : 'Copy Config'}
+          <span>{copied ? 'Copied' : 'Copy Config'}</span>
         </button>
       </div>
 
-      <pre className="m-0 overflow-x-auto rounded-[4px] border border-line bg-surface p-2.5 font-num text-[10px] leading-relaxed text-[#d8d8d8]">
+      <pre className="m-0 overflow-x-auto rounded-[5px] border border-line bg-surface p-2.5 font-num text-[10.5px] leading-relaxed text-ink">
         {snippet}
       </pre>
-      <p className="mt-1.5 text-[10px] text-ink-muted">{activeMeta.hint}</p>
+      <p className="mt-1.5 text-[10.5px] text-ink-muted">{activeMeta.hint}</p>
 
-      <div className="mt-3 border-t border-line-muted pt-2.5">
-        <div className="mb-1.5 flex items-center justify-between text-[9.5px] text-ink-muted">
-          <span className="font-semibold uppercase tracking-[0.07em]">WS Push Triggers ({telemetry.wsUrl})</span>
+      <div className="mt-3.5 border-t border-line-muted pt-3">
+        <div className="mb-2 flex items-center justify-between text-[10px] text-ink-muted">
+          <span className="font-semibold uppercase tracking-[0.07em] text-ink-secondary">
+            WS Push Triggers ({telemetry.wsUrl})
+          </span>
           <span className="font-num">{telemetry.wsClients} clients</span>
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {WS_TRIGGERS.map((t) => {
             const on = telemetry.config[t.id];
             return (
               <button
                 key={t.id}
                 type="button"
+                aria-pressed={on}
                 onClick={() => toggleTrigger(t.id)}
                 className={cn(
-                  'rounded-[3px] border px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
-                  on ? 'border-white/60 bg-white text-black' : 'border-line bg-surface text-ink-muted hover:text-ink-secondary',
+                  'inline-flex min-h-[26px] items-center gap-1 rounded-[4px] border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer',
+                  SETTINGS_FOCUS_RING,
+                  on
+                    ? 'border-white/70 bg-white text-black'
+                    : 'border-line bg-surface text-ink-secondary hover:border-line-focus hover:text-ink',
                 )}
               >
-                {on ? '✓ ' : '○ '}{t.label}
+                {on ? <Check className="h-3 w-3 shrink-0" /> : <Circle className="h-2.5 w-2.5 shrink-0 opacity-60" />}
+                <span>{t.label}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="mt-2.5 flex items-center gap-1.5 border-t border-line-muted pt-2 text-[9.5px] text-ink-muted">
+      <div className="mt-3 flex items-center gap-1.5 border-t border-line-muted pt-2.5 text-[10.5px] text-ink-muted">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-ink" />
-        <span>Read-only isolation: MCP agents can inspect context &amp; propose Ghost Setups, never execute MT5 orders.</span>
+        <span>Read-only isolation: MCP agents inspect context &amp; stage visual previews, never execute live MT5 orders.</span>
       </div>
-    </section>
+    </SettingsSection>
   );
 }
