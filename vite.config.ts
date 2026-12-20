@@ -12,6 +12,12 @@ export default defineConfig({
       '@': resolve(__dirname, 'terminal/src'),
     },
   },
+  worker: {
+    format: 'es',
+  },
+  optimizeDeps: {
+    exclude: ['onnxruntime-web'],
+  },
   build: {
     outDir: resolve(__dirname, 'terminal/dist'),
     emptyOutDir: true,
