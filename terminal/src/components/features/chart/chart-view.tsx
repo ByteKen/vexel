@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ALL_TOOL_ITEMS } from '@/constants/drawing-tools';
 import { getSymbolSpec } from '@/constants/symbols';
-import { agentClient, toOverlayStructure } from '@/lib/bridge/agent-client';
+import { agentClient } from '@/lib/bridge/agent-client';
 import { registerChartSnapshotter, renderChartPng } from '@/lib/bridge/chart-snapshot-utils';
 import { isDrawingVisibleOnTimeframe } from '@/lib/drawings/fib-presets';
+import { buildLivePositionOverlays } from '@/lib/drawings/live-position-zone-utils';
 import { calculatePositionPnl, formatPrice, formatSignedMoney } from '@/lib/risk/risk-utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
@@ -15,7 +16,6 @@ import { useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { ReplayControlBar } from '@/components/features/replay/replay-control-bar';
 import { ReplayCutOverlay } from '@/components/features/replay/replay-cut-overlay';
-import { AiChartPlanBar } from './ai-chart-plan-bar';
 import { ChartContextMenu } from './chart-context-menu';
 import { ChartNewsMarkers } from './chart-news-markers';
 import { ChartOhlcHeader } from './chart-ohlc-header';
@@ -31,6 +31,7 @@ import { QuickDrawBarView } from './quick-draw-bar-view';
 import { RadialFavoritesMenu } from './radial-favorites-menu';
 import { useChartAppearanceSync } from './use-chart-appearance-sync';
 import { useChartEngine } from './use-chart-engine';
+import { useChartPhysics } from './use-chart-physics';
 import { useChartPriceLines } from './use-chart-price-lines';
 import { useChartScripts } from './use-chart-scripts';
 import { useChartViewportSync } from './use-chart-viewport-sync';
@@ -52,7 +53,6 @@ export function ChartView() {
   const showVolume = useWorkspaceStore((s) => s.showVolume);
   const activeTool = useWorkspaceStore((s) => s.activeTool);
   const drawingsVisible = useWorkspaceStore((s) => s.drawingsVisible);
-  const agentOverlayOn = useWorkspaceStore((s) => s.agentOverlayOn);
   const ghostSetupVisible = useWorkspaceStore((s) => s.ghostSetupVisible);
   const chartPanMode = useWorkspaceStore((s) => s.chartPanMode);
   const resetChartViewSeq = useWorkspaceStore((s) => s.resetChartViewSeq);
@@ -63,8 +63,10 @@ export function ChartView() {
   const selectedId = useDrawingStore((s) => s.selectedId);
   const editingTextId = useDrawingStore((s) => s.editingTextId);
   const selectedPosId = usePositionBarStore((s) => s.selectedId);
+  const draftSl = usePositionBarStore((s) => s.draftSl);
+  const draftTp = usePositionBarStore((s) => s.draftTp);
   useBrokerSymbolsStore((s) => s.version);
-  const agentContext = useAgentStore((s) => s.context); const proposedGhost = useAgentStore((s) => s.proposedGhost);
+  const proposedGhost = useAgentStore((s) => s.proposedGhost);
   const planReveal = useAgentStore((s) => s.planReveal);
   const appearance = useChartAppearanceStore((s) => s.appearance);
   const stayInDrawingMode = useDrawingPrefsStore((s) => s.stayInDrawingMode);
@@ -77,18 +79,18 @@ export function ChartView() {
   const [contextMenu, setContextMenu] = useState<ChartContextMenuState | null>(null);
   const spec = getSymbolSpec(symbol);
 
-  const symbolDrawings = useMemo(() => allDrawings.filter((d) => d.symbol === symbol && isDrawingVisibleOnTimeframe(d, timeframe)), [allDrawings, symbol, timeframe]);
+  const symbolDrawings = useMemo(() => allDrawings.filter((d) => d.symbol === symbol && !d.hidden && isDrawingVisibleOnTimeframe(d, timeframe)), [allDrawings, symbol, timeframe]);
   const selectedDrawing = useMemo(() => symbolDrawings.find((d) => d.id === selectedId) ?? null, [symbolDrawings, selectedId]);
   const selectedPosition = useMemo(() => activePositions.find((p) => p.symbol === symbol && p.id === selectedPosId) ?? null, [activePositions, symbol, selectedPosId]);
   const symbolGhosts = useMemo(() => ghostOrders.filter((g) => g.symbol === symbol), [ghostOrders, symbol]);
-
-  const { chart, candleSeries, primitive, hasBars } = useChartEngine({
-    containerRef, symbol, timeframe, precision: spec.precision, showEma, showVwap, showVolume, onHover: hoverCallbackRef,
-  });
-
+  const livePositionOverlays = useMemo(
+    () => (appearance.showPositionZones ? buildLivePositionOverlays(activePositions, symbol, selectedPosId, draftSl, draftTp) : []),
+    [appearance.showPositionZones, activePositions, symbol, selectedPosId, draftSl, draftTp],
+  );
+  const { chart, candleSeries, primitive, hasBars } = useChartEngine({ containerRef, symbol, timeframe, precision: spec.precision, showEma, showVwap, showVolume, onHover: hoverCallbackRef });
   useEffect(() => {
-    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, editingTextId, ghostOrders: symbolGhosts, reveal: planReveal });
-  }, [primitive, symbolDrawings, drawingsVisible, selectedId, editingTextId, symbolGhosts, planReveal]);
+    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, editingTextId, ghostOrders: symbolGhosts, livePositions: livePositionOverlays, isReplay: replayActive, reveal: planReveal });
+  }, [primitive, symbolDrawings, drawingsVisible, selectedId, editingTextId, symbolGhosts, livePositionOverlays, replayActive, planReveal]);
 
   const { slTpDrag, consumeRightClickCancel } = useDrawingInteractions({
     containerRef, chart, series: candleSeries, primitive, spec,
@@ -121,11 +123,11 @@ export function ChartView() {
     };
   }, [chart, symbol, timeframe, hasBars]);
 
-  const activeStructure = agentContext?.symbol === symbol ? toOverlayStructure(agentContext) : null;
   useChartAppearanceSync(chart, candleSeries, timeframe);
   usePriceAxisUx({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, pipSize: spec.pipSize, precision: spec.precision });
-  useChartViewportSync({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars, panMode: chartPanMode, resetSeq: resetChartViewSeq });
-  useChartPriceLines({ series: candleSeries, symbol, positions: activePositions, showAgentOverlay: agentOverlayOn, showGhostSetup: ghostSetupVisible, structure: activeStructure, proposedGhost });
+  const { glideToLogicalRange } = useChartPhysics({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars });
+  useChartViewportSync({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars, panMode: chartPanMode, resetSeq: resetChartViewSeq, glideToLogicalRange });
+  useChartPriceLines({ series: candleSeries, symbol, positions: activePositions, showGhostSetup: ghostSetupVisible, proposedGhost });
   useChartScripts({ chart, candleSeries, symbol, timeframe, precision: spec.precision, showVolume });
 
   const dragPnl = slTpDrag ? calculatePositionPnl({ side: slTpDrag.side, lots: slTpDrag.lots, entry: slTpDrag.entry }, slTpDrag.price, spec) : 0;
@@ -186,7 +188,6 @@ export function ChartView() {
 
       <QuickDrawBarView boundsRef={wrapperRef} />
       <RadialFavoritesMenu boundsRef={wrapperRef} />
-      <AiChartPlanBar />
       <InlineTextEditorOverlay chart={chart} series={candleSeries} boundsRef={wrapperRef} />
       <ReplayCutOverlay chart={chart} />
       <ReplayControlBar />

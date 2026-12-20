@@ -1,4 +1,7 @@
-import type { Bar } from '@/lib/market/market.types';
+import type { Bar, Timeframe } from '@/lib/market/market.types';
+
+export const DEFAULT_VP_ROWS = 24;
+export const DEFAULT_VP_VALUE_AREA_PCT = 0.7;
 
 export interface VwapPoint {
   time: number;
@@ -48,28 +51,83 @@ export interface VolumeProfileResult {
   barCount: number;
   startTime: number;
   endTime: number;
+  sourceTf?: Timeframe;
+}
+
+/** Chooses TradingView-style lower intrabar timeframe for accurate volume distribution across wicks. */
+export function resolveVpIntrabarTimeframe(chartStepSec: number): Timeframe | null {
+  if (chartStepSec <= 60) return null;
+  if (chartStepSec <= 1_800) return '1m';
+  if (chartStepSec <= 14_400) return '5m';
+  if (chartStepSec <= 86_400) return '15m';
+  return '1H';
+}
+
+/**
+ * Selects intrabar slices covering `[loT, hiT + chartStepSec)` when available and complete,
+ * falling back cleanly to chart-TF bars when historical intrabar depth is unavailable.
+ */
+export function selectVolumeProfileBars(
+  chartBars: readonly Bar[],
+  loT: number,
+  hiT: number,
+  chartStepSec: number,
+  intrabarBars?: readonly Bar[],
+  intrabarTf?: Timeframe | null,
+): { bars: Bar[]; sourceTf?: Timeframe; minPrice: number; maxPrice: number } | null {
+  const safeStep = Math.max(1, chartStepSec);
+  const hiExclusive = hiT + safeStep;
+  const chartSlice = chartBars.filter((b) => b.time >= loT && b.time <= hiT);
+  if (chartSlice.length === 0) return null;
+
+  let minPrice = Infinity;
+  let maxPrice = -Infinity;
+  for (const b of chartSlice) {
+    if (b.low < minPrice) minPrice = b.low;
+    if (b.high > maxPrice) maxPrice = b.high;
+  }
+
+  if (intrabarBars && intrabarBars.length > 0 && intrabarTf) {
+    const intraSlice = intrabarBars.filter((b) => b.time >= loT && b.time < hiExclusive);
+    const first = intraSlice[0];
+    const last = intraSlice[intraSlice.length - 1];
+    const coversStart = first && first.time <= chartSlice[0].time + safeStep;
+    const coversEnd = last && last.time >= chartSlice[chartSlice.length - 1].time - safeStep;
+    if (intraSlice.length >= chartSlice.length && coversStart && coversEnd) {
+      for (const b of intraSlice) {
+        if (b.low < minPrice) minPrice = b.low;
+        if (b.high > maxPrice) maxPrice = b.high;
+      }
+      return { bars: intraSlice, sourceTf: intrabarTf, minPrice, maxPrice };
+    }
+  }
+
+  return { bars: chartSlice, minPrice, maxPrice };
 }
 
 export function computeVolumeProfile(
   bars: readonly Bar[],
   tStart: number,
   tEnd: number,
-  rowCount = 32,
-  valueAreaPct = 0.7,
+  rowCount = DEFAULT_VP_ROWS,
+  valueAreaPct = DEFAULT_VP_VALUE_AREA_PCT,
+  opts?: { chartStepSec?: number; intrabarBars?: readonly Bar[]; intrabarTf?: Timeframe | null },
 ): VolumeProfileResult | null {
   const loT = Math.min(tStart, tEnd);
   const hiT = Math.max(tStart, tEnd);
-  const slice = bars.filter((b) => b.time >= loT && b.time <= hiT);
-  if (slice.length === 0) return null;
+  const selected = selectVolumeProfileBars(
+    bars,
+    loT,
+    hiT,
+    opts?.chartStepSec ?? 60,
+    opts?.intrabarBars,
+    opts?.intrabarTf,
+  );
+  if (!selected) return null;
 
-  let minP = Infinity;
-  let maxP = -Infinity;
-  for (const b of slice) {
-    if (b.low < minP) minP = b.low;
-    if (b.high > maxP) maxP = b.high;
-  }
+  const { bars: slice, sourceTf, minPrice: minP, maxPrice: maxP } = selected;
   const span = maxP - minP;
-  if (span <= 1e-12) return null;
+  if (!Number.isFinite(span) || span <= 1e-12) return null;
 
   const n = Math.max(8, Math.min(64, rowCount));
   const step = span / n;
@@ -105,21 +163,42 @@ export function computeVolumeProfile(
   }
 
   let pocIdx = 0;
-  let maxVol = 0;
+  let maxVol = -1;
+  const midIdx = (n - 1) / 2;
   for (let i = 0; i < n; i++) {
-    if (rows[i].total > maxVol) { maxVol = rows[i].total; pocIdx = i; }
+    const t = rows[i].total;
+    if (t > maxVol || (Math.abs(t - maxVol) <= 1e-9 && Math.abs(i - midIdx) < Math.abs(pocIdx - midIdx))) {
+      maxVol = t;
+      pocIdx = i;
+    }
   }
+
+  // Standard 2-row dual-step Value Area expansion (matches TradingView FRVP & Market Profile)
   rows[pocIdx].inValueArea = true;
   let vaVol = rows[pocIdx].total;
   let loIdx = pocIdx;
   let hiIdx = pocIdx;
-  const targetVa = totalVol * valueAreaPct;
+  const targetVa = totalVol * Math.max(0.5, Math.min(0.9, valueAreaPct));
 
   while (vaVol < targetVa && (loIdx > 0 || hiIdx < n - 1)) {
-    const upCand = hiIdx < n - 1 ? rows[hiIdx + 1].total : -1;
-    const dnCand = loIdx > 0 ? rows[loIdx - 1].total : -1;
-    if (upCand >= dnCand) { hiIdx++; rows[hiIdx].inValueArea = true; vaVol += rows[hiIdx].total; }
-    else { loIdx--; rows[loIdx].inValueArea = true; vaVol += rows[loIdx].total; }
+    const upAvail = Math.min(2, n - 1 - hiIdx);
+    const dnAvail = Math.min(2, loIdx);
+    const upSum = upAvail === 0 ? -1 : rows[hiIdx + 1].total + (upAvail === 2 ? rows[hiIdx + 2].total : 0);
+    const dnSum = dnAvail === 0 ? -1 : rows[loIdx - 1].total + (dnAvail === 2 ? rows[loIdx - 2].total : 0);
+
+    if (upSum >= dnSum) {
+      for (let k = 0; k < upAvail && vaVol < targetVa; k++) {
+        hiIdx++;
+        rows[hiIdx].inValueArea = true;
+        vaVol += rows[hiIdx].total;
+      }
+    } else {
+      for (let k = 0; k < dnAvail && vaVol < targetVa; k++) {
+        loIdx--;
+        rows[loIdx].inValueArea = true;
+        vaVol += rows[loIdx].total;
+      }
+    }
   }
 
   return {
@@ -131,5 +210,6 @@ export function computeVolumeProfile(
     barCount: slice.length,
     startTime: slice[0].time,
     endTime: slice[slice.length - 1].time,
+    sourceTf,
   };
 }

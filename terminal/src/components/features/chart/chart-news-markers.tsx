@@ -31,7 +31,7 @@ export function ChartNewsMarkers({
   const thisEvents = useEconomicCalendarStore((s) => s.weeks.this.events);
   const nextEvents = useEconomicCalendarStore((s) => s.weeks.next.events);
   const ensureWeek = useEconomicCalendarStore((s) => s.ensureWeek);
-  const setBlotterTab = useWorkspaceStore((s) => s.setBlotterTab);
+  const setNewsModalOpen = useWorkspaceStore((s) => s.setNewsModalOpen);
 
   const [brokerOffset, setBrokerOffset] = useState<number | null>(() => getBrokerOffsetSec());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -223,7 +223,7 @@ export function ChartNewsMarkers({
           nowMs={nowMs}
           onMouseEnter={cancelHoverClose}
           onMouseLeave={() => scheduleHoverClose(activeCluster.id)}
-          onOpenCalendar={() => { setPinnedId(null); setBlotterTab('economic'); }}
+          onOpenCalendar={() => { setPinnedId(null); setNewsModalOpen(true); }}
         />
       )}
     </div>

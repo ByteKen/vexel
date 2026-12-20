@@ -36,11 +36,13 @@ export interface RenderOptions {
   hovered: boolean;
   isDraft?: boolean;
   isEditing?: boolean;
+  isReplay?: boolean;
   spec: SymbolSpec;
   stepSec: number;
   bars: Bar[];
   priceToY: (price: number) => number | null;
   timeToX: (time: number) => number | null;
+  requestRedraw?: () => void;
 }
 
 export function renderDrawingItem(

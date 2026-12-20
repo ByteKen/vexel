@@ -206,20 +206,20 @@ export function hitOpenPositionLine(
   y: number,
   draft?: PositionDraftOverlay,
 ): ActiveSlTpDrag | null {
-  for (const pos of positions) {
-    if (pos.symbol !== symbol) continue;
-    const hasDraft = Boolean(draft && draft.selectedId === pos.id && (draft.draftSl !== null || draft.draftTp !== null));
-    for (const field of ['sl', 'tp'] as const) {
-      const staged = draft && draft.selectedId === pos.id ? (field === 'sl' ? draft.draftSl : draft.draftTp) : null;
-      const val = staged !== null ? staged : pos[field];
-      if (val <= 0) continue;
-      const ly = series.priceToCoordinate(val);
-      if (ly !== null && Math.abs(Number(ly) - y) <= 8) {
-        return {
-          positionId: pos.id, field, price: val, y: Number(ly),
-          entry: pos.entry, lots: pos.lots, side: pos.side, isDraft: hasDraft,
-        };
-      }
+  if (!draft?.selectedId) return null;
+  const pos = positions.find((p) => p.id === draft.selectedId && p.symbol === symbol);
+  if (!pos) return null;
+
+  for (const field of ['sl', 'tp'] as const) {
+    const staged = field === 'sl' ? draft.draftSl : draft.draftTp;
+    const val = staged !== null ? staged : pos[field];
+    if (val <= 0) continue;
+    const ly = series.priceToCoordinate(val);
+    if (ly !== null && Math.abs(Number(ly) - y) <= 8) {
+      return {
+        positionId: pos.id, field, price: val, y: Number(ly),
+        entry: pos.entry, lots: pos.lots, side: pos.side, isDraft: true,
+      };
     }
   }
   return null;

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TvToolIcon } from '@/components/features/drawing-rail/tv-tool-icons';
 import { ALL_TOOL_ITEMS } from '@/constants/drawing-tools';
 import { cn } from '@/lib/utils';
@@ -25,6 +25,7 @@ const SIZE = RADIAL_OUTER_R * 2 + 16;
 const HALF = SIZE / 2;
 
 export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
+  const reducedMotion = useReducedMotion();
   const activeTool = useWorkspaceStore((s) => s.activeTool);
   const setActiveTool = useWorkspaceStore((s) => s.setActiveTool);
   const favorites = useDrawingPrefsStore((s) => s.favorites);
@@ -46,17 +47,17 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
         <motion.div
           key="radial-favorites"
           data-radial-menu="true"
-          initial={{ opacity: 0, scale: 0.72 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.78 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.84 }}
-          transition={WHEEL_SPRING}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.88 }}
+          transition={reducedMotion ? { duration: 0.1 } : WHEEL_SPRING}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => { if (hoveredTool) commitTool(hoveredTool); }}
           onContextMenu={(e) => { e.preventDefault(); closeMenu(); }}
           style={{ left: session.x - HALF, top: session.y - HALF, width: SIZE, height: SIZE }}
           className={cn('pointer-events-auto absolute z-40 select-none', hoveredTool && 'cursor-pointer')}
         >
-          {/* Frosted subtle-blue gradient glass dial */}
+          {/* Matte obsidian frosted glass dial */}
           <div
             style={{
               width: RADIAL_OUTER_R * 2,
@@ -64,26 +65,26 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
               left: 8,
               top: 8,
               background:
-                'radial-gradient(circle at 50% 30%, rgba(26, 52, 92, 0.86) 0%, rgba(12, 22, 42, 0.92) 56%, rgba(7, 11, 20, 0.96) 100%)',
+                'radial-gradient(circle at 50% 18%, rgba(34, 36, 44, 0.92) 0%, rgba(15, 16, 20, 0.95) 54%, rgba(9, 10, 13, 0.98) 100%)',
             }}
-            className="pointer-events-none absolute rounded-full border border-sky-400/22 shadow-[0_28px_70px_rgba(0,0,0,0.9),0_0_42px_rgba(56,189,248,0.13),inset_0_1px_0_rgba(186,230,253,0.16)] backdrop-blur-xl"
+            className="pointer-events-none absolute rounded-full border border-white/[0.14] shadow-[0_28px_72px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl"
           />
 
-          {/* SVG slice highlights, blue radial gradients & hairline dividers */}
+          {/* SVG slice highlights, monochrome silver-slate gradients & hairline dividers */}
           <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="pointer-events-none absolute inset-0">
             <defs>
               <radialGradient id="radial-wedge-hover" cx="50%" cy="50%" r="50%">
-                <stop offset="30%" stopColor="#3b82f6" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.42" />
+                <stop offset="28%" stopColor="#e4e4e7" stopOpacity="0.10" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.22" />
               </radialGradient>
               <radialGradient id="radial-wedge-active" cx="50%" cy="50%" r="50%">
-                <stop offset="30%" stopColor="#3b82f6" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.16" />
+                <stop offset="28%" stopColor="#d4d4d8" stopOpacity="0.04" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.10" />
               </radialGradient>
               <linearGradient id="radial-arc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#60a5fa" />
-                <stop offset="50%" stopColor="#bae6fd" />
-                <stop offset="100%" stopColor="#38bdf8" />
+                <stop offset="0%" stopColor="#d4d4dc" />
+                <stop offset="50%" stopColor="#ffffff" />
+                <stop offset="100%" stopColor="#a1a1b0" />
               </linearGradient>
             </defs>
             {slots.map((s) => {
@@ -93,8 +94,8 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
                 <g key={s.index}>
                   <path
                     d={buildSectorArcPath(HALF, HALF, RADIAL_INNER_R + 2, RADIAL_OUTER_R - 2, s.startDeg, s.endDeg)}
-                    fill={isHov ? 'url(#radial-wedge-hover)' : isCur ? 'url(#radial-wedge-active)' : 'rgba(148,163,184,0.025)'}
-                    stroke={isHov ? 'rgba(147,197,253,0.45)' : 'rgba(147,197,253,0.09)'}
+                    fill={isHov ? 'url(#radial-wedge-hover)' : isCur ? 'url(#radial-wedge-active)' : 'rgba(255,255,255,0.014)'}
+                    stroke={isHov ? 'rgba(255,255,255,0.30)' : 'rgba(255,255,255,0.075)'}
                     strokeWidth={1}
                   />
                   {isHov && (
@@ -102,9 +103,9 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
                       d={buildOuterArcStroke(HALF, HALF, RADIAL_OUTER_R - 1.5, s.startDeg, s.endDeg)}
                       fill="none"
                       stroke="url(#radial-arc-grad)"
-                      strokeWidth={2.5}
+                      strokeWidth={2.25}
                       strokeLinecap="round"
-                      style={{ filter: 'drop-shadow(0 0 6px rgba(96, 165, 250, 0.72))' }}
+                      style={{ filter: 'drop-shadow(0 0 6px rgba(255, 255, 255, 0.45))' }}
                     />
                   )}
                 </g>
@@ -114,9 +115,9 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
               <circle
                 cx={HALF + Math.cos((angleDeg * Math.PI) / 180) * (RADIAL_INNER_R - 1)}
                 cy={HALF + Math.sin((angleDeg * Math.PI) / 180) * (RADIAL_INNER_R - 1)}
-                r={3.2}
-                fill="#bae6fd"
-                style={{ filter: 'drop-shadow(0 0 5px rgba(96, 165, 250, 0.85))' }}
+                r={3}
+                fill="#ffffff"
+                style={{ filter: 'drop-shadow(0 0 5px rgba(255, 255, 255, 0.65))' }}
               />
             )}
           </svg>
@@ -131,23 +132,23 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
                 key={toolId}
                 type="button"
                 aria-label={ALL_TOOL_ITEMS[toolId]?.label ?? toolId}
-                initial={{ x: 0, y: 0, scale: 0.4, opacity: 0 }}
-                animate={{ x: s.x, y: s.y, scale: isHov ? 1.22 : 1, opacity: 1 }}
-                transition={{ ...NODE_SPRING, delay: s.index * 0.014 }}
+                initial={reducedMotion ? { x: s.x, y: s.y, opacity: 0 } : { x: 0, y: 0, scale: 0.4, opacity: 0 }}
+                animate={{ x: s.x, y: s.y, scale: isHov ? 1.18 : 1, opacity: 1 }}
+                transition={reducedMotion ? { duration: 0.08 } : { ...NODE_SPRING, delay: s.index * 0.014 }}
                 onClick={(e) => { e.stopPropagation(); commitTool(toolId); }}
                 style={{ left: HALF - 24, top: HALF - 24 }}
                 className={cn(
                   'absolute flex h-[48px] w-[48px] items-center justify-center rounded-full transition-colors cursor-pointer',
                   isHov
-                    ? 'text-white drop-shadow-[0_0_10px_rgba(96,165,250,0.7)]'
+                    ? 'text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]'
                     : isCur
-                      ? 'text-sky-100'
-                      : 'text-slate-300/80',
+                      ? 'text-[#f4f4f7]'
+                      : 'text-[#a1a1ad]',
                 )}
               >
                 <TvToolIcon id={toolId} className="h-[23px] w-[23px]" />
                 {isCur && !isHov && (
-                  <span className="absolute bottom-0.5 h-1.5 w-1.5 rounded-full bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.8)]" />
+                  <span className="absolute bottom-0.5 h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.65)]" />
                 )}
               </motion.button>
             );
@@ -160,14 +161,14 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
             title="Reset to Crosshair (Esc to cancel)"
             style={{ width: RADIAL_INNER_R * 2, height: RADIAL_INNER_R * 2, left: HALF - RADIAL_INNER_R, top: HALF - RADIAL_INNER_R }}
             className={cn(
-              'absolute flex flex-col items-center justify-center rounded-full border bg-gradient-to-b from-[#0e192d]/96 to-[#070c16]/98 px-2 text-center shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] transition-colors cursor-pointer',
-              hoveredMeta ? 'border-sky-400/45' : 'border-sky-300/20 hover:border-sky-300/40',
+              'absolute flex flex-col items-center justify-center rounded-full border bg-gradient-to-b from-[#16171d]/98 to-[#0a0a0e]/98 px-2 text-center shadow-[0_8px_22px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.10)] transition-colors cursor-pointer',
+              hoveredMeta ? 'border-white/32' : 'border-white/[0.13] hover:border-white/28',
             )}
           >
             <span className="max-w-[88px] truncate text-[12px] font-semibold leading-tight text-white">
               {hoveredMeta ? hoveredMeta.label : activeMeta?.label ?? 'Tools'}
             </span>
-            <span className="mt-1 font-num text-[10px] text-sky-200/70">
+            <span className="mt-1 font-num text-[10px] text-[#8e909e]">
               {hoveredMeta?.shortcut ?? (session.pinned ? 'Click · Esc' : 'Release Q')}
             </span>
           </button>

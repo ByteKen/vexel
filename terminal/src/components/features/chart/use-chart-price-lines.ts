@@ -5,16 +5,14 @@ import { conditionShortLabel } from '@/lib/alerts/alert-utils';
 import { useAlertStore } from '@/stores/alert-state';
 import { usePositionBarStore } from './position-bar-state';
 import type { IPriceLine, ISeriesApi } from 'lightweight-charts';
-import type { DerivedStructureDto, GhostSetupProposal } from '@/lib/bridge/agent-client';
+import type { GhostSetupProposal } from '@/lib/bridge/agent-client';
 import type { Position, SymbolCode } from '@/lib/market/market.types';
 
 interface UseChartPriceLinesParams {
   series: ISeriesApi<'Candlestick'> | null;
   symbol: SymbolCode;
   positions: Position[];
-  showAgentOverlay: boolean;
   showGhostSetup: boolean;
-  structure: DerivedStructureDto | null;
   proposedGhost: GhostSetupProposal | null;
 }
 
@@ -22,9 +20,7 @@ export function useChartPriceLines({
   series,
   symbol,
   positions,
-  showAgentOverlay,
   showGhostSetup,
-  structure,
   proposedGhost,
 }: UseChartPriceLinesParams): void {
   const selectedPosId = usePositionBarStore((s) => s.selectedId);
@@ -91,46 +87,6 @@ export function useChartPriceLines({
       }
     }
 
-    if (showAgentOverlay && structure) {
-      if (structure.pdh && structure.pdh > 0) {
-        lines.push(
-          series.createPriceLine({
-            price: structure.pdh,
-            color: CHART_THEME.pdhLine,
-            lineWidth: 1,
-            lineStyle: LineStyle.LargeDashed,
-            axisLabelVisible: true,
-            title: 'PDH · BSL',
-          }),
-        );
-      }
-      if (structure.pdl && structure.pdl > 0) {
-        lines.push(
-          series.createPriceLine({
-            price: structure.pdl,
-            color: CHART_THEME.pdhLine,
-            lineWidth: 1,
-            lineStyle: LineStyle.LargeDashed,
-            axisLabelVisible: true,
-            title: 'PDL · SSL',
-          }),
-        );
-      }
-      const brk = structure.lastChoch ?? structure.lastBos;
-      if (brk && brk.level > 0) {
-        lines.push(
-          series.createPriceLine({
-            price: brk.level,
-            color: brk.direction === 'UP' ? CHART_THEME.takeProfit : CHART_THEME.stopLoss,
-            lineWidth: 1,
-            lineStyle: LineStyle.Dotted,
-            axisLabelVisible: true,
-            title: `${brk.kind} ${brk.direction}`,
-          }),
-        );
-      }
-    }
-
     if (showGhostSetup && proposedGhost && proposedGhost.symbol === symbol) {
       lines.push(
         series.createPriceLine({
@@ -185,5 +141,5 @@ export function useChartPriceLines({
         }
       }
     };
-  }, [series, symbol, positions, alerts, selectedPosId, draftSl, draftTp, showAgentOverlay, showGhostSetup, structure, proposedGhost]);
+  }, [series, symbol, positions, alerts, selectedPosId, draftSl, draftTp, showGhostSetup, proposedGhost]);
 }

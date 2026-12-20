@@ -10,6 +10,7 @@ import { captureChartViewport, computeVisibleBarsPriceRange, readVisiblePriceRan
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { ChartPanMode, SymbolCode, Timeframe } from '@/lib/market/market.types';
 import type { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
+import type { GlideToLogicalRangeFn } from './use-chart-physics';
 
 interface UseChartViewportSyncParams {
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -21,6 +22,7 @@ interface UseChartViewportSyncParams {
   hasBars: boolean;
   panMode: ChartPanMode;
   resetSeq: number;
+  glideToLogicalRange?: GlideToLogicalRangeFn;
 }
 
 const TIME_AXIS_H = 26;
@@ -35,6 +37,7 @@ export function useChartViewportSync({
   hasBars,
   panMode,
   resetSeq,
+  glideToLogicalRange,
 }: UseChartViewportSyncParams): void {
   const prevResetRef = useRef(resetSeq);
   const prevModeRef = useRef<ChartPanMode>(panMode);
@@ -163,19 +166,19 @@ export function useChartViewportSync({
     if (!chart || !series || !hasBars) return;
 
     const ps = chart.priceScale('right');
+    const ts = chart.timeScale();
     const fCount = futureBarCount(timeframe);
     ps.setAutoScale(true);
-    chart.timeScale().scrollToPosition(DEFAULT_RIGHT_GAP_BARS - fCount, false);
     clearSavedPriceRange(symbol, timeframe);
 
-    requestAnimationFrame(() => {
+    const finalizeReset = () => {
       try {
         const bars = getMarketDataset(symbol, timeframe).bars;
         if (modeRef.current === 'free') {
           const native = readVisiblePriceRange(chart, series, getPaneHeight());
           const fitted = isPriceRangePlausible(native, bars)
             ? native
-            : computeVisibleBarsPriceRange(bars, chart.timeScale().getVisibleLogicalRange());
+            : computeVisibleBarsPriceRange(bars, ts.getVisibleLogicalRange());
           ps.setAutoScale(false);
           if (fitted) ps.setVisibleRange(fitted);
         }
@@ -188,8 +191,19 @@ export function useChartViewportSync({
       } catch {
         // Disposed chart
       }
-    });
-  }, [chart, series, primitive, symbol, timeframe, hasBars, resetSeq]);
+    };
+
+    const bars = getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars);
+    const curLr = ts.getVisibleLogicalRange();
+    if (glideToLogicalRange && curLr && bars.length > 0) {
+      const span = Math.max(12, curLr.to - curLr.from);
+      const targetTo = bars.length - 1 + DEFAULT_RIGHT_GAP_BARS;
+      glideToLogicalRange({ from: targetTo - span, to: targetTo }, { durationMs: 260, onComplete: finalizeReset });
+    } else {
+      ts.scrollToPosition(DEFAULT_RIGHT_GAP_BARS - fCount, false);
+      requestAnimationFrame(finalizeReset);
+    }
+  }, [chart, series, primitive, symbol, timeframe, hasBars, resetSeq, glideToLogicalRange]);
 
   // Jump chart viewport smoothly when clicking a trade in Strategy Tester
   const jumpTarget = useBacktestStore((s) => s.jumpTarget);
@@ -200,10 +214,15 @@ export function useChartViewportSync({
     let idx = bars.findIndex((b) => b.time >= jumpTarget.time);
     if (idx < 0) idx = bars.length - 1;
     try {
-      chart.timeScale().setVisibleLogicalRange({ from: Math.max(-5, idx - 35), to: idx + 35 });
-      requestAnimationFrame(() => primitive?.requestRedraw());
+      const target = { from: Math.max(-5, idx - 35), to: idx + 35 };
+      if (glideToLogicalRange) {
+        glideToLogicalRange(target, { durationMs: 280 });
+      } else {
+        chart.timeScale().setVisibleLogicalRange(target);
+        requestAnimationFrame(() => primitive?.requestRedraw());
+      }
     } catch {
       // Disposed chart
     }
-  }, [jumpTarget, chart, primitive, symbol, timeframe, hasBars]);
+  }, [jumpTarget, chart, primitive, symbol, timeframe, hasBars, glideToLogicalRange]);
 }

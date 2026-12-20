@@ -1,5 +1,7 @@
 import { clipSegmentToViewport, isPointVisible } from '@/lib/drawings/drawing-clip-utils';
 import { computeAnchoredVwap, computeVolumeProfile } from '@/lib/drawings/forecast-volume-utils';
+import { DEFAULT_VP_ROWS, resolveVpIntrabarTimeframe } from '@/lib/drawings/volume-profile-utils';
+import { ensureVpIntrabarBars } from '@/lib/drawings/vp-intrabar-cache';
 import { formatPrice } from '@/lib/risk/risk-utils';
 import { applyDash, drawBadge, drawHandle, hexToRgba } from './drawing-canvas-utils';
 import { renderBarsPattern, renderForecastTool, renderGhostFeed, renderSectorTool } from './forecast-renderers';
@@ -102,7 +104,17 @@ function renderVolumeProfile(
   const latestBar = opts.bars[opts.bars.length - 1];
   const tStart = d.p1.time;
   const tEnd = isAnchored ? (latestBar?.time ?? tStart) : (d.p2?.time ?? tStart);
-  const profile = computeVolumeProfile(opts.bars, tStart, tEnd, 32, 0.7);
+  const loT = Math.min(tStart, tEnd);
+  const hiT = Math.max(tStart, tEnd);
+  const intraTf = opts.isReplay ? null : resolveVpIntrabarTimeframe(opts.stepSec);
+  const intrabarBars = intraTf
+    ? ensureVpIntrabarBars(opts.spec.code, intraTf, loT, hiT + opts.stepSec, opts.stepSec, opts.requestRedraw)
+    : undefined;
+  const profile = computeVolumeProfile(opts.bars, tStart, tEnd, DEFAULT_VP_ROWS, 0.7, {
+    chartStepSec: opts.stepSec,
+    intrabarBars,
+    intrabarTf: intraTf,
+  });
 
   const rawRightX = isAnchored ? (latestBar ? opts.timeToX(latestBar.time) ?? w : w) : (p2?.x ?? p1.x);
   const left = Math.min(p1.x, rawRightX);

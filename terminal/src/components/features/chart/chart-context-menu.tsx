@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { AlarmClockPlus, CalendarClock, Check, Copy, Move, RotateCcw, Settings, Sparkles, Trash2 } from 'lucide-react';
+import { AlarmClockPlus, CalendarClock, Check, Copy, Move, RotateCcw, Settings, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { isSameLocalDay, normalizeImpact, parseEventTimeMs, symbolCurrencies } from '@/lib/history/economic-calendar-utils';
 import { tickBus } from '@/lib/market/tick-bus';
@@ -42,8 +42,6 @@ export function ChartContextMenu({
   const chartPanMode = useWorkspaceStore((s) => s.chartPanMode);
   const toggleChartPanMode = useWorkspaceStore((s) => s.toggleChartPanMode);
   const requestChartViewReset = useWorkspaceStore((s) => s.requestChartViewReset);
-  const agentOverlayOn = useWorkspaceStore((s) => s.agentOverlayOn);
-  const toggleAgentOverlay = useWorkspaceStore((s) => s.toggleAgentOverlay);
   const drawingsLocked = useWorkspaceStore((s) => s.drawingsLocked);
   const openSettingsModal = useWorkspaceStore((s) => s.openSettingsModal);
 
@@ -140,7 +138,6 @@ export function ChartContextMenu({
       <MenuRow icon={<Move className="h-3.5 w-3.5" />} label="Free Pan (2D)" shortcut="Ctrl+⇧F" checked={chartPanMode === 'free'} onClick={() => run(toggleChartPanMode)} />
       <MenuSep />
       <MenuRow icon={<CalendarClock className="h-3.5 w-3.5" />} label="Economic News Pins" dot={hasTodayHighNews} checked={showNewsOnChart} onClick={() => run(toggleNewsOnChart)} />
-      <MenuRow icon={<Sparkles className="h-3.5 w-3.5" />} label="Agent Structure Overlay" checked={agentOverlayOn} onClick={() => run(toggleAgentOverlay)} />
       <MenuSep />
       {selectedDrawing && !selectedDrawing.locked && !drawingsLocked && (
         <MenuRow icon={<Trash2 className="h-3.5 w-3.5" />} label="Delete Selected Drawing" shortcut="Del" danger onClick={() => run(() => deleteDrawing(selectedDrawing.id))} />

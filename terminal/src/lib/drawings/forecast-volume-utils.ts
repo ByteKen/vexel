@@ -113,16 +113,12 @@ export function hitTestForecastOrVolume(
   lineHitPx: number,
 ): HitResult | null {
   const { id, kind: k } = drawing;
-  const { p1, p2, path, slY, tpY, canvasWidth } = coords;
+  const { p1, p2, path } = coords;
   if (!p1) return null;
-  const inVpY = slY === null || tpY === null || (cursor.y >= Math.min(slY, tpY) - 4 && cursor.y <= Math.max(slY, tpY) + 4);
 
   if (k === 'anchored-vwap' || k === 'anchored-vp') {
     if (Math.hypot(cursor.x - p1.x, cursor.y - p1.y) <= handleHitPx + 3) return { drawingId: id, handle: 'p1', distance: 0 };
     if (Math.abs(cursor.x - p1.x) <= lineHitPx + 2) return { drawingId: id, handle: 'p1', distance: Math.abs(cursor.x - p1.x) };
-    if (k === 'anchored-vp' && inVpY && cursor.x >= p1.x && cursor.x <= Math.min(canvasWidth, p1.x + 140)) {
-      return { drawingId: id, handle: 'body', distance: 6 };
-    }
     return null;
   }
 
@@ -153,12 +149,12 @@ export function hitTestForecastOrVolume(
   if (Math.hypot(cursor.x - p1.x, cursor.y - p1.y) <= handleHitPx) return { drawingId: id, handle: 'p1', distance: 0 };
   if (Math.hypot(cursor.x - p2.x, cursor.y - p2.y) <= handleHitPx) return { drawingId: id, handle: 'p2', distance: 0 };
 
-  const minX = Math.min(p1.x, p2.x); const maxX = Math.max(p1.x, p2.x);
   if (k === 'frvp') {
     if (Math.abs(cursor.x - p1.x) <= lineHitPx) return { drawingId: id, handle: 'p1', distance: Math.abs(cursor.x - p1.x) };
     if (Math.abs(cursor.x - p2.x) <= lineHitPx) return { drawingId: id, handle: 'p2', distance: Math.abs(cursor.x - p2.x) };
-    return inVpY && cursor.x >= minX - 3 && cursor.x <= maxX + 3 ? { drawingId: id, handle: 'body', distance: 5 } : null;
+    return null;
   }
+  const minX = Math.min(p1.x, p2.x); const maxX = Math.max(p1.x, p2.x);
   const minY = Math.min(p1.y, p2.y); const maxY = Math.max(p1.y, p2.y);
   return cursor.x >= minX - 8 && cursor.x <= maxX + 8 && cursor.y >= minY - 12 && cursor.y <= maxY + 12
     ? { drawingId: id, handle: 'body', distance: 4 }

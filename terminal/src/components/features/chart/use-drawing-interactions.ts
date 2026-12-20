@@ -14,6 +14,7 @@ import { computeDrawingMovePatch, createDraftItem, cursorForHandle, hitOpenPosit
 import { advanceMultiPointDraft, finalizeCreatedDrawing, finalizePolyDraft, updateDraftWithPoint } from './multi-point-draft-utils';
 import { usePositionBarStore } from './position-bar-state';
 import { nearestBarAtX, pointToScreen, projectDrawing, screenToPoint, shiftTimeByLogicalDelta } from './primitives/chart-coord-utils';
+import { resolveDrawingRevealProgress } from './primitives/drawing-reveal-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { ChartPoint, DrawingItem, DrawingKind, HandleId } from '@/lib/drawings/drawing.types';
 import type { SymbolSpec } from '@/lib/market/market.types';
@@ -54,9 +55,12 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
     const cancelActiveDraft = () => { if (sessionRef.current?.type === 'create') clearDraft(); };
     const findTopHit = (ctx: ReturnType<typeof getCoordCtx>, x: number, y: number, w: number, h: number, sym: string) => {
       const items = useDrawingStore.getState().drawings; const tf = useWorkspaceStore.getState().timeframe;
+      const rev = useAgentStore.getState().planReveal;
+      const elapsed = rev ? Math.max(0, performance.now() - rev.startedAtMs) : Infinity;
       for (let i = items.length - 1; i >= 0; i--) {
         const item = items[i];
-        if (item.symbol !== sym || !isDrawingVisibleOnTimeframe(item, tf)) continue;
+        if (item.symbol !== sym || item.hidden || !isDrawingVisibleOnTimeframe(item, tf)) continue;
+        if (resolveDrawingRevealProgress(rev, item.id, elapsed) <= 0.005) continue;
         const hit = hitTestDrawing({ x, y }, item, projectDrawing(ctx, item, w, h));
         if (hit) return { item, hit };
       }
@@ -101,10 +105,10 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       if (e.button !== 0) return;
       const { x, y, width, height } = localXY(e);
       if (x > width || y > height) return;
-      useAgentStore.getState().finishReveal();
       const ws = useWorkspaceStore.getState(); const ds = useDrawingStore.getState(); const ctx = getCoordCtx();
 
       if (sessionRef.current?.type === 'create' && sessionRef.current.clickMode) {
+        useAgentStore.getState().finishReveal();
         const draft = sessionRef.current.draft;
         if (e.detail >= 2 && isPolyClickTool(draft.kind)) { finishPolySession(); return; }
         const pt = resolvePoint(x, y, e.shiftKey);
@@ -121,6 +125,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
         ? 'measure' : ws.activeTool === 'crosshair' ? null : ws.activeTool;
 
       if (activeKind) {
+        useAgentStore.getState().finishReveal();
         const pt = resolvePoint(x, y, e.shiftKey && ws.activeTool !== 'crosshair');
         if (!pt) return;
         const draft = createDraftItem(activeKind, ws.symbol, ws.timeframe, pt, spec, ctx.stepSec);
@@ -139,6 +144,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
 
       const found = ws.drawingsVisible ? findTopHit(ctx, x, y, width, height, ws.symbol) : null;
       if (found) {
+        useAgentStore.getState().finishReveal();
         posBar.clear(); ds.selectDrawing(found.item.id);
         if (!ws.drawingsLocked && !found.item.locked) {
           const origin = screenToPoint(ctx, x, y);

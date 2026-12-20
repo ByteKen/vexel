@@ -28,8 +28,7 @@ export function ChartSubpaneOverlays({ wrapperRef, containerRef, chart }: ChartS
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const showVolume = useWorkspaceStore((s) => s.showVolume);
   const toggleVolume = useWorkspaceStore((s) => s.toggleVolume);
-  const setBlotterTab = useWorkspaceStore((s) => s.setBlotterTab);
-  const setBlotterHeight = useWorkspaceStore((s) => s.setBlotterHeight);
+  const setScriptModalOpen = useWorkspaceStore((s) => s.setScriptModalOpen);
 
   const volCfg = useIndicatorSettingsStore((s) => s.volume);
   const scriptPrefs = useIndicatorSettingsStore((s) => s.scriptPrefs);
@@ -125,8 +124,7 @@ export function ChartSubpaneOverlays({ wrapperRef, containerRef, chart }: ChartS
 
   const openScriptCode = (scriptId: string) => {
     selectScript(scriptId);
-    setBlotterTab('script');
-    if (useWorkspaceStore.getState().blotterHeight < 268) setBlotterHeight(268);
+    setScriptModalOpen(true);
   };
 
   const toggleExpand = (entry: SubpaneEntry) => {

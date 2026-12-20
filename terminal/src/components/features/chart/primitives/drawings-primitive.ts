@@ -11,6 +11,7 @@ import {
   hasActiveReveal,
   resolveDrawingRevealProgress,
 } from './drawing-reveal-utils';
+import { renderLivePositionZonesBg, renderLivePositionZonesOverlay } from './live-position-zones-renderer';
 import { renderPositionZonesBg } from './position-rr-renderer';
 import { priceBadgeEquals, renderPriceAxisBadge } from './price-axis-badge-renderer';
 import type {
@@ -22,6 +23,7 @@ import type {
   Time,
 } from 'lightweight-charts';
 import type { DrawingItem, GhostOrderLine, ScreenPoint } from '@/lib/drawings/drawing.types';
+import type { LivePositionOverlay } from '@/lib/drawings/live-position-zone-utils';
 import type { Bar, SymbolSpec } from '@/lib/market/market.types';
 import type { CoordContext } from './chart-coord-utils';
 import type { ActiveBuildCursor, BuildCursorSample } from './drawing-build-cursor';
@@ -37,6 +39,8 @@ export interface PrimitiveRenderState {
   editingTextId?: string | null;
   snapHint: { point: ScreenPoint; label: string } | null;
   ghostOrders: GhostOrderLine[];
+  livePositions?: LivePositionOverlay[];
+  isReplay?: boolean;
   reveal?: DrawingRevealState | null;
   spec: SymbolSpec;
   stepSec: number;
@@ -49,6 +53,7 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
   private attachedParam: SeriesAttachedParameter<Time> | null = null;
   private state: PrimitiveRenderState;
   private priceBadge: PriceAxisBadgeState | null = null;
+  private crosshairY: number | null = null;
   private rafId: number | null = null;
   private revealOriginMs: number | null = null;
   private smoothCursor: ActiveBuildCursor | null = null;
@@ -66,7 +71,9 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
     });
     const bgRenderer = mkRenderer((c, w, h, p) => this.drawZonesBehindCandles(c, w, h, p));
     const topRenderer = mkRenderer((c, w, h, p) => this.drawAll(c, w, h, p));
-    const axisRenderer = mkRenderer((c, w, h, p) => renderPriceAxisBadge(c, w, h, p.series as ISeriesApi<'Candlestick'>, this.priceBadge));
+    const axisRenderer = mkRenderer((c, w, h, p) =>
+      renderPriceAxisBadge(c, w, h, p.series as ISeriesApi<'Candlestick'>, this.priceBadge, this.crosshairY, this.state.spec.precision),
+    );
     this.paneViewList = [
       { zOrder: () => 'bottom', renderer: () => bgRenderer },
       { zOrder: () => 'top', renderer: () => topRenderer },
@@ -101,6 +108,13 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
   updatePriceBadge(next: PriceAxisBadgeState | null): void {
     if (priceBadgeEquals(this.priceBadge, next)) return;
     this.priceBadge = next;
+    this.attachedParam?.requestUpdate();
+  }
+
+  updateCrosshairY(y: number | null): void {
+    const next = y !== null && Number.isFinite(y) ? y : null;
+    if (this.crosshairY === next) return;
+    this.crosshairY = next;
     this.attachedParam?.requestUpdate();
   }
 
@@ -140,6 +154,9 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
     const list: DrawingItem[] = [...(this.state.visible ? this.state.drawings : []), ...(this.state.draft ? [this.state.draft] : [])];
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, canvasWidth, canvasHeight); ctx.clip();
+    if (this.state.livePositions?.length) {
+      renderLivePositionZonesBg(ctx, this.state.livePositions, coordCtx, canvasWidth, canvasHeight, this.state.spec, Boolean(this.state.isReplay), priceToY);
+    }
     for (const item of list) {
       if (!isPosKind(item.kind)) continue;
       const prog = resolveDrawingRevealProgress(rev, item.id, elapsed);
@@ -181,8 +198,9 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
         const entry = revealActive ? rev?.entries[item.id] : undefined;
         const baseOpts = {
           selected: item.id === this.state.selectedId, hovered: item.id === this.state.hoveredId,
-          isEditing: item.id === this.state.editingTextId, spec: this.state.spec,
-          stepSec: this.state.stepSec, bars, priceToY, timeToX: tToX,
+          isEditing: item.id === this.state.editingTextId, isReplay: Boolean(this.state.isReplay),
+          spec: this.state.spec, stepSec: this.state.stepSec, bars, priceToY, timeToX: tToX,
+          requestRedraw: () => this.requestRedraw(),
         };
         if (entry && (prog < 0.999 || elapsed - (entry.startMs + entry.durationMs) <= 290)) {
           ctx.save();
@@ -199,7 +217,9 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
 
     if (this.state.draft) {
       renderDrawingItem(ctx, this.state.draft, projectDrawing(coordCtx, this.state.draft, canvasWidth, canvasHeight), {
-        selected: true, hovered: false, isDraft: true, spec: this.state.spec, stepSec: this.state.stepSec, bars, priceToY, timeToX: tToX,
+        selected: true, hovered: false, isDraft: true, isReplay: Boolean(this.state.isReplay),
+        spec: this.state.spec, stepSec: this.state.stepSec, bars, priceToY, timeToX: tToX,
+        requestRedraw: () => this.requestRedraw(),
       });
     }
 
@@ -211,6 +231,10 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
       ctx.lineWidth = 1.4; ctx.setLineDash([5, 5]);
       ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(canvasWidth, Math.round(y) + 0.5); ctx.stroke();
       ctx.restore();
+    }
+
+    if (this.state.livePositions?.length) {
+      renderLivePositionZonesOverlay(ctx, this.state.livePositions, coordCtx, canvasWidth, canvasHeight, this.state.spec, Boolean(this.state.isReplay), priceToY);
     }
 
     if (revealActive && rev) {
