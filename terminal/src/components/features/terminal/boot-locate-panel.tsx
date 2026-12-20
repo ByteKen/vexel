@@ -30,7 +30,7 @@ export function BootLocatePanel({
   };
 
   return (
-    <div className="mx-[18px] mt-5 border-t border-line-muted pt-4">
+    <div className="px-4 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-num text-[9.5px] uppercase tracking-[0.12em] text-ink-secondary">
           Locate MetaTrader 5 Directory
