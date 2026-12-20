@@ -132,11 +132,15 @@ where
     let mut full_text = String::new();
     let mut tool_calls: Vec<LlmToolCall> = Vec::new();
     let mut call_seq: usize = 0;
+    let mut finish_reason: Option<String> = None;
 
     consume_sse_data(resp, cancelled, |data| {
         let Ok(v) = serde_json::from_str::<Value>(data) else { return Ok(()); };
         if let Some(err_msg) = v.pointer("/error/message").and_then(Value::as_str) {
             return Err(ApiError::new("AI_STREAM_ERROR", err_msg.to_string()));
+        }
+        if let Some(reason) = v.pointer("/candidates/0/finishReason").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            finish_reason = Some(reason.to_string());
         }
         let Some(parts) = v.pointer("/candidates/0/content/parts").and_then(Value::as_array) else {
             return Ok(());
@@ -168,5 +172,5 @@ where
     })
     .await?;
 
-    Ok(LlmTurnOutput { text: full_text, tool_calls })
+    Ok(LlmTurnOutput { text: full_text, tool_calls, finish_reason })
 }

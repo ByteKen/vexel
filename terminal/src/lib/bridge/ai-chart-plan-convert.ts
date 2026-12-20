@@ -227,3 +227,10 @@ export function aiChartPlanToDrawings(
 
   return out;
 }
+
+/** Returns IDs of all unlocked AI-placed drawings (`ai-*`) belonging to the given symbol. */
+export function getSymbolAiDrawingIds(drawings: readonly DrawingItem[], symbol: SymbolCode): string[] {
+  return drawings
+    .filter((d) => d.symbol === symbol && !d.locked && d.id.startsWith('ai-'))
+    .map((d) => d.id);
+}

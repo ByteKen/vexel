@@ -29,6 +29,8 @@ pub mod tray;
 pub mod unix_credentials;
 pub mod unix_notify;
 pub mod web_research;
+pub mod whisper_model_http;
+pub mod whisper_model_store;
 pub mod win_autostart;
 pub mod win_credentials;
 pub mod win_folder_picker;

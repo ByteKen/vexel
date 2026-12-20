@@ -1,3 +1,4 @@
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use crate::adapters::agent_hub::AgentHub;
@@ -11,10 +12,35 @@ use crate::use_cases::market_context::{build_market_context, now_iso_utc, Contex
 use crate::use_cases::market_context_v2::{
     build_market_context_v2, collect_groundable_ids, validate_citations, ContextBuildInputV2,
 };
-use crate::use_cases::structure_indicators::normalize_timeframe;
+use crate::use_cases::structure::analyze_structure;
+use crate::use_cases::structure_indicators::{compute_atr14_series, normalize_timeframe};
+use crate::use_cases::structure_v2::analyze_structure_v2;
 
 pub(crate) fn now_utc_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+const MAX_BROKER_OFFSET_SEC: i64 = 14 * 3_600;
+
+pub(crate) fn snap_broker_offset(offset_sec: i64) -> Option<i64> {
+    if offset_sec.abs() > MAX_BROKER_OFFSET_SEC {
+        return None;
+    }
+    Some(((offset_sec as f64 / 1800.0).round() as i64) * 1800)
+}
+
+pub(crate) fn load_broker_offset_file(path: &Path) -> Option<i64> {
+    let raw = std::fs::read_to_string(path).ok()?;
+    let val: Value = serde_json::from_str(&raw).ok()?;
+    val.get("brokerOffsetSec")?.as_i64().and_then(snap_broker_offset)
+}
+
+pub(crate) fn save_broker_offset_file(path: &Path, offset_sec: i64) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let body = serde_json::json!({ "brokerOffsetSec": offset_sec }).to_string();
+    let _ = std::fs::write(path, body);
 }
 
 pub(crate) fn estimate_broker_offset(prev: Option<(i64, i64)>, broker_ms: i64, utc_ms: i64) -> Option<i64> {
@@ -24,11 +50,23 @@ pub(crate) fn estimate_broker_offset(prev: Option<(i64, i64)>, broker_ms: i64, u
     if db <= 0 || du <= 0 || (db - du).abs() > 15_000 {
         return None;
     }
-    let diff_sec = (broker_ms - utc_ms) / 1000;
-    if diff_sec.abs() > 14 * 3_600 {
-        return None;
+    snap_broker_offset((broker_ms - utc_ms) / 1000)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn detect_bos_trigger(
+    version: ContextSchemaVersion, symbol: &str, tf: &str, bars: &[crate::domain::market::Bar],
+    bid_px: f64, spread: f64, broker_offset_sec: i64, prec: u32,
+) -> Option<(i64, String, Value)> {
+    if version == ContextSchemaVersion::V2 {
+        let atr = compute_atr14_series(bars);
+        let st = analyze_structure_v2(bars, &atr, bid_px, spread, broker_offset_sec, prec);
+        let ev = st.structure.last_external_event.or(st.structure.last_internal_event)?;
+        return Some((ev.time, format!("{symbol} {tf} {} {} ({:?}) @ {}", ev.kind, ev.direction, ev.quality, ev.level), serde_json::json!(ev)));
     }
-    Some(((diff_sec as f64 / 1800.0).round() as i64) * 1800)
+    let st = analyze_structure(bars, prec);
+    let bos = st.last_bos.or(st.last_choch)?;
+    Some((bos.time, format!("{symbol} {tf} {} {} @ {}", bos.kind, bos.direction, bos.level), serde_json::json!(bos)))
 }
 
 impl AgentHub {
@@ -127,6 +165,34 @@ impl AgentHub {
 
     pub fn cached_bars(&self, symbol: &str, timeframe: &str) -> Vec<crate::domain::market::Bar> {
         self.inner.lock().map(|g| g.mtf.get_bars(symbol, timeframe)).unwrap_or_default()
+    }
+
+    pub fn init_broker_offset_store(&self, path: PathBuf) {
+        let loaded = load_broker_offset_file(&path);
+        if let Ok(mut g) = self.inner.lock() {
+            g.broker_offset_path = Some(path);
+            if !g.broker_offset_calibrated {
+                if let Some(off) = loaded {
+                    g.broker_offset_sec = off;
+                }
+            }
+        }
+    }
+
+    /// Seeds `broker_offset_sec` from a persisted frontend cache when live tick calibration
+    /// has not yet observed two advancing weekday ticks (e.g. cold weekend startup).
+    pub fn seed_broker_offset(&self, offset_sec: i64) {
+        let Some(snapped) = snap_broker_offset(offset_sec) else { return };
+        let mut persist: Option<PathBuf> = None;
+        if let Ok(mut g) = self.inner.lock() {
+            if !g.broker_offset_calibrated && g.broker_offset_sec != snapped {
+                g.broker_offset_sec = snapped;
+                persist = g.broker_offset_path.clone();
+            }
+        }
+        if let Some(path) = persist {
+            save_broker_offset_file(&path, snapped);
+        }
     }
 
     pub fn broker_offset_sec(&self) -> i64 {

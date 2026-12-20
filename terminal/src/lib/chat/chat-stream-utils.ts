@@ -1,140 +1,12 @@
-import type { AiProviderId, ChatMessage, ChatStreamEvent } from './chat.types';
+import { advancePlanOnCodeFence, advancePlanOnQuestionResolved } from './chat-plan-progress';
+import type { ChatMessage, ChatQuestionRecord, ChatStreamEvent } from './chat.types';
 
-const HISTORY_STORAGE_KEY = 'vexel.ai.chat.history.v1';
-const CUSTOM_MODELS_STORAGE_KEY = 'vexel.ai.custom_models.v1';
-export const MAX_STORED_MESSAGES = 40;
-export const MAX_CONTEXT_TURNS = 16;
-export const MAX_CUSTOM_MODELS_PER_PROVIDER = 16;
-
-export type SavedCustomModelsMap = Partial<Record<AiProviderId, string[]>>;
-
-export function loadSavedCustomModels(): SavedCustomModelsMap {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(CUSTOM_MODELS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object') return {};
-    const out: SavedCustomModelsMap = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      if (Array.isArray(v)) {
-        const clean = v
-          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-          .slice(0, MAX_CUSTOM_MODELS_PER_PROVIDER);
-        if (clean.length > 0) out[k as AiProviderId] = clean;
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-export function saveSavedCustomModels(map: SavedCustomModelsMap): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(CUSTOM_MODELS_STORAGE_KEY, JSON.stringify(map));
-  } catch { /* quota */ }
-}
-
-export function recordVerifiedCustomModel(
-  current: SavedCustomModelsMap,
-  provider: AiProviderId,
-  rawModel: string,
-  builtInModels: readonly string[],
-): SavedCustomModelsMap {
-  const model = rawModel.trim();
-  if (!model || builtInModels.includes(model)) return current;
-  const prev = current[provider] ?? [];
-  if (prev[0] === model) return current;
-  const nextList = [model, ...prev.filter((m) => m !== model)].slice(0, MAX_CUSTOM_MODELS_PER_PROVIDER);
-  const next: SavedCustomModelsMap = { ...current, [provider]: nextList };
-  saveSavedCustomModels(next);
-  return next;
-}
-
-export function removeSavedCustomModel(
-  current: SavedCustomModelsMap,
-  provider: AiProviderId,
-  rawModel: string,
-): SavedCustomModelsMap {
-  const prev = current[provider] ?? [];
-  const nextList = prev.filter((m) => m !== rawModel);
-  if (nextList.length === prev.length) return current;
-  const next: SavedCustomModelsMap = { ...current };
-  if (nextList.length > 0) next[provider] = nextList;
-  else delete next[provider];
-  saveSavedCustomModels(next);
-  return next;
-}
-
-export function loadStoredChatMessages(): ChatMessage[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(-MAX_STORED_MESSAGES) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveStoredChatMessages(messages: ChatMessage[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const slim = messages.slice(-MAX_STORED_MESSAGES).map(({ imagePreviewUrl: _omit, thinking, ...rest }) => ({
-      ...rest,
-      ...(thinking ? { thinking: thinking.slice(0, 4000) } : {}),
-    }));
-    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(slim));
-  } catch { /* quota */ }
-}
-
-export function formatToolPillLabel(name: string): string {
-  switch (name) {
-    case 'get_market_context': return 'Market Context';
-    case 'get_session_window_stats': return 'Window Stats';
-    case 'get_volume_profile': return 'Volume Profile';
-    case 'draw_chart_plan': return 'Draw Chart Plan';
-    case 'capture_chart_snapshot': return 'Chart Vision';
-    case 'get_pinned_drawings': return 'Pinned Drawings';
-    case 'propose_ghost_setup': return 'Ghost Setup';
-    case 'search_web': return 'Web Search';
-    case 'fetch_webpage': return 'Read Page';
-    default: return name;
-  }
-}
-
-export function describeChatActivity(msg: ChatMessage | undefined): string {
-  if (!msg) return 'Thinking…';
-  const running = [...(msg.tools ?? [])].reverse().find((t) => t.status === 'running');
-  if (running) {
-    switch (running.name) {
-      case 'search_web':
-        return running.summary ? `Searching "${running.summary}"…` : 'Searching web…';
-      case 'fetch_webpage':
-        return running.summary ? `Reading ${running.summary}…` : 'Reading webpage…';
-      case 'get_market_context':
-        return running.summary ? `Loading ${running.summary} context…` : 'Loading market context…';
-      case 'get_session_window_stats':
-        return running.summary ? `Checking ${running.summary} history…` : 'Checking window history…';
-      case 'get_volume_profile':
-        return running.summary ? `Computing ${running.summary} volume profile…` : 'Computing volume profile…';
-      case 'draw_chart_plan':
-        return 'Drawing setup on chart…';
-      case 'get_pinned_drawings':
-        return 'Checking pinned drawings…';
-      case 'capture_chart_snapshot':
-        return 'Inspecting live chart…';
-      case 'propose_ghost_setup':
-        return 'Preparing Ghost Setup…';
-      default:
-        return `Running ${running.name}…`;
-    }
-  }
-  return msg.content.trim().length > 0 ? 'Analyzing & writing…' : 'Thinking…';
-}
+export { describeChatActivity, formatToolPillLabel } from './chat-tool-labels';
+export {
+  loadSavedCustomModels, loadStoredChatMessages, MAX_CONTEXT_TURNS, MAX_CUSTOM_MODELS_PER_PROVIDER,
+  MAX_STORED_MESSAGES, recordVerifiedCustomModel, removeSavedCustomModel, saveSavedCustomModels, saveStoredChatMessages,
+} from './chat-storage-utils';
+export type { SavedCustomModelsMap } from './chat-storage-utils';
 
 export function extractChatError(err: unknown): string {
   if (typeof err === 'string') return err;
@@ -142,17 +14,24 @@ export function extractChatError(err: unknown): string {
   return 'AI request failed.';
 }
 
+function skipPendingQuestions(questions: ChatQuestionRecord[] | undefined): ChatQuestionRecord[] | undefined {
+  if (!questions?.some((q) => q.status === 'pending')) return questions;
+  return questions.map((q) => (q.status === 'pending' ? { ...q, status: 'skipped' } : q));
+}
+
 export function applyChatStreamEvent(
   messages: readonly ChatMessage[],
   ev: ChatStreamEvent,
 ): { messages: ChatMessage[]; finished: boolean; error: string | null } {
   const now = Date.now();
-  if (ev.kind === 'thinking' && ev.text) {
+  if (ev.kind === 'thinking') {
+    const target = messages.find((m) => m.id === ev.requestId);
+    if (!target || (target.hadThinking && target.startedAtMs !== undefined)) {
+      return { messages: messages as ChatMessage[], finished: false, error: null };
+    }
     return {
       messages: messages.map((m) =>
-        m.id === ev.requestId
-          ? { ...m, startedAtMs: m.startedAtMs ?? now, thinking: (m.thinking ?? '') + ev.text }
-          : m,
+        m.id === ev.requestId ? { ...m, startedAtMs: m.startedAtMs ?? now, hadThinking: true } : m,
       ),
       finished: false,
       error: null,
@@ -164,10 +43,14 @@ export function applyChatStreamEvent(
       messages: messages.map((m) => {
         if (m.id !== ev.requestId) return m;
         const thinkingMs =
-          m.thinkingMs === undefined && m.startedAtMs && (m.thinking || (m.tools?.length ?? 0) > 0)
+          m.thinkingMs === undefined && m.startedAtMs && (m.hadThinking || m.thinking || (m.tools?.length ?? 0) > 0)
             ? Math.max(100, now - m.startedAtMs)
             : m.thinkingMs;
-        return { ...m, thinkingMs, content: m.content + ev.text };
+        const nextContent = m.content + ev.text;
+        const planSteps = m.planSteps?.length
+          ? advancePlanOnCodeFence(m.planSteps, m.content, nextContent)
+          : m.planSteps;
+        return { ...m, thinkingMs, content: nextContent, planSteps };
       }),
       finished: false,
       error: null,
@@ -211,13 +94,112 @@ export function applyChatStreamEvent(
     };
   }
 
+  if (ev.kind === 'question_prompt' && ev.callId && ev.prompt) {
+    return {
+      messages: messages.map((m) => {
+        if (m.id !== ev.requestId) return m;
+        const prev = m.questions ?? [];
+        if (prev.some((q) => q.callId === ev.callId)) return m;
+        return {
+          ...m,
+          startedAtMs: m.startedAtMs ?? now,
+          questionPausedAtMs: m.questionPausedAtMs ?? now,
+          questions: [...prev, { callId: ev.callId!, prompt: ev.prompt!, status: 'pending' }],
+        };
+      }),
+      finished: false,
+      error: null,
+    };
+  }
+
+  if (ev.kind === 'question_resolved' && ev.callId && ev.submission) {
+    const status = ev.submission.skippedAll ? 'skipped' : 'answered';
+    return {
+      messages: messages.map((m) => {
+        if (m.id !== ev.requestId || !m.questions) return m;
+        const addedPause = m.questionPausedAtMs ? Math.max(0, now - m.questionPausedAtMs) : 0;
+        const planSteps = advancePlanOnQuestionResolved(m.planSteps);
+        return {
+          ...m,
+          pausedMs: (m.pausedMs ?? 0) + addedPause,
+          questionPausedAtMs: undefined,
+          planSteps,
+          questions: m.questions.map((q) =>
+            q.callId === ev.callId ? { ...q, status, submission: ev.submission } : q,
+          ),
+        };
+      }),
+      finished: false,
+      error: null,
+    };
+  }
+
+  if (ev.kind === 'ticket_suggestion' && ev.callId && ev.proposal) {
+    return {
+      messages: messages.map((m) => {
+        if (m.id !== ev.requestId) return m;
+        const prev = m.ticketSuggestions ?? [];
+        if (prev.some((t) => t.callId === ev.callId || t.proposal.id === ev.proposal!.id)) return m;
+        return { ...m, ticketSuggestions: [...prev, { callId: ev.callId!, proposal: ev.proposal!, status: 'pending' }] };
+      }),
+      finished: false, error: null,
+    };
+  }
+  if (ev.kind === 'chart_plan' && ev.callId && ev.plan) {
+    return {
+      messages: messages.map((m) => {
+        if (m.id !== ev.requestId) return m;
+        const prev = m.chartPlans ?? [];
+        if (prev.some((p) => p.callId === ev.callId || p.plan.id === ev.plan!.id)) return m;
+        return { ...m, chartPlans: [...prev, { callId: ev.callId!, plan: ev.plan!, status: 'pending' }] };
+      }),
+      finished: false, error: null,
+    };
+  }
+  if (ev.kind === 'watch_suggestion' && ev.callId && ev.watch) {
+    return {
+      messages: messages.map((m) => {
+        if (m.id !== ev.requestId) return m;
+        const prev = m.watchSuggestions ?? [];
+        if (prev.some((w) => w.callId === ev.callId || w.watch.id === ev.watch!.id)) return m;
+        return { ...m, watchSuggestions: [...prev, { callId: ev.callId!, watch: ev.watch!, status: 'pending' }] };
+      }),
+      finished: false, error: null,
+    };
+  }
+
+  if (ev.kind === 'plan_update' && ev.steps) {
+    const focus = ev.focus?.trim() || undefined;
+    return {
+      messages: messages.map((m) =>
+        m.id === ev.requestId ? { ...m, startedAtMs: m.startedAtMs ?? now, planSteps: ev.steps!, planFocus: focus } : m,
+      ),
+      finished: false,
+      error: null,
+    };
+  }
+
   if (ev.kind === 'done' || ev.kind === 'cancelled') {
     return {
       messages: messages.map((m) => {
         if (m.id !== ev.requestId) return m;
-        const thinkingMs = m.thinkingMs ?? (m.startedAtMs ? Math.max(100, now - m.startedAtMs) : undefined);
+        const totalPaused = (m.pausedMs ?? 0) + (m.questionPausedAtMs ? Math.max(0, now - m.questionPausedAtMs) : 0);
+        const activeMs = m.startedAtMs ? Math.max(100, now - m.startedAtMs - totalPaused) : undefined;
+        const hasMultiStepWork = (m.tools?.length ?? 0) > 0 || (m.planSteps?.length ?? 0) > 0;
+        const thinkingMs = hasMultiStepWork ? (activeMs ?? m.thinkingMs) : (m.thinkingMs ?? activeMs);
         const content = ev.kind === 'cancelled' && !m.content.trim() ? '_Generation stopped._' : m.content;
-        return { ...m, thinkingMs, content };
+        const planSteps = m.planSteps
+          ? m.planSteps.map((s) => {
+              if (ev.kind === 'cancelled' || ev.incomplete) {
+                return s.status === 'in_progress' ? { ...s, status: 'pending' as const } : s;
+              }
+              return s.status === 'in_progress' ? { ...s, status: 'done' as const } : s;
+            })
+          : m.planSteps;
+        return {
+          ...m, thinkingMs, pausedMs: undefined, questionPausedAtMs: undefined, planFocus: undefined,
+          content, planSteps, questions: skipPendingQuestions(m.questions),
+        };
       }),
       finished: true,
       error: null,
@@ -226,12 +208,7 @@ export function applyChatStreamEvent(
 
   if (ev.kind === 'error') {
     const msg = ev.message || 'AI provider returned an error.';
-    return {
-      messages: messages.map((m) => (m.id === ev.requestId ? { ...m, error: msg } : m)),
-      finished: true,
-      error: msg,
-    };
+    return { messages: messages.map((m) => (m.id === ev.requestId ? { ...m, error: msg, questions: skipPendingQuestions(m.questions) } : m)), finished: true, error: msg };
   }
-
   return { messages: [...messages], finished: false, error: null };
 }

@@ -154,6 +154,7 @@ where
 
     let mut full_text = String::new();
     let mut partials: BTreeMap<u64, PartialAnthropicTool> = BTreeMap::new();
+    let mut finish_reason: Option<String> = None;
 
     consume_sse_data(resp, cancelled, |data| {
         let Ok(v) = serde_json::from_str::<Value>(data) else { return Ok(()); };
@@ -196,6 +197,11 @@ where
                     }
                 }
             }
+            "message_delta" => {
+                if let Some(reason) = v.pointer("/delta/stop_reason").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                    finish_reason = Some(reason.to_string());
+                }
+            }
             "error" => {
                 let msg = v.pointer("/error/message").and_then(Value::as_str).unwrap_or("Anthropic stream error");
                 return Err(ApiError::new("AI_STREAM_ERROR", msg.to_string()));
@@ -216,5 +222,5 @@ where
         })
         .collect();
 
-    Ok(LlmTurnOutput { text: full_text, tool_calls })
+    Ok(LlmTurnOutput { text: full_text, tool_calls, finish_reason })
 }

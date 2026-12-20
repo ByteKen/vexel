@@ -8,6 +8,7 @@ import {
   computeDrawingRevealProgress,
   computeRevealTotalMs,
 } from '@/components/features/chart/primitives/drawing-reveal-utils';
+import { getSymbolAiDrawingIds } from '@/lib/bridge/ai-chart-plan-convert';
 import { aiChartPlanToDrawings } from '@/lib/bridge/ai-chart-plan.types';
 import { hitTestDrawing } from '@/lib/drawings/drawing-geometry-utils';
 import { isEditableLabelKind, resolveInlineEditorPlacement } from '@/lib/drawings/drawing-label-utils';
@@ -217,5 +218,14 @@ describe('aiChartPlanToDrawings, badge hit-testing & on-chart inline editing', (
     const entries = buildRevealEntries(items);
     expect(entries[items[1].id].toolLabel).toBe('Volume Profile');
     expect(entries[items[2].id].toolLabel).toBe('Anchored VWAP');
+  });
+
+  it('filters only unlocked AI-placed drawings on the active symbol for Clear AI drawings pill', () => {
+    const aiItems = aiChartPlanToDrawings(samplePlan, 'GOLD', '15m', 1765000000, 1000);
+    const lockedAi = { ...aiItems[0], id: 'ai-locked-1', locked: true };
+    const manualGold = { ...aiItems[1], id: 'drw-manual-1', locked: false };
+    const otherSymbolAi = { ...aiItems[2], id: 'ai-other-1', symbol: 'EURUSD' as const, locked: false };
+    const ids = getSymbolAiDrawingIds([aiItems[3], lockedAi, manualGold, otherSymbolAi], 'GOLD');
+    expect(ids).toEqual([aiItems[3].id]);
   });
 });

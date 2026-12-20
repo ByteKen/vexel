@@ -1,59 +1,106 @@
 import { useState } from 'react';
-import { Check, Code2, Copy } from 'lucide-react';
-import { useScriptStore } from '@/stores/script-state';
-import { useWorkspaceStore } from '@/stores/workspace-state';
+import { Check, Copy } from 'lucide-react';
+import { chatClient } from '@/lib/chat/chat-client';
+import { splitMarkdownBlocks, tokenizeInlineMarkdown } from '@/lib/chat/chat-markdown-utils';
+import { cn } from '@/lib/utils';
+import type { TableAlign } from '@/lib/chat/chat-markdown-utils';
 
-export function FormattedTextBlock({ text }: { text: string }) {
-  const lines = text.split(/\r?\n/);
+const ALIGN_CLS: Record<TableAlign, string> = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
+};
+
+export function FormattedTextBlock({ text, animateBlocks = false }: { text: string; animateBlocks?: boolean }) {
+  const segments = splitMarkdownBlocks(text);
+  const animCls = animateBlocks ? 'chat-reveal-block' : undefined;
   return (
-    <div className="space-y-1.5">
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-        if (!trimmed) return <div key={i} className="h-1.5" />;
-        if (/^---+$/.test(trimmed)) {
-          return <hr key={i} className="my-2 border-0 border-t border-white/10" />;
-        }
-        if (/^>\s?/.test(trimmed)) {
+    <div className="space-y-2.5">
+      {segments.map((seg, sIdx) => {
+        if (seg.kind === 'table') {
           return (
-            <blockquote
-              key={i}
-              className="m-0 border-l-2 border-white/25 pl-3 text-[12.5px] italic text-ink-secondary"
-            >
-              {renderInlineText(trimmed.replace(/^>\s?/, ''), `bq-${i}`)}
-            </blockquote>
-          );
-        }
-        if (/^#{1,6}\s+/.test(trimmed)) {
-          return (
-            <div key={i} className="pt-2 pb-0.5 text-[14px] font-semibold tracking-[-0.015em] text-white">
-              {renderInlineText(trimmed.replace(/^#{1,6}\s+/, ''), `h-${i}`)}
+            <div key={`t-${sIdx}`} className={cn('my-2 overflow-x-auto rounded-[10px] border border-white/[0.1] bg-[#0a0a0e]', animCls)}>
+              <table className="w-full min-w-[260px] border-collapse font-num text-[12px]">
+                <thead>
+                  <tr className="border-b border-white/[0.08] bg-[#121218]">
+                    {seg.headers.map((h, ci) => (
+                      <th key={ci} className={cn('px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#9e9eaa]', ALIGN_CLS[seg.alignments[ci] ?? 'left'])}>
+                        {renderInlineText(h, `th-${sIdx}-${ci}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {seg.rows.map((row, ri) => (
+                    <tr key={ri} className={cn('transition-colors hover:bg-white/[0.03]', ri > 0 && 'border-t border-white/[0.05]', animCls)}>
+                      {row.map((cell, ci) => (
+                        <td key={ci} className={cn('px-3 py-1.5 text-[#dedee6]', ALIGN_CLS[seg.alignments[ci] ?? 'left'])}>
+                          {renderInlineText(cell, `td-${sIdx}-${ri}-${ci}`)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           );
         }
-        if (/^\d+\.\s+/.test(trimmed)) {
-          const numMatch = /^(\d+\.)\s+(.*)$/.exec(trimmed);
-          return (
-            <div key={i} className="flex items-start gap-2 pl-0.5">
-              <span className="mt-0.5 shrink-0 font-num text-[11.5px] text-ink-muted">{numMatch?.[1]}</span>
-              <span className="min-w-0 flex-1">{renderInlineText(numMatch?.[2] ?? trimmed, `ol-${i}`)}</span>
-            </div>
-          );
-        }
-        if (/^[-*•]\s+/.test(trimmed)) {
-          return (
-            <div key={i} className="flex items-start gap-2 pl-0.5">
-              <span className="mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/35" />
-              <span className="min-w-0 flex-1">{renderInlineText(trimmed.replace(/^[-*•]\s+/, ''), `li-${i}`)}</span>
-            </div>
-          );
-        }
-        return <p key={i} className="m-0">{renderInlineText(line, `p-${i}`)}</p>;
+
+        return (
+          <div key={`l-${sIdx}`} className="space-y-2.5">
+            {seg.lines.map((line, i) => {
+              const trimmed = line.trim();
+              if (!trimmed) return <div key={i} className="h-1" />;
+              if (/^---+$/.test(trimmed)) return <hr key={i} className={cn('my-2 border-0 border-t border-white/10', animCls)} />;
+              if (/^>\s?/.test(trimmed)) {
+                return (
+                  <blockquote key={i} className={cn('m-0 rounded-[8px] border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[12.5px] italic text-ink-secondary', animCls)}>
+                    {renderInlineText(trimmed.replace(/^>\s?/, ''), `bq-${sIdx}-${i}`)}
+                  </blockquote>
+                );
+              }
+              if (/^#{1,6}\s+/.test(trimmed)) {
+                return (
+                  <div key={i} className={cn('pt-2.5 pb-0.5 text-[14.5px] font-semibold tracking-[-0.015em] text-white', animCls)}>
+                    {renderInlineText(trimmed.replace(/^#{1,6}\s+/, ''), `h-${sIdx}-${i}`)}
+                  </div>
+                );
+              }
+              if (/^\d+\.\s+/.test(trimmed)) {
+                const numMatch = /^(\d+\.)\s+(.*)$/.exec(trimmed);
+                return (
+                  <div key={i} className={cn('flex items-start gap-2 pl-0.5', animCls)}>
+                    <span className="mt-0.5 shrink-0 font-num text-[11.5px] text-ink-muted">{numMatch?.[1]}</span>
+                    <span className="min-w-0 flex-1">{renderInlineText(numMatch?.[2] ?? trimmed, `ol-${sIdx}-${i}`)}</span>
+                  </div>
+                );
+              }
+              if (/^[-*•]\s+/.test(trimmed)) {
+                return (
+                  <div key={i} className={cn('flex items-start gap-2 pl-0.5', animCls)}>
+                    <span className="mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/35" />
+                    <span className="min-w-0 flex-1">{renderInlineText(trimmed.replace(/^[-*•]\s+/, ''), `li-${sIdx}-${i}`)}</span>
+                  </div>
+                );
+              }
+              return <p key={i} className={cn('m-0', animCls)}>{renderInlineText(line, `p-${sIdx}-${i}`)}</p>;
+            })}
+          </div>
+        );
       })}
     </div>
   );
 }
 
-export function CodeBlockCard({ lang, code, isPine }: { lang: string; code: string; isPine: boolean }) {
+export function CodeBlockCard({
+  lang,
+  code,
+  animateBlocks = false,
+}: {
+  lang: string;
+  code: string;
+  animateBlocks?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -64,67 +111,49 @@ export function CodeBlockCard({ lang, code, isPine }: { lang: string; code: stri
     } catch { /* clipboard unavailable */ }
   };
 
-  const handleOpenInEditor = () => {
-    const titleMatch = /(?:indicator|strategy|study)\s*\(\s*["']([^"']+)["']/.exec(code);
-    const name = titleMatch?.[1]?.trim() || 'AI Script';
-    useScriptStore.getState().importScript(name, code);
-    const ws = useWorkspaceStore.getState();
-    if (!ws.blotterOpen) ws.toggleBlotter();
-    ws.setBlotterTab('script');
-    if (ws.blotterHeight < 240) ws.setBlotterHeight(276);
-  };
-
   return (
-    <div className="my-2 overflow-hidden rounded-[8px] border border-white/10 bg-[#08080a]">
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#111115] px-3 py-1.5">
-        <span className="font-num text-[10.5px] uppercase tracking-[0.06em] text-ink-muted">{lang}</span>
-        <div className="flex items-center gap-1.5">
-          {isPine && (
-            <button
-              type="button"
-              onClick={handleOpenInEditor}
-              className="inline-flex items-center gap-1 rounded-[4px] border border-amber-500/45 bg-amber-500/12 px-2 py-0.5 text-[10.5px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
-            >
-              <Code2 className="h-3 w-3" />
-              <span>Open in Script Editor</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className="inline-flex items-center gap-1 rounded-[4px] border border-line px-2 py-0.5 text-[10.5px] text-ink-secondary hover:text-ink cursor-pointer"
-          >
-            {copied ? <Check className="h-3 w-3 text-bull-bright" /> : <Copy className="h-3 w-3" />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
-          </button>
-        </div>
+    <div className={cn('my-2 overflow-hidden rounded-[10px] border border-white/[0.1] bg-[#08080b]', animateBlocks && 'chat-reveal-block')}>
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#101015] px-3 py-1.5">
+        <span className="font-num text-[10.5px] uppercase tracking-[0.06em] text-[#8d8d98]">{lang}</span>
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          className="inline-flex items-center gap-1 rounded-[5px] border border-white/[0.12] px-2 py-0.5 text-[10.5px] text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+        >
+          {copied ? <Check className="h-3 w-3 text-bull-bright" /> : <Copy className="h-3 w-3" />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
       </div>
-      <pre className="m-0 max-h-[260px] overflow-auto p-3 font-num text-[12px] leading-[1.55] text-[#e0e0e5]">
-        {code}
-      </pre>
+      <pre className="m-0 max-h-[260px] overflow-auto p-3 font-num text-[12px] leading-[1.55] text-[#e0e0e5]">{code}</pre>
     </div>
   );
 }
 
 function renderInlineText(line: string, keyPrefix: string) {
-  const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
-    }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+  return tokenizeInlineMarkdown(line).map((tok, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    if (tok.kind === 'bold') return <strong key={key} className="font-semibold text-white">{tok.value}</strong>;
+    if (tok.kind === 'italic') return <em key={key} className="italic text-ink">{tok.value}</em>;
+    if (tok.kind === 'code') {
       return (
-        <code
-          key={`${keyPrefix}-c-${idx}`}
-          className="rounded-[4px] border border-white/10 bg-white/[0.06] px-1.5 py-0.25 font-num text-[12px] text-amber-200"
-        >
-          {part.slice(1, -1)}
+        <code key={key} className="rounded-[4px] border border-white/10 bg-white/[0.06] px-1.5 py-0.25 font-num text-[12px] text-amber-200">
+          {tok.value}
         </code>
       );
     }
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2 && !part.startsWith('**')) {
-      return <em key={`${keyPrefix}-i-${idx}`} className="italic text-ink">{part.slice(1, -1)}</em>;
+    if (tok.kind === 'link') {
+      return (
+        <button
+          key={key}
+          type="button"
+          title={tok.url}
+          onClick={() => void chatClient.openExternalUrl(tok.url)}
+          className="inline cursor-pointer rounded-[3px] text-left text-sky-300 underline decoration-sky-300/40 underline-offset-2 transition-colors hover:text-sky-200 hover:decoration-sky-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45"
+        >
+          {tok.label}
+        </button>
+      );
     }
-    return <span key={`${keyPrefix}-t-${idx}`}>{part}</span>;
+    return <span key={key}>{tok.value}</span>;
   });
 }

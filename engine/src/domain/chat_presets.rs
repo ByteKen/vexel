@@ -39,6 +39,13 @@ impl ReasoningEffort {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveChatSkill {
+    pub name: String,
+    pub instructions: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderPreset {
@@ -54,17 +61,17 @@ pub struct ProviderPreset {
 pub fn provider_presets() -> Vec<ProviderPreset> {
     vec![
         ProviderPreset {
-            id: AiProviderId::Openai, label: "OpenAI",
-            default_base_url: AiProviderId::Openai.default_base_url(),
-            default_model: AiProviderId::Openai.default_model(),
-            models: &["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-terra", "gpt-6-luna", "gpt-5.4"],
-            requires_key: true, supports_vision: true,
-        },
-        ProviderPreset {
             id: AiProviderId::Anthropic, label: "Anthropic",
             default_base_url: AiProviderId::Anthropic.default_base_url(),
             default_model: AiProviderId::Anthropic.default_model(),
             models: &["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-haiku-5-5"],
+            requires_key: true, supports_vision: true,
+        },
+        ProviderPreset {
+            id: AiProviderId::Openai, label: "OpenAI",
+            default_base_url: AiProviderId::Openai.default_base_url(),
+            default_model: AiProviderId::Openai.default_model(),
+            models: &["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-terra", "gpt-6-luna", "gpt-5.4"],
             requires_key: true, supports_vision: true,
         },
         ProviderPreset {

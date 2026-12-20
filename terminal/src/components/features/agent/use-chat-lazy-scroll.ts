@@ -78,9 +78,18 @@ export function useChatLazyScroll(messages: readonly ChatMessage[], streaming: b
     pinnedBottomRef.current = true;
   }, []);
 
+  const followIfPinned = useCallback(() => {
+    if (!pinnedBottomRef.current) return;
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+
   const lastMsg = messages[messages.length - 1];
   const lastContentLen = lastMsg?.content.length ?? 0;
+  const lastThinkingLen = lastMsg?.thinking?.length ?? 0;
   const lastToolCount = lastMsg?.tools?.length ?? 0;
+  const lastPlanCount = lastMsg?.planSteps?.length ?? 0;
+  const lastQuestionCount = lastMsg?.questions?.length ?? 0;
 
   useLayoutEffect(() => {
     const delta = messages.length - prevMsgCountRef.current;
@@ -94,7 +103,7 @@ export function useChatLazyScroll(messages: readonly ChatMessage[], streaming: b
     if (!pinnedBottomRef.current && delta <= 0) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, lastContentLen, lastToolCount, streaming]);
+  }, [messages.length, lastContentLen, lastThinkingLen, lastToolCount, lastPlanCount, lastQuestionCount, streaming]);
 
   const isFreshMessage = useCallback(
     (id: string) => !initialIdsRef.current.has(id),
@@ -110,6 +119,7 @@ export function useChatLazyScroll(messages: readonly ChatMessage[], streaming: b
     handleFeedScroll,
     scrollToLatest,
     pinToBottom,
+    followIfPinned,
     isFreshMessage,
   };
 }

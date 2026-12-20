@@ -155,13 +155,11 @@ export const agentClient = {
     timeframe: Timeframe,
     feeds?: string[],
     schemaVersion?: ContextSchemaVersion,
+    brokerOffsetSec?: number | null,
   ): Promise<AnyMarketContextSnapshot | null> {
     if (!isTauriRuntime()) return null;
     return call<AnyMarketContextSnapshot>('get_market_context', {
-      symbol,
-      timeframe,
-      feeds: feeds ?? null,
-      schemaVersion: schemaVersion ?? null,
+      symbol, timeframe, feeds: feeds ?? null, schemaVersion: schemaVersion ?? null, brokerOffsetSec: brokerOffsetSec ?? null,
     });
   },
 

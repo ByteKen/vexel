@@ -4,6 +4,7 @@ import { getMarketDataset } from '@/hooks/use-market-stream';
 import { agentClient } from '@/lib/bridge/agent-client';
 import { aiChartPlanToDrawings } from '@/lib/bridge/ai-chart-plan.types';
 import { captureActiveChartPng } from '@/lib/bridge/chart-snapshot-utils';
+import { getBrokerOffsetSec } from '@/lib/market/chart-time-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useDrawingStore } from '@/stores/drawing-state';
@@ -109,7 +110,7 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
     let disposed = false;
 
     const refresh = () => {
-      void agentClient.getContext(activeSymbol, activeTimeframe, undefined, schemaVersion).then((ctx) => {
+      void agentClient.getContext(activeSymbol, activeTimeframe, undefined, schemaVersion, getBrokerOffsetSec()).then((ctx) => {
         if (ctx && !disposed) useAgentStore.getState().setContext(ctx);
       });
     };

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use crate::domain::market::ApiError;
-pub use super::chat_presets::{provider_presets, ProviderPreset, ReasoningEffort};
+pub use super::chat_presets::{provider_presets, ActiveChatSkill, ProviderPreset, ReasoningEffort};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -96,7 +96,7 @@ pub struct AiChatConfig {
     pub model: String,
     #[serde(default)]
     pub custom_base_url: String,
-    #[serde(default = "default_temp")]
+    #[serde(default = "default_chat_temperature")]
     pub temperature: f32,
     #[serde(default = "default_max_tokens")]
     pub max_tokens: u32,
@@ -110,7 +110,7 @@ pub struct AiChatConfig {
     pub custom_instructions: String,
 }
 
-fn default_temp() -> f32 { 0.3 }
+pub fn default_chat_temperature() -> f32 { 0.2 }
 fn default_max_tokens() -> u32 { 0 }
 fn default_true() -> bool { true }
 
@@ -120,7 +120,7 @@ impl Default for AiChatConfig {
             provider: AiProviderId::Openai,
             model: AiProviderId::Openai.default_model().into(),
             custom_base_url: String::new(),
-            temperature: default_temp(),
+            temperature: default_chat_temperature(),
             max_tokens: default_max_tokens(),
             enable_tools: true,
             enable_web_search: true,
@@ -168,10 +168,9 @@ pub struct ChatSendRequest {
     pub replay_active: bool,
     #[serde(default)]
     pub chart_context: Option<String>,
-    #[serde(default)]
-    pub chart_tz_offset_min: Option<i32>,
-    #[serde(default)]
-    pub chart_tz_label: Option<String>,
+    #[serde(default)] pub chart_tz_offset_min: Option<i32>,
+    #[serde(default)] pub chart_tz_label: Option<String>,
+    #[serde(default)] pub active_skills: Vec<ActiveChatSkill>,
 }
 
 #[derive(Debug, Clone)]
@@ -192,6 +191,7 @@ pub enum LlmMessage {
 pub struct LlmTurnOutput {
     pub text: String,
     pub tool_calls: Vec<LlmToolCall>,
+    pub finish_reason: Option<String>,
 }
 
 /// Masks an API key into a safe display hint (never reveals the full secret).

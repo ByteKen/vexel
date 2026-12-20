@@ -33,7 +33,11 @@ pub async fn get_market_context(
     timeframe: Option<String>,
     feeds: Option<Vec<String>>,
     schema_version: Option<String>,
+    broker_offset_sec: Option<i64>,
 ) -> Result<Value, ApiError> {
+    if let Some(offset) = broker_offset_sec {
+        state.agent_hub.seed_broker_offset(offset);
+    }
     if let (Some(sym), Some(tf)) = (symbol.as_deref(), timeframe.as_deref()) {
         state.agent_hub.set_active_stream(Some(sym), tf);
     }

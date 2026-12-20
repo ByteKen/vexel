@@ -6,6 +6,7 @@ import type {
   AiConnectionTestResult,
   AiProviderId,
   AiProviderKeyStatus,
+  ChatQuestionSubmission,
   ChatStreamEvent,
 } from './chat.types';
 
@@ -24,6 +25,7 @@ export interface SendChatPayload {
   chartContext?: string | null;
   chartTzOffsetMin?: number | null;
   chartTzLabel?: string | null;
+  activeSkills?: Array<{ name: string; instructions: string }>;
 }
 
 export const chatClient = {
@@ -86,6 +88,20 @@ export const chatClient = {
   async cancelStream(requestId: string): Promise<boolean> {
     if (!isTauriRuntime()) return false;
     return call<boolean>('cancel_ai_chat_stream', { requestId });
+  },
+
+  async submitQuestionAnswer(submission: ChatQuestionSubmission): Promise<boolean> {
+    if (!isTauriRuntime()) return false;
+    return call<boolean>('submit_ai_chat_question_answer', { submission });
+  },
+
+  async openExternalUrl(url: string): Promise<void> {
+    if (!/^https?:\/\//i.test(url)) return;
+    if (!isTauriRuntime()) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    await call('open_external_url', { url });
   },
 
   async subscribeStream(onEvent: (ev: ChatStreamEvent) => void): Promise<() => void> {

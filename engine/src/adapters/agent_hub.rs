@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use tokio::sync::broadcast;
-use crate::adapters::agent_hub_context::{estimate_broker_offset, now_utc_secs};
+use crate::adapters::agent_hub_context::{detect_bos_trigger, estimate_broker_offset, now_utc_secs, save_broker_offset_file};
 use crate::adapters::agent_snapshot::SnapshotStore;
 use crate::adapters::mt5_bridge::EventSink;
 use crate::adapters::mtf_cache::MtfBarCache;
@@ -17,14 +17,14 @@ use crate::domain::structure::{
     LiveQuoteSnapshot, SnapshotMeta, DEFAULT_MCP_ADDR, DEFAULT_WS_ADDR,
 };
 use crate::use_cases::market_context::{find_touched_pinned_levels, now_iso_utc};
-use crate::use_cases::structure::{analyze_structure, symbol_pip_size, symbol_precision};
-use crate::use_cases::structure_indicators::{compute_atr14_series, normalize_timeframe, round_prec};
-use crate::use_cases::structure_v2::analyze_structure_v2;
+use crate::use_cases::structure::symbol_pip_size;
+use crate::use_cases::structure_indicators::{normalize_timeframe, round_prec, symbol_precision};
 
 pub(crate) struct HubInner {
     pub(crate) active_symbol: String, pub(crate) active_timeframe: String,
     pub(crate) quotes: HashMap<String, LiveQuoteSnapshot>, pub(crate) mtf: MtfBarCache,
-    pub(crate) broker_offset_sec: i64, prev_tick_clock: HashMap<String, (i64, i64)>,
+    pub(crate) broker_offset_sec: i64, pub(crate) broker_offset_calibrated: bool,
+    pub(crate) broker_offset_path: Option<PathBuf>, prev_tick_clock: HashMap<String, (i64, i64)>,
     last_bos_time: HashMap<String, i64>, touch_cooldowns: HashMap<String, Instant>,
     last_spread_alert: HashMap<String, Instant>, pub(crate) groundable_ids: HashMap<String, HashSet<String>>,
     pub(crate) account: Option<AccountSnapshot>, pub(crate) positions: Vec<Position>,
@@ -38,7 +38,8 @@ impl Default for HubInner {
         Self {
             active_symbol: "XAUUSD".into(), active_timeframe: "15m".into(),
             quotes: HashMap::new(), mtf: MtfBarCache::default(),
-            broker_offset_sec: 0, prev_tick_clock: HashMap::new(),
+            broker_offset_sec: 0, broker_offset_calibrated: false, broker_offset_path: None,
+            prev_tick_clock: HashMap::new(),
             last_bos_time: HashMap::new(), touch_cooldowns: HashMap::new(),
             last_spread_alert: HashMap::new(), groundable_ids: HashMap::new(),
             account: None, positions: Vec::new(), cached_drawings: Vec::new(),
@@ -159,53 +160,51 @@ impl AgentHub {
 
     pub fn record_tick(&self, symbol: &str, bid: f64, ask: f64, spread_pips: f64, ts_ms: u64, bar: &Bar) {
         let prec = symbol_precision(symbol);
+        let bid_px = round_prec(bid, prec);
         let mid = round_prec((bid + ask) * 0.5, prec);
         let mut to_emit: Vec<(&'static str, String, String, Value)> = Vec::new();
+        let mut persist_offset: Option<(PathBuf, i64)> = None;
         {
             let Ok(mut guard) = self.inner.lock() else { return };
             let g = &mut *guard;
             let tf = g.active_timeframe.clone();
             let key = format!("{}:{tf}", symbol.trim().to_ascii_uppercase());
-            g.quotes.insert(symbol.to_string(), LiveQuoteSnapshot { bid: round_prec(bid, prec), ask: round_prec(ask, prec), mid, spread_pips: round_prec(spread_pips, 2), ts_ms });
+            g.quotes.insert(symbol.to_string(), LiveQuoteSnapshot { bid: bid_px, ask: round_prec(ask, prec), mid, spread_pips: round_prec(spread_pips, 2), ts_ms });
 
             if ts_ms > 0 {
                 let utc_ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
                 let prev = g.prev_tick_clock.insert(symbol.to_string(), (ts_ms as i64, utc_ms));
-                if let Some(off) = estimate_broker_offset(prev, ts_ms as i64, utc_ms) { g.broker_offset_sec = off; }
+                if let Some(off) = estimate_broker_offset(prev, ts_ms as i64, utc_ms) {
+                    let changed = !g.broker_offset_calibrated || g.broker_offset_sec != off;
+                    g.broker_offset_sec = off;
+                    g.broker_offset_calibrated = true;
+                    if changed { if let Some(p) = &g.broker_offset_path { persist_offset = Some((p.clone(), off)); } }
+                }
             }
 
-            let (prev_t, closed_bar, series) = g.mtf.record_tick_update(symbol, &tf, mid, ts_ms, bar);
+            let (prev_t, closed_bar, series) = g.mtf.record_tick_update(symbol, &tf, bid_px, ts_ms, bar);
             if let (Some(prev), Some(closed)) = (prev_t, closed_bar) {
                 if bar.time > prev && g.config.on_bar_close {
                     to_emit.push(("on_bar_close", tf.clone(), format!("{symbol} {tf} bar closed @ {}", closed.close), serde_json::json!({ "closedBar": closed })));
                 }
                 if g.config.on_bos {
-                    if g.config.schema_version == ContextSchemaVersion::V2 {
-                        let atr = compute_atr14_series(&series);
-                        let st = analyze_structure_v2(&series, &atr, mid, (ask - bid).max(0.0), g.broker_offset_sec, prec);
-                        if let Some(ev) = st.structure.last_external_event.or(st.structure.last_internal_event) {
-                            if g.last_bos_time.get(&key).copied() != Some(ev.time) {
-                                g.last_bos_time.insert(key.clone(), ev.time);
-                                to_emit.push(("on_bos", tf.clone(), format!("{symbol} {tf} {} {} ({:?}) @ {}", ev.kind, ev.direction, ev.quality, ev.level), serde_json::json!(ev)));
-                            }
-                        }
-                    } else {
-                        let st = analyze_structure(&series, prec);
-                        if let Some(bos) = st.last_bos.or(st.last_choch) {
-                            if g.last_bos_time.get(&key).copied() != Some(bos.time) {
-                                g.last_bos_time.insert(key.clone(), bos.time);
-                                to_emit.push(("on_bos", tf.clone(), format!("{symbol} {tf} {} {} @ {}", bos.kind, bos.direction, bos.level), serde_json::json!(bos)));
-                            }
+                    let closed_series = if bar.time > prev && series.len() > 1 { &series[..series.len() - 1] } else { &series[..] };
+                    if let Some((ev_time, summary, detail)) = detect_bos_trigger(
+                        g.config.schema_version, symbol, &tf, closed_series, bid_px, (ask - bid).max(0.0), g.broker_offset_sec, prec,
+                    ) {
+                        if g.last_bos_time.get(&key).copied() != Some(ev_time) {
+                            g.last_bos_time.insert(key.clone(), ev_time);
+                            to_emit.push(("on_bos", tf.clone(), summary, detail));
                         }
                     }
                 }
             }
 
             if g.config.on_level_touch && !g.cached_drawings.is_empty() {
-                for (id, label, level) in find_touched_pinned_levels(&g.cached_drawings, symbol, mid, symbol_pip_size(symbol) * 3.0) {
+                for (id, label, level) in find_touched_pinned_levels(&g.cached_drawings, symbol, bid_px, symbol_pip_size(symbol) * 3.0) {
                     if g.touch_cooldowns.get(&id).map(|t| t.elapsed() > Duration::from_secs(60)).unwrap_or(true) {
                         g.touch_cooldowns.insert(id.clone(), Instant::now());
-                        to_emit.push(("on_level_touch", tf.clone(), format!("{symbol} touched pinned \"{label}\" ({level})"), serde_json::json!({ "drawingId": id, "label": label, "level": level, "price": mid })));
+                        to_emit.push(("on_level_touch", tf.clone(), format!("{symbol} touched pinned \"{label}\" ({level})"), serde_json::json!({ "drawingId": id, "label": label, "level": level, "price": bid_px })));
                     }
                 }
             }
@@ -217,6 +216,7 @@ impl AgentHub {
                 to_emit.push(("on_spread_spike", tf, format!("{symbol} spread spike: {spread_pips:.1} pips"), serde_json::json!({ "spreadPips": spread_pips })));
             }
         }
+        if let Some((path, off)) = persist_offset { save_broker_offset_file(&path, off); }
         for (trig, tf, summary, detail) in to_emit { self.push_trigger(trig, symbol, &tf, summary, detail); }
     }
 

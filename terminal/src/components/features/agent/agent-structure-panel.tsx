@@ -4,6 +4,7 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { getSymbolSpec } from '@/constants/symbols';
 import { agentClient } from '@/lib/bridge/agent-client';
 import { captureActiveChartPng } from '@/lib/bridge/chart-snapshot-utils';
+import { getBrokerOffsetSec } from '@/lib/market/chart-time-utils';
 import { cn } from '@/lib/utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useDrawingStore } from '@/stores/drawing-state';
@@ -63,13 +64,13 @@ export function AgentStructurePanel() {
     const nextCfg = { ...telemetry.config, schemaVersion: nextVer } as const;
     setConfig(nextCfg);
     void agentClient.updateConfig(nextCfg);
-    void agentClient.getContext(symbol, timeframe, enabledFeeds, nextVer).then((snap) => {
+    void agentClient.getContext(symbol, timeframe, enabledFeeds, nextVer, getBrokerOffsetSec()).then((snap) => {
       if (snap) useAgentStore.getState().setContext(snap);
     });
   };
 
   const handleCopyContext = async () => {
-    const fresh = (await agentClient.getContext(symbol, timeframe, enabledFeeds, schemaVersion)) ?? context;
+    const fresh = (await agentClient.getContext(symbol, timeframe, enabledFeeds, schemaVersion, getBrokerOffsetSec())) ?? context;
     if (!fresh) return;
     try {
       await navigator.clipboard.writeText(JSON.stringify(fresh, null, 2));
@@ -136,14 +137,16 @@ export function AgentStructurePanel() {
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
         <StructureReadoutCard spec={spec} timeframe={timeframe} context={activeCtx} />
 
-        <GhostScenarioCard
-          ghost={proposedGhost}
-          spec={spec}
-          ghostVisible={ghostVisible}
-          onToggleGhost={toggleGhost}
-          onDismiss={() => { setProposedGhost(null); void agentClient.clearGhost(); }}
-          onLoadTicket={(g) => loadTicketPreset({ symbol: g.symbol, side: g.side, orderType: g.orderType, entry: g.entry, sl: g.sl, tp: g.tp, lots: g.lots })}
-        />
+        {proposedGhost && proposedGhost.symbol === symbol && (
+          <GhostScenarioCard
+            ghost={proposedGhost}
+            spec={spec}
+            ghostVisible={ghostVisible}
+            onToggleGhost={toggleGhost}
+            onDismiss={() => { setProposedGhost(null); void agentClient.clearGhost(); }}
+            onLoadTicket={(g) => loadTicketPreset({ symbol: g.symbol, side: g.side, orderType: g.orderType, entry: g.entry, sl: g.sl, tp: g.tp, lots: g.lots })}
+          />
+        )}
 
         {activeSnapshot && (
           <div className="overflow-hidden rounded-[4px] border border-line bg-surface-deep">

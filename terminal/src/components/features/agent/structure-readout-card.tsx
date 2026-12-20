@@ -16,10 +16,25 @@ function biasClasses(bias?: MarketBias): string {
   return 'border-line bg-surface-deep text-ink-secondary';
 }
 
+function closedMarketBadgeLabel(state: string): string {
+  if (state === 'CLOSED_WEEKEND') return 'WEEKEND';
+  if (state === 'DISCONNECTED') return 'OFFLINE';
+  if (state === 'STALE_FEED') return 'STALE';
+  return 'CLOSED';
+}
+
 export function StructureReadoutCard({ spec, timeframe, context }: StructureReadoutCardProps) {
   const st = toOverlayStructure(context);
   const v2 = isMarketContextV2(context) ? context : null;
+  const marketStatus = v2?.marketStatus ?? null;
+  const isMarketClosed = Boolean(marketStatus && !marketStatus.isOpen);
   const biasTone = biasClasses(st?.bias);
+  const sessionBadge = isMarketClosed && marketStatus
+    ? closedMarketBadgeLabel(marketStatus.state)
+    : st?.session.replace(/_/g, ' ');
+  const regimeLabel = isMarketClosed && marketStatus
+    ? marketStatus.state.replace(/_/g, ' ')
+    : v2?.regime?.state.replace(/_/g, ' ');
 
   return (
     <>
@@ -29,9 +44,17 @@ export function StructureReadoutCard({ spec, timeframe, context }: StructureRead
             {spec.code} · {timeframe}
           </span>
           <div className="flex items-center gap-1.5">
-            {st && (
-              <span className="rounded-[3px] border border-line bg-surface-deep px-1.5 py-0.5 font-num text-[8.5px] text-ink-secondary">
-                {st.session.replace(/_/g, ' ')}
+            {sessionBadge && (
+              <span
+                title={marketStatus?.summary}
+                className={cn(
+                  'rounded-[3px] border px-1.5 py-0.5 font-num text-[8.5px]',
+                  isMarketClosed
+                    ? 'border-amber-400/40 bg-amber-400/10 text-amber-200'
+                    : 'border-line bg-surface-deep text-ink-secondary',
+                )}
+              >
+                {sessionBadge}
               </span>
             )}
             <span className={cn('rounded-[3px] border px-1.5 py-0.5 font-num text-[8.5px] font-semibold', biasTone)}>
@@ -71,7 +94,7 @@ export function StructureReadoutCard({ spec, timeframe, context }: StructureRead
 
         {v2?.regime && (
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 font-num text-[9px] text-ink-muted">
-            <span>{v2.regime.state.replace(/_/g, ' ')} · ER {v2.regime.efficiencyRatio20.toFixed(2)}</span>
+            <span title={marketStatus?.summary}>{regimeLabel} · ER {v2.regime.efficiencyRatio20.toFixed(2)}</span>
             {v2.structure?.dealingRange && (
               <span className="text-ink-secondary">
                 {v2.structure.dealingRange.pricePosPct.toFixed(0)}% {v2.structure.dealingRange.zone.replace(/_/g, ' ')}

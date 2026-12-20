@@ -85,6 +85,36 @@ export function markAiIconUrlFailed(url: string): void {
   failedAiIconUrls.add(url);
 }
 
+const PROVIDER_ORDER: Record<AiProviderId, number> = {
+  anthropic: 0,
+  openai: 1,
+  gemini: 2,
+  openrouter: 3,
+  deepseek: 4,
+  groq: 5,
+  ollama: 6,
+  custom: 7,
+};
+
+const MODEL_BRAND_ORDER: Partial<Record<AiBrandKind, number>> = {
+  claude: 0,
+  chatgpt: 1,
+  gemini: 2,
+};
+
+/** Returns canonical provider rank: Claude (Anthropic) -> OpenAI -> Gemini -> others. */
+export function getProviderSortRank(provider: AiProviderId): number {
+  return PROVIDER_ORDER[provider] ?? 99;
+}
+
+/** Sorts models in Claude -> OpenAI -> Gemini -> others order while preserving order within each family. */
+export function sortModelsByBrandOrder(models: readonly string[], provider: AiProviderId): string[] {
+  return models
+    .map((m, idx) => ({ m, idx, rank: MODEL_BRAND_ORDER[resolveAiBrand(m, provider)] ?? 3 }))
+    .sort((a, b) => a.rank - b.rank || a.idx - b.idx)
+    .map((x) => x.m);
+}
+
 /** Formats a raw provider/model ID into a clean chat display name (e.g. "claude-fable-5.2", "gpt-6.2-sol", "gemini-4-neon"). */
 export function formatAiModelDisplayName(model?: string, provider?: AiProviderId): string {
   const raw = (model ?? '').trim();

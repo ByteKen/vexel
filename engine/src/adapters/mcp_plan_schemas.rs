@@ -67,7 +67,7 @@ pub fn plan_tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "get_volume_profile",
-            "description": "Read-only: computes an exact 32-bin Volume Profile (POC, VAH, VAL, top HVNs, top LVNs, pricePosition) and Anchored VWAP (±1σ) from live MT5 bars over any range or lookback window, matching Vexel's canvas FRVP / Anchored VP / Anchored VWAP tools 1:1. Call this before referencing or drawing `frvp`, `anchored-vp`, or `anchored-vwap` so your levels and drawn histogram align.",
+            "description": "Read-only: computes a 32-bin Volume Profile (POC, VAH, VAL, top HVNs, top LVNs, pricePosition) and Anchored VWAP (±1σ) from live MT5 bars over any range or lookback window, matching Vexel's canvas FRVP / Anchored VP / Anchored VWAP math 1:1.",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
             "inputSchema": {
                 "type": "object",

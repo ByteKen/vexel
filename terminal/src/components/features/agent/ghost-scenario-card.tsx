@@ -22,17 +22,7 @@ export function GhostScenarioCard({
   onDismiss,
 }: GhostScenarioCardProps) {
   if (!ghost || ghost.symbol !== spec.code) {
-    return (
-      <div className="rounded-[5px] border border-dashed border-line-focus bg-surface-deep p-2.5">
-        <div className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
-          Ghost Setup Proposal · Read-Only Isolation
-        </div>
-        <p className="mt-1 text-[10px] leading-snug text-ink-muted">
-          No active scenario for {spec.code}. Connected MCP agents can call{' '}
-          <code className="font-num text-[9.5px] text-ink-secondary">propose_ghost_setup</code> on :7420 to plot a grounded preview for manual review.
-        </p>
-      </div>
-    );
+    return null;
   }
 
   const stopPips = Math.abs(ghost.entry - ghost.sl) / spec.pipSize;

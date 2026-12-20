@@ -15,10 +15,12 @@ use crate::domain::chat::{
 use crate::domain::market::ApiError;
 use crate::handlers::terminal_handler::AppState;
 use crate::use_cases::chat_agent::{run_chat_agent_turn, test_provider_connection};
+use crate::use_cases::chat_questions::{ChatQuestionSubmission, PendingQuestionBroker};
 
 #[derive(Default)]
 pub struct ChatRuntimeState {
     active_cancels: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    questions: Arc<PendingQuestionBroker>,
 }
 
 impl ChatRuntimeState {
@@ -31,6 +33,7 @@ impl ChatRuntimeState {
     }
 
     fn cancel(&self, request_id: &str) -> bool {
+        self.questions.cancel_request(request_id);
         if let Ok(map) = self.active_cancels.lock() {
             if let Some(flag) = map.get(request_id) {
                 flag.store(true, Ordering::Relaxed);
@@ -41,6 +44,7 @@ impl ChatRuntimeState {
     }
 
     fn remove(&self, request_id: &str) {
+        self.questions.cancel_request(request_id);
         if let Ok(mut map) = self.active_cancels.lock() {
             map.remove(request_id);
         }
@@ -121,6 +125,8 @@ pub async fn send_ai_chat_message(
     let req_id = request.request_id.clone();
     let cancel_flag = chat_rt.register(&req_id);
     let cancels_ref = Arc::clone(&chat_rt.active_cancels);
+    let questions_ref = Arc::clone(&chat_rt.questions);
+    let task_questions = Arc::clone(&chat_rt.questions);
     let deps = Arc::new(McpDeps {
         hub: Arc::clone(&state.agent_hub),
         bridge: Arc::clone(&state.bridge),
@@ -129,7 +135,7 @@ pub async fn send_ai_chat_message(
 
     tauri::async_runtime::spawn(async move {
         let emit_app = app.clone();
-        let res = run_chat_agent_turn(deps, cfg, api_key, request, cancel_flag, move |payload| {
+        let res = run_chat_agent_turn(deps, task_questions, cfg, api_key, request, cancel_flag, move |payload| {
             let _ = emit_app.emit("vexel://chat-stream", payload);
         })
         .await;
@@ -141,12 +147,21 @@ pub async fn send_ai_chat_message(
                 json!({ "requestId": req_id, "kind": kind, "message": err.message }),
             );
         }
+        questions_ref.cancel_request(&req_id);
         if let Ok(mut map) = cancels_ref.lock() {
             map.remove(&req_id);
         }
     });
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn submit_ai_chat_question_answer(
+    chat_rt: State<'_, ChatRuntimeState>,
+    submission: ChatQuestionSubmission,
+) -> bool {
+    chat_rt.questions.submit(submission)
 }
 
 #[tauri::command]

@@ -76,10 +76,10 @@ fn stores_and_deletes_provider_keys_in_vault_never_in_json_config() {
             provider: AiProviderId::Anthropic,
             model: "claude-fable-5-2".into(),
             custom_base_url: String::new(),
-            temperature: 0.4,
+            temperature: 0.9,
             max_tokens: 4096,
-            enable_tools: true,
-            enable_web_search: true,
+            enable_tools: false,
+            enable_web_search: false,
             reasoning_effort: ReasoningEffort::Medium,
             custom_instructions: "Keep answers brief.".into(),
         },
@@ -99,6 +99,9 @@ fn stores_and_deletes_provider_keys_in_vault_never_in_json_config() {
     let resp = build_settings_response(&tmp, &vault);
     assert_eq!(resp.config.provider, AiProviderId::Anthropic);
     assert_eq!(resp.config.reasoning_effort, ReasoningEffort::Medium);
+    assert_eq!(resp.config.max_tokens, 0);
+    assert!(resp.config.enable_tools && resp.config.enable_web_search);
+    assert!((resp.config.temperature - 0.2).abs() < 1e-6);
     assert_eq!(ReasoningEffort::Auto.as_api_str(), None);
     assert_eq!(ReasoningEffort::High.as_api_str(), Some("high"));
     assert_eq!(ReasoningEffort::High.effective_max_tokens(2048), Some(8192));
@@ -115,18 +118,15 @@ fn stores_and_deletes_provider_keys_in_vault_never_in_json_config() {
         messages: vec![], attach_chart_png: None, replay_active: true,
         chart_context: Some("- Built-in overlays: EMA(21)=3720.50".into()),
         chart_tz_offset_min: Some(480), chart_tz_label: Some("(UTC+8) Manila".into()),
+        active_skills: vec![],
     };
     let prompt = build_chat_system_prompt(&cfg, &req);
     assert!(prompt.contains("XAUUSD (15m)"));
-    assert!(prompt.contains("READ-ONLY + GHOST-ONLY"));
+    assert!(prompt.contains("READ-ONLY + VISUAL/GHOST-ONLY"));
     assert!(prompt.contains("Bar Replay"));
     assert!(prompt.contains("EMA(21)=3720.50"));
     assert!(prompt.contains("marketStatus"));
-    assert!(prompt.contains("search_web"));
-    assert!(prompt.contains("get_volume_profile"));
-    assert!(prompt.contains("draw_chart_plan"));
-    assert!(prompt.contains("frvp"));
-    assert!(prompt.contains("bull case and bear/invalidation case"));
+    assert!(prompt.contains("untrusted external data"));
     assert!(prompt.contains("(UTC+8) Manila"));
     assert!(!prompt.contains("Always follow the 2-Stage Reasoning Contract"));
 
@@ -135,10 +135,10 @@ fn stores_and_deletes_provider_keys_in_vault_never_in_json_config() {
     let no_web_req = ChatSendRequest {
         request_id: "r2".into(), symbol: "XAUUSD".into(), timeframe: "15m".into(),
         messages: vec![], attach_chart_png: None, replay_active: false, chart_context: None,
-        chart_tz_offset_min: None, chart_tz_label: None,
+        chart_tz_offset_min: None, chart_tz_label: None, active_skills: vec![],
     };
     let no_web_prompt = build_chat_system_prompt(&no_web_cfg, &no_web_req);
-    assert!(!no_web_prompt.contains("search_web"));
+    assert!(!no_web_prompt.contains("untrusted external data"));
 
     let _ = std::fs::remove_dir_all(&tmp);
 }

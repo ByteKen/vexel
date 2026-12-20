@@ -6,7 +6,7 @@ use crate::use_cases::ai_chart_plan_parse::parse_and_validate_chart_plan;
 use crate::use_cases::market_context::now_iso_utc;
 use crate::use_cases::session_window_stats::compute_session_window_stats;
 use crate::use_cases::structure_indicators::{normalize_timeframe, timeframe_seconds};
-use crate::use_cases::volume_profile::compute_volume_profile_stats;
+use crate::use_cases::volume_profile::{compute_volume_profile_stats, resolve_vp_intrabar_timeframe};
 
 const WINDOW_HISTORY_BARS: u32 = 1_800;
 const WINDOW_HISTORY_TIMEOUT: Duration = Duration::from_millis(2_500);
@@ -84,7 +84,44 @@ async fn run_volume_profile_tool(deps: &McpDeps, args: &Value) -> Value {
         }
     }
 
-    match compute_volume_profile_stats(&sym, tf, &bars, start_time, end_time, lookback, 32, 0.7) {
+    let step_sec = timeframe_seconds(tf);
+    let (eff_start, eff_end) = match (start_time, end_time) {
+        (Some(st), Some(et)) => (Some(st.min(et)), Some(st.max(et))),
+        (Some(st), None) => (Some(st), bars.last().map(|b| b.time)),
+        _ => {
+            let n = lookback.clamp(10, 1_500);
+            let from_idx = bars.len().saturating_sub(n);
+            (bars.get(from_idx).map(|b| b.time), bars.last().map(|b| b.time))
+        }
+    };
+
+    // Upgrade to lower-timeframe intrabars when available and covering the exact requested window
+    let mut use_tf = tf;
+    let mut use_bars = bars;
+    let mut use_end = end_time;
+    if let (Some(intra_tf), Some(win_start), Some(win_end)) = (resolve_vp_intrabar_timeframe(tf), eff_start, eff_end) {
+        let intra_end = win_end + step_sec - 1;
+        let mut intra = deps.hub.cached_bars(&sym, intra_tf);
+        let covers = |list: &[crate::domain::market::Bar]| {
+            list.first().is_some_and(|b| b.time <= win_start + step_sec)
+                && list.last().is_some_and(|b| b.time >= win_end - step_sec)
+        };
+        if !covers(&intra) && deps.bridge.is_connected() {
+            let intra_step = timeframe_seconds(intra_tf).max(60);
+            let span_bars = ((intra_end - win_start).max(step_sec) / intra_step + 40).clamp(300, 4_000) as u32;
+            if let Ok(fetched) = deps.bridge.request_history(sym.clone(), intra_tf.to_string(), span_bars, None, WINDOW_HISTORY_TIMEOUT).await {
+                if fetched.len() > intra.len() { intra = fetched; }
+            }
+        }
+        if covers(&intra) {
+            use_tf = intra_tf;
+            use_bars = intra;
+            use_end = Some(intra_end);
+        }
+    }
+
+    let use_lookback = if use_tf != tf { 4_000 } else { lookback };
+    match compute_volume_profile_stats(&sym, use_tf, &use_bars, eff_start, use_end, use_lookback, 24, 0.7) {
         Ok(stats) => json!({ "content": [{ "type": "text", "text": serde_json::to_string(&stats).unwrap_or_default() }] }),
         Err(e) => json!({ "isError": true, "content": [{ "type": "text", "text": e.message }] }),
     }

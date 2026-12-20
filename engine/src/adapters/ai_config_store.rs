@@ -1,13 +1,23 @@
 use std::path::Path;
 use crate::domain::chat::{
-    mask_api_key, migrate_retired_model, provider_presets, resolve_effective_base_url,
-    AiChatConfig, AiChatSettingsResponse, AiProviderId, AiProviderKeyStatus,
+    default_chat_temperature, mask_api_key, migrate_retired_model, provider_presets,
+    resolve_effective_base_url, AiChatConfig, AiChatSettingsResponse, AiProviderId,
+    AiProviderKeyStatus,
 };
 use crate::domain::market::ApiError;
 use crate::ports::secrets::CredentialStorePort;
 
 const CONFIG_FILE_NAME: &str = "ai_chat_config.json";
 const VAULT_SERVER_NAMESPACE: &str = "AI_PROVIDER";
+
+/// Enforces managed defaults for settings hidden from the UI so legacy config files
+/// cannot trap users with disabled tools, token caps, or noisy temperature.
+fn normalize_managed_defaults(cfg: &mut AiChatConfig) {
+    cfg.temperature = default_chat_temperature();
+    cfg.max_tokens = 0;
+    cfg.enable_tools = true;
+    cfg.enable_web_search = true;
+}
 
 pub fn load_ai_config(app_dir: &Path) -> AiChatConfig {
     let path = app_dir.join(CONFIG_FILE_NAME);
@@ -16,8 +26,7 @@ pub fn load_ai_config(app_dir: &Path) -> AiChatConfig {
     };
     let mut cfg = serde_json::from_str::<AiChatConfig>(&text).unwrap_or_default();
     cfg.model = migrate_retired_model(cfg.provider, &cfg.model);
-    cfg.temperature = cfg.temperature.clamp(0.0, 2.0);
-    cfg.max_tokens = if cfg.max_tokens == 0 { 0 } else { cfg.max_tokens.clamp(256, 131_072) };
+    normalize_managed_defaults(&mut cfg);
     cfg
 }
 
@@ -28,8 +37,7 @@ pub fn save_ai_config(app_dir: &Path, mut cfg: AiChatConfig) -> Result<AiChatCon
     }
     cfg.custom_base_url = cfg.custom_base_url.trim().to_string();
     cfg.custom_instructions = cfg.custom_instructions.chars().take(2000).collect();
-    cfg.temperature = cfg.temperature.clamp(0.0, 2.0);
-    cfg.max_tokens = if cfg.max_tokens == 0 { 0 } else { cfg.max_tokens.clamp(256, 131_072) };
+    normalize_managed_defaults(&mut cfg);
     let _ = resolve_effective_base_url(&cfg)?;
 
     let _ = std::fs::create_dir_all(app_dir);
@@ -103,5 +111,40 @@ pub fn build_settings_response(
         config: load_ai_config(app_dir),
         key_statuses: load_all_key_statuses(creds),
         presets: provider_presets(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::chat::ReasoningEffort;
+
+    #[test]
+    fn load_and_save_enforce_managed_defaults() {
+        let dir = std::env::temp_dir().join(format!("vexel_ai_defaults_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let saved = save_ai_config(
+            &dir,
+            AiChatConfig {
+                provider: AiProviderId::Openai,
+                model: "gpt-6.2-sol".into(),
+                custom_base_url: String::new(),
+                temperature: 1.1,
+                max_tokens: 2048,
+                enable_tools: false,
+                enable_web_search: false,
+                reasoning_effort: ReasoningEffort::High,
+                custom_instructions: "Rule 1".into(),
+            },
+        )
+        .unwrap();
+        let loaded = load_ai_config(&dir);
+        for cfg in [&saved, &loaded] {
+            assert_eq!(cfg.max_tokens, 0);
+            assert!(cfg.enable_tools && cfg.enable_web_search);
+            assert_eq!(cfg.reasoning_effort, ReasoningEffort::High);
+            assert!((cfg.temperature - default_chat_temperature()).abs() < 1e-6);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -21,19 +21,44 @@ pub fn build_http_client() -> Result<Client, ApiError> {
         .map_err(|e| ApiError::new("AI_HTTP_INIT", format!("HTTP client error: {e}")))
 }
 
-pub fn format_provider_http_error(provider: &str, status: StatusCode, body: &str) -> ApiError {
-    let parsed = serde_json::from_str::<Value>(body).ok();
-    let detail = parsed
-        .as_ref()
-        .and_then(|v| {
-            v.pointer("/error/message")
-                .or_else(|| v.pointer("/0/error/message"))
-                .or_else(|| v.get("message"))
-                .or_else(|| v.get("error"))
-                .and_then(Value::as_str)
-        })
+fn extract_provider_error_detail(parsed: Option<&Value>) -> String {
+    let Some(v) = parsed else { return String::new() };
+    let primary = v
+        .pointer("/error/message")
+        .or_else(|| v.pointer("/0/error/message"))
+        .or_else(|| v.get("message"))
+        .or_else(|| v.get("error"))
+        .and_then(Value::as_str)
         .unwrap_or("")
         .trim();
+    let raw_meta = v
+        .pointer("/error/metadata/raw")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let is_generic = primary.is_empty() || primary.eq_ignore_ascii_case("provider returned error");
+    if is_generic {
+        if let Some(raw) = raw_meta {
+            if let Ok(inner) = serde_json::from_str::<Value>(raw) {
+                if let Some(m) = inner
+                    .pointer("/error/message")
+                    .or_else(|| inner.get("message"))
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    return m.to_string();
+                }
+            }
+            return raw.to_string();
+        }
+    }
+    primary.to_string()
+}
+
+pub fn format_provider_http_error(provider: &str, status: StatusCode, body: &str) -> ApiError {
+    let parsed = serde_json::from_str::<Value>(body).ok();
+    let detail = extract_provider_error_detail(parsed.as_ref());
     let snippet: String = if !detail.is_empty() {
         detail.chars().take(240).collect()
     } else {
@@ -46,7 +71,8 @@ pub fn format_provider_http_error(provider: &str, status: StatusCode, body: &str
         429 => "Rate limit or billing quota exceeded by provider.",
         _ => "Provider returned an error.",
     };
-    let msg = if snippet.is_empty() {
+    let is_generic_snippet = snippet.is_empty() || snippet.eq_ignore_ascii_case("provider returned error");
+    let msg = if is_generic_snippet {
         format!("{provider} ({status}): {hint}")
     } else {
         format!("{provider} ({status}): {snippet}")
@@ -97,4 +123,20 @@ where
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn surfaces_openrouter_raw_upstream_error_or_friendly_429_hint() {
+        let with_meta = r#"{"error":{"message":"Provider returned error","metadata":{"raw":"intellect-4:free is temporarily rate-limited upstream."}}}"#;
+        let err = format_provider_http_error("openrouter", StatusCode::TOO_MANY_REQUESTS, with_meta);
+        assert!(err.message.contains("temporarily rate-limited upstream"));
+
+        let generic_only = r#"{"error":{"message":"Provider returned error"}}"#;
+        let err2 = format_provider_http_error("openrouter", StatusCode::TOO_MANY_REQUESTS, generic_only);
+        assert!(err2.message.contains("Rate limit or billing quota exceeded"));
+    }
 }
