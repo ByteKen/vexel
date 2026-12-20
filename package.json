@@ -1,7 +1,7 @@
 {
   "name": "vexel",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -17,6 +17,7 @@
     "tauri:build": "node engine/scripts/tauri-run.mjs build"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@tauri-apps/api": "~2.12.5",
     "clsx": "^2.1.1",
     "emojibase-data": "^18.0.0",

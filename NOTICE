@@ -50,13 +50,14 @@ resolved versions):
   Cole Bemis 2013-2022 as part of Feather (MIT License).
 
 - Other direct runtime dependencies:
-  Frontend: @tauri-apps/api (Apache-2.0 OR MIT), React & React DOM (MIT),
+  Frontend: @tauri-apps/api (Apache-2.0 OR MIT), @huggingface/transformers
+  (Apache-2.0; includes onnxruntime-web under MIT), React & React DOM (MIT),
   Zustand (MIT), Motion (MIT), clsx (MIT), tailwind-merge (MIT),
   emojibase-data (MIT).
   Rust engine: tauri (Apache-2.0 OR MIT), tauri-plugin-updater (Apache-2.0 OR MIT),
   tokio (MIT), reqwest (MIT OR Apache-2.0), futures-util (MIT OR Apache-2.0),
   serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),
-  windows-sys (MIT OR Apache-2.0).
+  windows-sys (MIT OR Apache-2.0), security-framework (MIT OR Apache-2.0, macOS).
 
 - Notable transitive Rust dependencies & source availability (engine/Cargo.lock):
   - MPL-2.0 (weak file-level copyleft, unmodified — combined into a Larger Work
@@ -123,4 +124,6 @@ External software, fonts, and runtime feeds (not distributed with Vexel)
   When a user explicitly configures and sends messages in the optional AI Chat,
   requests are sent directly from the user's machine to their configured AI
   provider (and, if web research is enabled, public HTTPS search/article URLs
-  protected by SSRF checks).
+  protected by SSRF checks). Opt-in offline voice dictation downloads open-weight
+  speech models (e.g., onnx-community/moonshine-tiny-ONNX, MIT) from Hugging Face
+  (huggingface.co) on demand and runs transcription locally on the user's device.
