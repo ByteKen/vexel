@@ -1,6 +1,9 @@
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 use crate::domain::market::ApiError;
 
+#[cfg(target_os = "macos")]
+const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
+
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 pub(crate) fn validate_credential_key<'a>(server: &'a str, login: &'a str) -> Result<(&'a str, &'a str), ApiError> {
     let (srv, usr) = (server.trim(), login.trim());
@@ -13,136 +16,139 @@ pub(crate) fn validate_credential_key<'a>(server: &'a str, login: &'a str) -> Re
     Ok((srv, usr))
 }
 
-#[cfg(any(target_os = "macos", test))]
-pub(crate) fn encode_hex(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(out, "{b:02x}");
-    }
-    out
-}
-
-#[cfg(any(target_os = "macos", test))]
-pub(crate) fn quote_security_arg(raw: &str) -> String {
-    let clean: String = raw.chars().filter(|c| !c.is_control()).collect();
-    let escaped = clean.replace('\\', "\\\\").replace('"', "\\\"");
-    format!("\"{escaped}\"")
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn format_secret_tool_error(stderr: &[u8], fallback: &str) -> String {
+    let detail = String::from_utf8_lossy(stderr).trim().to_string();
+    if detail.is_empty() { fallback.to_string() } else { format!("{fallback}: {detail}") }
 }
 
 #[cfg(target_os = "macos")]
 pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), ApiError> {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-
     let (srv, usr) = validate_credential_key(server, login)?;
     let service = super::win_credentials::target_key(srv, usr);
-    let hex_secret = encode_hex(password.as_bytes());
-    let line = format!(
-        "add-generic-password -U -s {} -a {} -X {}\n",
-        quote_security_arg(&service),
-        quote_security_arg(usr),
-        hex_secret,
-    );
-    let mut child = Command::new("/usr/bin/security")
-        .arg("-i")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| ApiError::new("CRED_WRITE_FAILED", format!("Keychain spawn failed: {e}")))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(line.as_bytes());
-    }
-    let out = child
-        .wait_with_output()
-        .map_err(|e| ApiError::new("CRED_WRITE_FAILED", format!("Keychain wait failed: {e}")))?;
-    if !out.status.success() {
-        return Err(ApiError::new("CRED_WRITE_FAILED", "Failed to save MT5 password in macOS Keychain."));
-    }
-    Ok(())
+    security_framework::passwords::set_generic_password(&service, usr, password.as_bytes()).map_err(|e| {
+        ApiError::new("CRED_WRITE_FAILED", format!("Failed to save credential in macOS Keychain (status {}): {e}", e.code()))
+    })
 }
 
 #[cfg(target_os = "macos")]
 pub fn load_password(server: &str, login: &str) -> Result<Option<String>, ApiError> {
     let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(None); };
     let service = super::win_credentials::target_key(srv, usr);
-    let out = std::process::Command::new("/usr/bin/security")
-        .args(["find-generic-password", "-s", &service, "-a", usr, "-w"])
-        .output()
-        .map_err(|e| ApiError::new("CRED_READ_FAILED", format!("Keychain read failed: {e}")))?;
-    if !out.status.success() {
-        return Ok(None);
+    match security_framework::passwords::get_generic_password(&service, usr) {
+        Ok(bytes) => String::from_utf8(bytes)
+            .map(Some)
+            .map_err(|_| ApiError::new("CRED_DECODE_ERROR", "Stored Keychain secret is not valid UTF-8.")),
+        Err(e) if e.code() == ERR_SEC_ITEM_NOT_FOUND => Ok(None),
+        Err(e) => Err(ApiError::new(
+            "CRED_READ_FAILED",
+            format!("macOS Keychain read failed (status {}): {e}", e.code()),
+        )),
     }
-    let text = String::from_utf8(out.stdout)
-        .map_err(|_| ApiError::new("CRED_DECODE_ERROR", "Stored Keychain secret is not valid UTF-8."))?;
-    Ok(Some(text.trim_end_matches(['\r', '\n']).to_string()))
 }
 
 #[cfg(target_os = "macos")]
 pub fn delete_password(server: &str, login: &str) -> Result<(), ApiError> {
     let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(()); };
     let service = super::win_credentials::target_key(srv, usr);
-    let _ = std::process::Command::new("/usr/bin/security")
-        .args(["delete-generic-password", "-s", &service, "-a", usr])
-        .output();
-    Ok(())
+    match security_framework::passwords::delete_generic_password(&service, usr) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == ERR_SEC_ITEM_NOT_FOUND => Ok(()),
+        Err(e) => Err(ApiError::new(
+            "CRED_DELETE_FAILED",
+            format!("macOS Keychain delete failed (status {}): {e}", e.code()),
+        )),
+    }
 }
 
 #[cfg(target_os = "linux")]
 pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), ApiError> {
-    use std::io::Write;
+    use std::io::{ErrorKind, Write};
     use std::process::{Command, Stdio};
 
     let (srv, usr) = validate_credential_key(server, login)?;
-    let label = format!("Vexel MT5 ({usr} @ {srv})");
+    let label = format!("Vexel ({usr} @ {srv})");
     let mut child = Command::new("secret-tool")
         .args(["store", "--label", &label, "service", "vexel-mt5", "server", srv, "login", usr])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|_| {
-            ApiError::new(
-                "CRED_TOOL_MISSING",
-                "Install libsecret-tools (`secret-tool`) to store MT5 passwords in the Linux keyring.",
-            )
+        .map_err(|e| {
+            if e.kind() == ErrorKind::NotFound {
+                ApiError::new(
+                    "CRED_TOOL_MISSING",
+                    "Install libsecret-tools (`secret-tool`) to store passwords in the Linux keyring.",
+                )
+            } else {
+                ApiError::new("CRED_WRITE_FAILED", format!("secret-tool spawn failed: {e}"))
+            }
         })?;
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(password.as_bytes());
-    }
+    let write_res = if let Some(mut stdin) = child.stdin.take() {
+        if password.is_empty() { Ok(()) } else { stdin.write_all(password.as_bytes()) }
+    } else {
+        Ok(())
+    };
     let out = child
         .wait_with_output()
         .map_err(|e| ApiError::new("CRED_WRITE_FAILED", format!("secret-tool failed: {e}")))?;
     if !out.status.success() {
-        return Err(ApiError::new("CRED_WRITE_FAILED", "Could not write MT5 password to Linux Secret Service."));
+        return Err(ApiError::new(
+            "CRED_WRITE_FAILED",
+            format_secret_tool_error(&out.stderr, "Could not write credential to Linux Secret Service"),
+        ));
+    }
+    if let Err(e) = write_res {
+        return Err(ApiError::new("CRED_WRITE_FAILED", format!("Failed piping credential to secret-tool: {e}")));
     }
     Ok(())
 }
 
 #[cfg(target_os = "linux")]
 pub fn load_password(server: &str, login: &str) -> Result<Option<String>, ApiError> {
+    use std::io::ErrorKind;
     let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(None); };
-    let Ok(out) = std::process::Command::new("secret-tool")
+    let out = match std::process::Command::new("secret-tool")
         .args(["lookup", "service", "vexel-mt5", "server", srv, "login", usr])
         .output()
-    else {
-        return Ok(None);
+    {
+        Ok(o) => o,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(ApiError::new("CRED_READ_FAILED", format!("secret-tool lookup failed: {e}"))),
     };
     if !out.status.success() {
-        return Ok(None);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if stderr.trim().is_empty() {
+            return Ok(None);
+        }
+        return Err(ApiError::new(
+            "CRED_READ_FAILED",
+            format_secret_tool_error(&out.stderr, "Linux Secret Service read failed"),
+        ));
     }
-    let text = String::from_utf8(out.stdout)
-        .map_err(|_| ApiError::new("CRED_DECODE_ERROR", "Stored keyring secret is not valid UTF-8."))?;
-    Ok(Some(text))
+    String::from_utf8(out.stdout)
+        .map(Some)
+        .map_err(|_| ApiError::new("CRED_DECODE_ERROR", "Stored keyring secret is not valid UTF-8."))
 }
 
 #[cfg(target_os = "linux")]
 pub fn delete_password(server: &str, login: &str) -> Result<(), ApiError> {
+    use std::io::ErrorKind;
     let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(()); };
-    let _ = std::process::Command::new("secret-tool")
+    let out = match std::process::Command::new("secret-tool")
         .args(["clear", "service", "vexel-mt5", "server", srv, "login", usr])
-        .output();
+        .output()
+    {
+        Ok(o) => o,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(ApiError::new("CRED_DELETE_FAILED", format!("secret-tool clear failed: {e}"))),
+    };
+    if !out.status.success() && !String::from_utf8_lossy(&out.stderr).trim().is_empty() {
+        return Err(ApiError::new(
+            "CRED_DELETE_FAILED",
+            format_secret_tool_error(&out.stderr, "Linux Secret Service delete failed"),
+        ));
+    }
     Ok(())
 }
 
@@ -151,12 +157,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodes_hex_and_quotes_keychain_args() {
-        assert_eq!(encode_hex(b"Ab9!"), "41623921");
-        assert_eq!(quote_security_arg("a\"b\\c"), "\"a\\\"b\\\\c\"");
-        assert_eq!(quote_security_arg("ok\nadd-generic-password"), "\"okadd-generic-password\"");
-        assert!(validate_credential_key("Broker-Live", "12345").is_ok());
+    fn validates_credential_keys_and_formats_secret_tool_errors() {
+        assert_eq!(validate_credential_key(" Broker-Live ", " 12345 ").unwrap(), ("Broker-Live", "12345"));
+        assert!(validate_credential_key("", "12345").is_err());
         assert!(validate_credential_key("Broker\nEvil", "12345").is_err());
         assert!(validate_credential_key("Broker", "123\r\n45").is_err());
+        assert_eq!(format_secret_tool_error(b"  \n", "Write failed"), "Write failed");
+        assert_eq!(format_secret_tool_error(b"keyring locked\n", "Write failed"), "Write failed: keyring locked");
     }
 }

@@ -131,7 +131,7 @@ describe('release changelog and staging scripts', () => {
       const latest = JSON.parse(fs.readFileSync(path.join(outDir, 'latest.json'), 'utf8'));
       assert.equal(latest.version, '0.2.0');
       assert.deepEqual(Object.keys(latest.platforms), [
-        'darwin-aarch64', 'darwin-x86_64', 'linux-aarch64', 'linux-x86_64',
+        'darwin-aarch64', 'darwin-x86_64', 'linux-aarch64-appimage', 'linux-x86_64-appimage',
         'windows-x86_64', 'windows-x86_64-msi', 'windows-x86_64-nsis',
       ]);
       assert.equal(
@@ -139,7 +139,7 @@ describe('release changelog and staging scripts', () => {
         'https://github.com/ByteKen/vexel/releases/download/v0.2.0/vexel-0.2.0_Windows_x64.exe',
       );
       assert.equal(latest.platforms['darwin-aarch64'].signature, 'SIG_MAC_ARM');
-      assert.equal(latest.platforms['linux-aarch64'].signature, 'SIG_LIN_ARM');
+      assert.equal(latest.platforms['linux-aarch64-appimage'].signature, 'SIG_LIN_ARM');
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

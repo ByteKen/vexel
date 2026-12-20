@@ -117,7 +117,7 @@ if (id === 'windows-x64') {
   stageUpdaterPayload(appTar, outDir, `vexel-${version}_MacOS_${arch}.app.tar.gz`, [tauriKey], updater);
 } else if (id === 'linux-x64' || id === 'linux-arm64') {
   const arch = id === 'linux-x64' ? 'x86_64' : 'arm64';
-  const tauriKey = id === 'linux-x64' ? 'linux-x86_64' : 'linux-aarch64';
+  const tauriKey = id === 'linux-x64' ? 'linux-x86_64-appimage' : 'linux-aarch64-appimage';
   const appImg = findFirst(path.join(bundleDir, 'appimage'), (n) => n.endsWith('.AppImage'));
   const deb = findFirst(path.join(bundleDir, 'deb'), (n) => n.endsWith('.deb'));
   if (!appImg && !deb) throw new Error(`No Linux bundles found under ${bundleDir}`);

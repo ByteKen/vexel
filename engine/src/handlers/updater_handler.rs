@@ -38,12 +38,11 @@ struct UpdateProgressPayload {
 }
 
 pub fn is_valid_updater_pubkey(raw: &str) -> bool {
-    let trimmed = raw.trim();
-    !trimmed.is_empty()
-        && !trimmed.starts_with("REPLACE_WITH")
-        && !trimmed.starts_with("YOUR_")
-        && trimmed.len() >= 32
-        && !trimmed.chars().any(char::is_whitespace)
+    let t = raw.trim();
+    t.len() >= 32
+        && !t.starts_with("REPLACE_WITH")
+        && !t.starts_with("YOUR_")
+        && !t.chars().any(char::is_whitespace)
 }
 
 pub fn release_tag_url(version: &str) -> String {
@@ -51,99 +50,99 @@ pub fn release_tag_url(version: &str) -> String {
     format!("https://github.com/{GITHUB_REPO}/releases/tag/v{clean}")
 }
 
+pub fn in_app_update_capability(is_linux: bool, has_appimage_env: bool) -> (bool, Option<String>) {
+    if is_linux && !has_appimage_env {
+        (false, Some("In-app auto-updates are only supported for Linux AppImage builds. Download the updated .deb or .tar.gz package from GitHub Releases.".into()))
+    } else {
+        (true, None)
+    }
+}
+
+fn current_in_app_update_capability() -> (bool, Option<String>) {
+    let has_appimage = std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty());
+    in_app_update_capability(cfg!(target_os = "linux"), has_appimage)
+}
+
 fn configured_pubkey(app: &AppHandle) -> String {
-    app.config()
-        .plugins
-        .0
-        .get("updater")
-        .and_then(|v| v.get("pubkey"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string()
+    app.config().plugins.0.get("updater")
+        .and_then(|v| v.get("pubkey")).and_then(|v| v.as_str())
+        .unwrap_or("").to_string()
+}
+
+fn build_updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, ApiError> {
+    app.updater_builder().timeout(CHECK_TIMEOUT).build()
+        .map_err(|e| ApiError::new("UPDATER_INIT_ERR", format!("Updater init failed: {e}")))
 }
 
 fn emit_progress(app: &AppHandle, phase: &'static str, downloaded_bytes: u64, total_bytes: Option<u64>) {
-    let _ = app.emit(
-        UPDATER_PROGRESS_EVENT,
-        UpdateProgressPayload { phase, downloaded_bytes, total_bytes },
-    );
+    let _ = app.emit(UPDATER_PROGRESS_EVENT, UpdateProgressPayload { phase, downloaded_bytes, total_bytes });
 }
 
-fn update_to_dto(current_version: String, update: &Update) -> AppUpdateCheckDto {
-    let latest = update.version.trim().trim_start_matches(['v', 'V']).to_string();
-    let published_at = update.date.map(|d| {
-        format!(
-            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-            d.year(),
-            u8::from(d.month()),
-            d.day(),
-            d.hour(),
-            d.minute(),
-            d.second(),
-        )
-    });
+fn status_dto(
+    status: &'static str,
+    current_version: String,
+    latest_version: Option<String>,
+    can_install_in_app: bool,
+    reason: Option<String>,
+) -> AppUpdateCheckDto {
     AppUpdateCheckDto {
-        status: "update_available",
-        current_version,
-        release_url: Some(release_tag_url(&latest)),
-        latest_version: Some(latest),
+        status, current_version, latest_version,
+        notes: None, published_at: None, release_url: None,
+        can_install_in_app, reason,
+    }
+}
+
+fn update_to_dto(
+    current_version: String,
+    update: &Update,
+    can_install_in_app: bool,
+    reason: Option<String>,
+) -> AppUpdateCheckDto {
+    let latest = update.version.trim().trim_start_matches(['v', 'V']).to_string();
+    let published_at = update.date.map(|d| format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        d.year(), u8::from(d.month()), d.day(), d.hour(), d.minute(), d.second(),
+    ));
+    AppUpdateCheckDto {
+        status: "update_available", current_version,
+        release_url: Some(release_tag_url(&latest)), latest_version: Some(latest),
         notes: update.body.as_deref().map(|s| s.trim().to_string()),
-        published_at,
-        can_install_in_app: true,
-        reason: None,
+        published_at, can_install_in_app, reason,
     }
 }
 
 #[tauri::command]
-pub async fn check_app_update(
-    app: AppHandle,
-    pending: State<'_, PendingUpdateState>,
-) -> Result<AppUpdateCheckDto, ApiError> {
+pub async fn check_app_update(app: AppHandle, pending: State<'_, PendingUpdateState>) -> Result<AppUpdateCheckDto, ApiError> {
     let current_version = app.package_info().version.to_string();
-    let pubkey = configured_pubkey(&app);
-    if !is_valid_updater_pubkey(&pubkey) {
+    if !is_valid_updater_pubkey(&configured_pubkey(&app)) {
         *pending.0.lock().await = None;
-        return Ok(AppUpdateCheckDto {
-            status: "unconfigured",
-            current_version,
-            latest_version: None,
-            notes: None,
-            published_at: None,
-            release_url: None,
-            can_install_in_app: false,
-            reason: Some("Signing public key is not configured in this build.".into()),
-        });
+        return Ok(status_dto("unconfigured", current_version, None, false, Some("Signing public key is not configured in this build.".into())));
     }
 
-    let updater = app
-        .updater_builder()
-        .timeout(CHECK_TIMEOUT)
-        .build()
-        .map_err(|e| ApiError::new("UPDATER_INIT_ERR", format!("Updater init failed: {e}")))?;
-
-    let checked = tokio::time::timeout(CHECK_TIMEOUT + Duration::from_secs(2), updater.check())
-        .await
-        .map_err(|_| ApiError::new("UPDATER_TIMEOUT", "Update manifest check timed out."))?
-        .map_err(|e| ApiError::new("UPDATER_CHECK_ERR", format!("Update check failed: {e}")))?;
+    let (can_install_in_app, capability_reason) = current_in_app_update_capability();
+    let updater = build_updater(&app)?;
+    let checked = match tokio::time::timeout(CHECK_TIMEOUT + Duration::from_secs(2), updater.check()).await {
+        Ok(Ok(opt)) => opt,
+        Ok(Err(_)) if !can_install_in_app => {
+            *pending.0.lock().await = None;
+            return Ok(status_dto("unconfigured", current_version, None, false, capability_reason));
+        }
+        Ok(Err(e)) => return Err(ApiError::new("UPDATER_CHECK_ERR", format!("Update check failed: {e}"))),
+        Err(_) => return Err(ApiError::new("UPDATER_TIMEOUT", "Update manifest check timed out.")),
+    };
 
     match checked {
         Some(update) => {
-            let dto = update_to_dto(current_version, &update);
-            *pending.0.lock().await = Some(update);
+            let dto = update_to_dto(current_version, &update, can_install_in_app, capability_reason);
+            *pending.0.lock().await = if can_install_in_app { Some(update) } else { None };
             Ok(dto)
         }
         None => {
             *pending.0.lock().await = None;
-            Ok(AppUpdateCheckDto {
-                status: "up_to_date",
-                current_version: current_version.clone(),
-                latest_version: Some(current_version),
-                notes: None,
-                published_at: None,
-                release_url: None,
-                can_install_in_app: true,
-                reason: None,
-            })
+            if !can_install_in_app {
+                return Ok(status_dto("unconfigured", current_version, None, false, capability_reason));
+            }
+            Ok(status_dto("up_to_date", current_version.clone(), Some(current_version), true, None))
         }
     }
 }
@@ -154,54 +153,41 @@ pub async fn install_app_update(
     state: State<'_, AppState>,
     pending: State<'_, PendingUpdateState>,
 ) -> Result<(), ApiError> {
-    let pubkey = configured_pubkey(&app);
-    if !is_valid_updater_pubkey(&pubkey) {
-        return Err(ApiError::new(
-            "UPDATER_UNCONFIGURED",
-            "In-app updater signing key is not configured in this build.",
-        ));
+    if !is_valid_updater_pubkey(&configured_pubkey(&app)) {
+        return Err(ApiError::new("UPDATER_UNCONFIGURED", "In-app updater signing key is not configured in this build."));
+    }
+    let (can_install_in_app, capability_reason) = current_in_app_update_capability();
+    if !can_install_in_app {
+        *pending.0.lock().await = None;
+        let msg = capability_reason.unwrap_or_else(|| "In-app auto-updates are not supported for this package format.".into());
+        return Err(ApiError::new("UPDATER_UNSUPPORTED_PACKAGE", msg));
     }
 
     let maybe_cached = pending.0.lock().await.take();
     let update = match maybe_cached {
         Some(u) => u,
-        None => {
-            let updater = app
-                .updater_builder()
-                .timeout(CHECK_TIMEOUT)
-                .build()
-                .map_err(|e| ApiError::new("UPDATER_INIT_ERR", format!("Updater init failed: {e}")))?;
-            updater
-                .check()
-                .await
-                .map_err(|e| ApiError::new("UPDATER_CHECK_ERR", format!("Update check failed: {e}")))?
-                .ok_or_else(|| ApiError::new("UPDATER_UP_TO_DATE", "No newer update is available."))?
-        }
+        None => build_updater(&app)?
+            .check().await
+            .map_err(|e| ApiError::new("UPDATER_CHECK_ERR", format!("Update check failed: {e}")))?
+            .ok_or_else(|| ApiError::new("UPDATER_UP_TO_DATE", "No newer update is available."))?,
     };
 
     emit_progress(&app, "downloading", 0, None);
-    let dl_app = app.clone();
-    let fin_app = app.clone();
-    let mut downloaded: u64 = 0;
-    let mut last_total: Option<u64> = None;
-    let mut last_emit = Instant::now() - PROGRESS_EMIT_INTERVAL;
+    let (dl_app, fin_app) = (app.clone(), app.clone());
+    let (mut downloaded, mut last_total, mut last_emit) = (0_u64, None, Instant::now() - PROGRESS_EMIT_INTERVAL);
 
     let bytes = update
         .download(
             move |chunk_len, total| {
                 downloaded = downloaded.saturating_add(chunk_len as u64);
-                if total.is_some() {
-                    last_total = total;
-                }
+                if total.is_some() { last_total = total; }
                 let done = last_total.is_some_and(|t| downloaded >= t);
                 if done || last_emit.elapsed() >= PROGRESS_EMIT_INTERVAL {
                     last_emit = Instant::now();
                     emit_progress(&dl_app, "downloading", downloaded, last_total);
                 }
             },
-            move || {
-                emit_progress(&fin_app, "verifying", 0, None);
-            },
+            move || emit_progress(&fin_app, "verifying", 0, None),
         )
         .await
         .map_err(|e| ApiError::new("UPDATER_DOWNLOAD_ERR", format!("Download or signature verification failed: {e}")))?;
@@ -213,8 +199,7 @@ pub async fn install_app_update(
     let supervisor = Arc::clone(&state.supervisor);
     let _ = tokio::task::spawn_blocking(move || supervisor.stop_if_managed()).await;
 
-    update
-        .install(&bytes)
+    update.install(&bytes)
         .map_err(|e| ApiError::new("UPDATER_INSTALL_ERR", format!("In-place update failed: {e}")))?;
 
     emit_progress(&app, "restarting", final_len, Some(final_len));
@@ -245,5 +230,15 @@ mod tests {
     fn formats_release_tag_url_consistently() {
         assert_eq!(release_tag_url("0.2.0"), "https://github.com/ByteKen/vexel/releases/tag/v0.2.0");
         assert_eq!(release_tag_url("v0.2.0"), "https://github.com/ByteKen/vexel/releases/tag/v0.2.0");
+    }
+
+    #[test]
+    fn gates_in_app_updates_on_non_appimage_linux() {
+        assert_eq!(in_app_update_capability(false, false), (true, None));
+        assert_eq!(in_app_update_capability(true, true), (true, None));
+        let (can_install, reason) = in_app_update_capability(true, false);
+        assert!(!can_install);
+        let msg = reason.expect("expected guidance for non-AppImage Linux");
+        assert!(msg.contains("AppImage") && msg.contains(".deb"));
     }
 }

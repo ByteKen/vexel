@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -6,6 +7,7 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::handlers::terminal_handler::AppState;
 
 const TRAY_ID: &str = "vexel-tray";
+static QUITTING: AtomicBool = AtomicBool::new(false);
 
 /// Creates the `main` WebView2 window lazily on demand (after tray registration) and optionally shows it.
 pub fn ensure_main_window(app: &AppHandle, show: bool) -> tauri::Result<()> {
@@ -65,10 +67,16 @@ pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
                 if let Some(win) = app_handle.get_webview_window("main") {
                     let _ = win.hide();
                 }
-                if let Some(state) = app_handle.try_state::<AppState>() {
-                    state.supervisor.stop_if_managed();
+                if QUITTING.swap(true, Ordering::SeqCst) {
+                    return;
                 }
-                app_handle.exit(0);
+                let handle = app_handle.clone();
+                std::thread::spawn(move || {
+                    if let Some(state) = handle.try_state::<AppState>() {
+                        state.supervisor.stop_if_managed();
+                    }
+                    handle.exit(0);
+                });
             }
             _ => {}
         })

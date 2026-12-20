@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::State;
 use crate::adapters::econ_calendar::{
@@ -22,16 +23,8 @@ pub fn get_bridge_telemetry(state: State<'_, AppState>) -> BridgeTelemetry {
         p99_rtt_ms: if live.connected { live.p99_rtt_ms } else { 0.0 },
         recent_rtts: if live.connected { live.recent_rtts } else { Vec::new() },
         ticks_per_sec: if live.connected { live.ticks_per_sec } else { 0 },
-        account_label: if !live.connected || live.login.is_empty() {
-            "Not connected".into()
-        } else {
-            format!("MT5 #{}", live.login)
-        },
-        server_name: if !live.connected || live.server.is_empty() {
-            "MT5 offline".into()
-        } else {
-            live.server
-        },
+        account_label: if !live.connected || live.login.is_empty() { "Not connected".into() } else { format!("MT5 #{}", live.login) },
+        server_name: if !live.connected || live.server.is_empty() { "MT5 offline".into() } else { live.server },
         ea_version: if live.connected { live.ea_version } else { None },
         bundled_ea_version: BUNDLED_EA_VERSION.into(),
         supervisor_state: sup.state.as_str().into(),
@@ -116,8 +109,7 @@ pub async fn connect_mt5_account(
     }
 
     let was_connected = live.connected;
-    let sup = std::sync::Arc::clone(&state.supervisor);
-    let bridge = std::sync::Arc::clone(&state.bridge);
+    let (sup, bridge) = (Arc::clone(&state.supervisor), Arc::clone(&state.bridge));
     tokio::task::spawn_blocking(move || {
         if was_connected {
             let _ = sup.stop_managed();
@@ -130,10 +122,16 @@ pub async fn connect_mt5_account(
 }
 
 #[tauri::command]
-pub fn disconnect_mt5_account(state: State<'_, AppState>, stop_terminal: bool) -> Result<(), ApiError> {
+pub async fn disconnect_mt5_account(state: State<'_, AppState>, stop_terminal: bool) -> Result<(), ApiError> {
     if stop_terminal {
-        state.supervisor.stop_managed()?;
-        state.bridge.detach_session(None);
+        let (sup, bridge) = (Arc::clone(&state.supervisor), Arc::clone(&state.bridge));
+        tokio::task::spawn_blocking(move || {
+            sup.stop_managed()?;
+            bridge.detach_session(None);
+            Ok::<(), ApiError>(())
+        })
+        .await
+        .map_err(|e| ApiError::new("DISCONNECT_TASK_ERR", format!("Disconnect task failed: {e}")))??;
     }
     Ok(())
 }

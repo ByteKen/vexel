@@ -12,8 +12,13 @@ import { useAlertStore } from '@/stores/alert-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { RightSidebarRail } from './right-sidebar-rail';
 import { TerminalHeader } from './terminal-header';
-import type { DrawingToolId } from '@/lib/market/market.types';
+import {
+  isEditableKeyboardTarget,
+  resolveAltShortcut,
+  resolveInstantOrderSide,
+} from './terminal-shortcuts-utils';
 
 const DOCK_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38, mass: 0.7 };
 
@@ -29,10 +34,7 @@ export function TerminalScreen() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const isInput =
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT';
+      const isInput = isEditableKeyboardTarget(target);
 
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -64,6 +66,8 @@ export function TerminalScreen() {
         else if (alerts.panelOpen) alerts.setPanelOpen(false);
         else if (store.commandPaletteOpen) store.setCommandPaletteOpen(false);
         else if (store.settingsModalOpen) store.closeSettingsModal();
+        else if (store.scriptModalOpen) store.setScriptModalOpen(false);
+        else if (store.newsModalOpen) store.setNewsModalOpen(false);
         else if (store.historyModalOpen) store.setHistoryModalOpen(false);
         else if (store.connectModalOpen) store.setConnectModalOpen(false);
         else if (store.activeTool !== 'crosshair') store.setActiveTool('crosshair');
@@ -117,17 +121,18 @@ export function TerminalScreen() {
         return;
       }
 
-      if (event.shiftKey && (event.key === 'B' || event.key === 'S')) {
+      const orderSide = resolveInstantOrderSide(event);
+      if (orderSide) {
         event.preventDefault();
         const store = useWorkspaceStore.getState();
-        const isBuy = event.key === 'B';
+        const isBuy = orderSide === 'LONG';
         const replay = useReplayStore.getState();
         if (replay.status === 'active') {
           const rq = getReplaySimulatedQuote();
           if (!rq) return;
           replay.placePaperOrder({
             symbol: replay.symbol,
-            side: isBuy ? 'LONG' : 'SHORT',
+            side: orderSide,
             orderType: 'MARKET',
             lots: loadTicketLots(),
             entry: isBuy ? rq.ask : rq.bid,
@@ -140,7 +145,7 @@ export function TerminalScreen() {
         if (!latest) return;
         store.submitOptimisticOrder({
           symbol: store.symbol,
-          side: isBuy ? 'LONG' : 'SHORT',
+          side: orderSide,
           lots: loadTicketLots(),
           entry: isBuy ? latest.ask : latest.bid,
           sl: 0,
@@ -149,35 +154,16 @@ export function TerminalScreen() {
         return;
       }
 
-      if (event.altKey) {
-        const lower = event.key.toLowerCase();
-        if (lower === 'a') {
-          event.preventDefault();
+      const altAction = resolveAltShortcut(event);
+      if (altAction) {
+        event.preventDefault();
+        if (altAction.kind === 'alert') {
           const sym = useWorkspaceStore.getState().symbol;
           const spec = getSymbolSpec(sym);
           const live = tickBus.getLatest(sym)?.bid ?? 0;
           useAlertStore.getState().openCreateAlert(sym, live, spec.precision, live > 0 ? live : null);
-          return;
-        }
-        const keyMap: Record<string, DrawingToolId> = {
-          t: 'trendline',
-          h: 'horizontal',
-          j: 'horizontal-ray',
-          v: 'vertical',
-          c: 'cross-line',
-          f: 'fib',
-          r: 'rectangle',
-          g: 'fvg',
-          l: 'long-position',
-          s: 'short-position',
-          p: 'long-position',
-          b: 'brush',
-          n: 'text',
-        };
-        const tool = keyMap[event.key.toLowerCase()];
-        if (tool) {
-          event.preventDefault();
-          useWorkspaceStore.getState().setActiveTool(tool);
+        } else {
+          useWorkspaceStore.getState().setActiveTool(altAction.tool);
         }
       }
     };
@@ -237,6 +223,8 @@ export function TerminalScreen() {
             <TradeDockView />
           </div>
         </motion.aside>
+
+        <RightSidebarRail />
       </div>
     </div>
   );

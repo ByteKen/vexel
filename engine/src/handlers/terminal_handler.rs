@@ -1,10 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State};
 use crate::adapters::agent_hub::AgentHub;
 use crate::adapters::mt5_bridge::Mt5BridgeServer;
-use crate::adapters::mt5_discovery::{discover_mt5_terminals_with_roots, scan_mt5_folder_path};
+use crate::adapters::mt5_discovery::{discover_mt5_terminals_with_roots, expand_user_path, scan_mt5_folder_path};
 use crate::adapters::mt5_scanner::{load_custom_mt5_dirs, save_custom_mt5_dir};
 use crate::adapters::win_folder_picker::pick_folder_dialog;
 use crate::domain::market::{ApiError, RiskGuardConfig};
@@ -120,7 +120,7 @@ pub async fn scan_mt5_folder(
     tokio::task::spawn_blocking(move || {
         let found = scan_mt5_folder_path(&folder_path)?;
         if keep && !found.is_empty() {
-            save_custom_mt5_dir(&app_dir, Path::new(folder_path.trim().trim_matches('"')));
+            save_custom_mt5_dir(&app_dir, &expand_user_path(&folder_path));
         }
         Ok(found)
     })

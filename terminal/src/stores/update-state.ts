@@ -16,7 +16,7 @@ import {
   saveSkippedUpdateVersion,
 } from '@/lib/updates/updater-client';
 import type { UpdateCheckOutcome } from '@/lib/updates/update-check-utils';
-import type { UpdateInstallPhase } from '@/lib/updates/updater-client';
+import type { NativeUpdateCheckDto, UpdateInstallPhase } from '@/lib/updates/updater-client';
 
 export interface AvailableUpdateInfo {
   current: string;
@@ -63,6 +63,26 @@ const nowClock = () =>
 
 const isBusyPhase = (phase: UpdateInstallPhase) =>
   phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting';
+
+export function resolveNativeAvailableUpdate(
+  native: NativeUpdateCheckDto,
+  fallbackCurrent: string,
+  checkedAt: string,
+  enriched?: { notes?: string; publishedAt?: string | null; url?: string },
+): AvailableUpdateInfo & { status: 'update-available' } {
+  const latest = native.latestVersion ?? fallbackCurrent;
+  const url = enriched?.url || native.releaseUrl || `https://github.com/${VEXEL_GITHUB_REPO}/releases/tag/v${latest}`;
+  return {
+    status: 'update-available',
+    current: native.currentVersion || fallbackCurrent,
+    latest, url,
+    notes: (enriched?.notes ?? native.notes ?? '').trim(),
+    publishedAt: enriched?.publishedAt ?? native.publishedAt,
+    checkedAt,
+    canInstallInApp: Boolean(native.canInstallInApp),
+    updaterNote: native.reason ?? null,
+  };
+}
 
 export function shouldAutoPromptUpdate(
   outcome: SharedUpdateOutcome | null,
@@ -134,17 +154,7 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
               url = gh.url || url;
             }
           }
-          resolved = {
-            status: 'update-available',
-            current: native.currentVersion || current,
-            latest: native.latestVersion,
-            url,
-            notes,
-            publishedAt,
-            checkedAt,
-            canInstallInApp: true,
-            updaterNote: null,
-          };
+          resolved = resolveNativeAvailableUpdate(native, current, checkedAt, { notes, publishedAt, url });
         } else if (native?.status === 'up_to_date') {
           resolved = {
             status: 'up-to-date',
@@ -153,7 +163,7 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
             checkedAt,
           };
         } else if (native?.status === 'unconfigured') {
-          fallbackNote = '1-click signed updater is not active in this build yet — download runs the in-place installer.';
+          fallbackNote = native.reason ?? '1-click signed updater is not active in this build yet — download runs the in-place installer.';
         }
       } catch {
         fallbackNote = 'No signed latest.json manifest found on this release — download runs the in-place installer.';

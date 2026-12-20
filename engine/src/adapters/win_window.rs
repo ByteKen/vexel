@@ -1,11 +1,12 @@
+use std::path::Path;
+use std::process::Child;
+
 #[cfg(windows)]
 fn is_mt5_class(hwnd: windows_sys::Win32::Foundation::HWND) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW;
     let mut buf = [0u16; 128];
     let len = unsafe { GetClassNameW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
-    if len <= 0 {
-        return false;
-    }
+    if len <= 0 { return false; }
     String::from_utf16_lossy(&buf[..len as usize]).starts_with("MetaQuotes::MetaTrader::5")
 }
 
@@ -22,9 +23,7 @@ fn collect_mt5_windows(preferred_pid: Option<u32>) -> Vec<(windows_sys::Win32::F
     }
 
     unsafe extern "system" fn enum_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
-        if !is_mt5_class(hwnd) {
-            return TRUE;
-        }
+        if !is_mt5_class(hwnd) { return TRUE; }
         let data = &mut *(lparam as *mut Payload);
         let mut win_pid: u32 = 0;
         GetWindowThreadProcessId(hwnd, &mut win_pid);
@@ -36,14 +35,8 @@ fn collect_mt5_windows(preferred_pid: Option<u32>) -> Vec<(windows_sys::Win32::F
         TRUE
     }
 
-    let mut payload = Payload {
-        preferred_pid,
-        preferred: Vec::new(),
-        fallback: Vec::new(),
-    };
-    unsafe {
-        EnumWindows(Some(enum_cb), (&mut payload as *mut Payload) as LPARAM);
-    }
+    let mut payload = Payload { preferred_pid, preferred: Vec::new(), fallback: Vec::new() };
+    unsafe { EnumWindows(Some(enum_cb), (&mut payload as *mut Payload) as LPARAM); }
     if !payload.preferred.is_empty() { payload.preferred } else { payload.fallback }
 }
 
@@ -60,9 +53,7 @@ pub fn set_mt5_windows_state(preferred_pid: Option<u32>, restore: bool) -> bool 
         unsafe {
             if restore {
                 ShowWindow(hwnd, SW_SHOW);
-                if IsIconic(hwnd) != 0 {
-                    ShowWindow(hwnd, SW_RESTORE);
-                }
+                if IsIconic(hwnd) != 0 { ShowWindow(hwnd, SW_RESTORE); }
                 SetForegroundWindow(hwnd);
             } else {
                 ShowWindow(hwnd, SW_HIDE);
@@ -73,9 +64,7 @@ pub fn set_mt5_windows_state(preferred_pid: Option<u32>, restore: bool) -> bool 
 }
 
 #[cfg(windows)]
-pub fn has_running_mt5_window() -> bool {
-    !collect_mt5_windows(None).is_empty()
-}
+pub fn has_running_mt5_window() -> bool { !collect_mt5_windows(None).is_empty() }
 
 /// Checks whether a specific PID actually owns an MT5 main window (prevents stale PID-reuse hits).
 #[cfg(windows)]
@@ -89,15 +78,13 @@ pub fn has_mt5_window_for_pid(pid: u32) -> bool {
 pub fn find_hidden_mt5_pid() -> Option<u32> {
     use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
     for (hwnd, pid) in collect_mt5_windows(None) {
-        if pid > 0 && unsafe { IsWindowVisible(hwnd) == 0 } {
-            return Some(pid);
-        }
+        if pid > 0 && unsafe { IsWindowVisible(hwnd) == 0 } { return Some(pid); }
     }
     None
 }
 
 #[cfg(windows)]
-pub fn close_mt5_graceful_then_kill(preferred_pid: Option<u32>) {
+pub fn close_mt5_graceful_then_kill(preferred_pid: Option<u32>, mut child: Option<&mut Child>) {
     use std::os::windows::process::CommandExt;
     use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
     use crate::adapters::win_job::{is_process_alive, terminate_pid};
@@ -106,45 +93,32 @@ pub fn close_mt5_graceful_then_kill(preferred_pid: Option<u32>) {
     let targets = collect_mt5_windows(preferred_pid);
     let mut pids: Vec<u32> = Vec::new();
     for &(hwnd, pid) in &targets {
-        if pid > 0 && !pids.contains(&pid) {
-            pids.push(pid);
-        }
-        unsafe {
-            PostMessageW(hwnd, WM_CLOSE, 0, 0);
-        }
+        if pid > 0 && !pids.contains(&pid) { pids.push(pid); }
+        unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0); }
     }
     if let Some(p) = preferred_pid {
-        if p > 0 && !pids.contains(&p) {
-            pids.push(p);
-        }
+        if p > 0 && !pids.contains(&p) { pids.push(p); }
     }
-    if pids.is_empty() {
-        return;
-    }
+    if pids.is_empty() { return; }
     // Wait for kernel process exit, not just HWND destruction (MT5 destroys its window early
     // while terminal64.exe is still alive flushing databases / EA threads).
     for _ in 0..15 {
-        if pids.iter().all(|&p| !is_process_alive(p)) {
-            return;
-        }
+        if let Some(c) = child.as_deref_mut() { let _ = c.try_wait(); }
+        if pids.iter().all(|&p| !is_process_alive(p)) { return; }
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
     for pid in pids {
-        if !is_process_alive(pid) {
-            continue;
-        }
+        if !is_process_alive(pid) { continue; }
         let _ = std::process::Command::new("taskkill")
             .args(["/PID", &pid.to_string(), "/F", "/T"])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
-        if is_process_alive(pid) {
-            terminate_pid(pid);
-        }
+        if is_process_alive(pid) { terminate_pid(pid); }
     }
 }
 
 #[cfg(windows)]
-pub fn close_existing_unbridged_mt5() {
+pub fn close_existing_unbridged_mt5(_wine_prefix: Option<&Path>) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let _ = std::process::Command::new("taskkill")
@@ -152,9 +126,7 @@ pub fn close_existing_unbridged_mt5() {
         .creation_flags(CREATE_NO_WINDOW)
         .output();
     for _ in 0..16 {
-        if !has_running_mt5_window() {
-            break;
-        }
+        if !has_running_mt5_window() { break; }
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
 }
@@ -193,7 +165,7 @@ pub fn has_running_mt5_window() -> bool { false }
 
 #[cfg(unix)]
 pub fn has_mt5_window_for_pid(pid: u32) -> bool {
-    crate::adapters::win_job::is_process_alive(pid)
+    crate::adapters::win_job::is_mt5_process(pid)
 }
 
 #[cfg(not(any(windows, unix)))]
@@ -203,36 +175,35 @@ pub fn has_mt5_window_for_pid(_pid: u32) -> bool { false }
 pub fn find_hidden_mt5_pid() -> Option<u32> { None }
 
 #[cfg(unix)]
-pub fn close_mt5_graceful_then_kill(preferred_pid: Option<u32>) {
-    use crate::adapters::win_job::{is_process_alive, terminate_pid};
-    if let Some(pid) = preferred_pid.filter(|&p| p > 0) {
-        let _ = std::process::Command::new("kill")
-            .args(["-TERM", &pid.to_string()])
-            .status();
-        for _ in 0..15 {
-            if !is_process_alive(pid) {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(200));
+pub fn close_mt5_graceful_then_kill(preferred_pid: Option<u32>, mut child: Option<&mut Child>) {
+    use crate::adapters::win_job::{is_mt5_process, is_process_alive, signal_process_or_group};
+    let Some(pid) = preferred_pid.filter(|&p| p > 1) else { return; };
+    if child.is_none() && !is_mt5_process(pid) { return; }
+    signal_process_or_group(pid, "TERM");
+    for _ in 0..15 {
+        if let Some(c) = child.as_deref_mut() {
+            if matches!(c.try_wait(), Ok(Some(_))) { return; }
         }
-        terminate_pid(pid);
+        if !is_process_alive(pid) { return; }
+        std::thread::sleep(std::time::Duration::from_millis(200));
     }
-    let _ = std::process::Command::new("pkill").args(["-if", "terminal64\\.exe"]).status();
+    signal_process_or_group(pid, "KILL");
+    if let Some(c) = child.as_deref_mut() {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
 }
 
 #[cfg(not(any(windows, unix)))]
-pub fn close_mt5_graceful_then_kill(_preferred_pid: Option<u32>) {}
+pub fn close_mt5_graceful_then_kill(_preferred_pid: Option<u32>, _child: Option<&mut Child>) {}
 
 #[cfg(unix)]
-pub fn close_existing_unbridged_mt5() {
-    let _ = std::process::Command::new("pkill").args(["-if", "terminal64\\.exe"]).status();
-    for _ in 0..16 {
-        if !has_running_mt5_window() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(250));
+pub fn close_existing_unbridged_mt5(wine_prefix: Option<&Path>) {
+    if let Some(prefix) = wine_prefix {
+        crate::adapters::mt5_wine::shutdown_wine_prefix(prefix);
+        std::thread::sleep(std::time::Duration::from_millis(300));
     }
 }
 
 #[cfg(not(any(windows, unix)))]
-pub fn close_existing_unbridged_mt5() {}
+pub fn close_existing_unbridged_mt5(_wine_prefix: Option<&Path>) {}

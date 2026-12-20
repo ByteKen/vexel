@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Vexel uses the microphone for local, offline voice dictation in AI Chat. Audio stays on your device.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Vexel uses Apple Events to manage the companion MetaTrader 5 window on macOS.</string>
+</dict>
+</plist>

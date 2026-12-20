@@ -1,8 +1,20 @@
+import { defaultMt5Transport, isWindowsDesktop } from '@/lib/platform';
 import type { Mt5AccountProfile, Mt5TerminalInfo, TransportKind } from '@/lib/market/market.types';
 
 const ACCOUNTS_KEY = 'vexel.mt5.accounts.v1';
 const AUTOBOOT_KEY = 'vexel.mt5.autoboot.v1';
+const CLOSE_TO_TRAY_KEY = 'vexel.closeToTray.v1';
 const MAX_ACCOUNTS = 16;
+
+function readStorage(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
+function writeStorage(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try { window.localStorage.setItem(key, value); } catch { /* ignore quota errors */ }
+}
 
 export interface SavedMt5Account {
   key: string;
@@ -12,6 +24,56 @@ export interface SavedMt5Account {
   transport: TransportKind;
   isolatedPortable: boolean;
   lastConnectedMs: number;
+}
+
+export function isWindowsDrivePath(path: string): boolean {
+  return /^[a-zA-Z]:[\\/]/.test(path.trim());
+}
+
+export function sanitizeMt5TerminalPath(
+  path: string | null | undefined,
+  windows = isWindowsDesktop(),
+): string {
+  const trimmed = (path ?? '').trim();
+  if (!trimmed) return '';
+  if (!windows && isWindowsDrivePath(trimmed)) return '';
+  return trimmed;
+}
+
+export function sanitizeMt5Transport(
+  transport: string | null | undefined,
+  windows = isWindowsDesktop(),
+): TransportKind {
+  if (!windows) return 'LOCAL_TCP';
+  const normalized = (transport ?? '').trim().toUpperCase();
+  return normalized === 'LOCAL_TCP' || normalized === 'TCP' ? 'LOCAL_TCP' : 'NAMED_PIPE';
+}
+
+export function reconcileDetectedTerminalForm(
+  form: Mt5AccountProfile,
+  terminals: readonly Mt5TerminalInfo[],
+  hydrateEmpty: boolean,
+  windows = isWindowsDesktop(),
+): Mt5AccountProfile {
+  const cleanPath = sanitizeMt5TerminalPath(form.terminalPath, windows);
+  const cleanTransport = sanitizeMt5Transport(form.transport, windows);
+  const first = terminals[0];
+  if (!first) {
+    return cleanPath === form.terminalPath && cleanTransport === form.transport
+      ? form
+      : { ...form, terminalPath: cleanPath, transport: cleanTransport };
+  }
+  const matched = terminals.find((t) => t.executablePath === cleanPath);
+  return {
+    ...form,
+    terminalPath: matched ? matched.executablePath : first.executablePath,
+    transport: cleanTransport,
+    isolatedPortable: matched ? form.isolatedPortable : Boolean(first.isPortable),
+    login: hydrateEmpty ? (form.login || first.savedLogin || '') : form.login,
+    server: hydrateEmpty
+      ? (form.login ? form.server : (first.savedServer || first.knownServers?.[0] || form.server))
+      : form.server,
+  };
 }
 
 export function accountKey(login: string, server: string): string {
@@ -37,8 +99,8 @@ export function upsertSavedAccountList(
     key,
     login,
     server,
-    terminalPath: input.terminalPath || existing?.terminalPath || 'C:\\Program Files\\MetaTrader 5\\terminal64.exe',
-    transport: input.transport || existing?.transport || 'NAMED_PIPE',
+    terminalPath: sanitizeMt5TerminalPath(input.terminalPath) || sanitizeMt5TerminalPath(existing?.terminalPath),
+    transport: sanitizeMt5Transport(input.transport || existing?.transport || defaultMt5Transport()),
     isolatedPortable: input.isolatedPortable ?? existing?.isolatedPortable ?? false,
     lastConnectedMs: input.lastConnectedMs ?? Date.now(),
   };
@@ -53,28 +115,28 @@ export function removeSavedAccountList(list: SavedMt5Account[], login: string, s
 }
 
 export function loadSavedMt5Accounts(): SavedMt5Account[] {
-  if (typeof window === 'undefined') return [];
+  const raw = readStorage(ACCOUNTS_KEY);
+  if (!raw) return [];
   try {
-    const raw = window.localStorage.getItem(ACCOUNTS_KEY);
-    if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (x): x is SavedMt5Account =>
-        Boolean(x && typeof x.login === 'string' && typeof x.server === 'string' && x.login.trim() && x.server.trim()),
-    );
+    return parsed
+      .filter(
+        (x): x is SavedMt5Account =>
+          Boolean(x && typeof x.login === 'string' && typeof x.server === 'string' && x.login.trim() && x.server.trim()),
+      )
+      .map((x) => ({
+        ...x,
+        terminalPath: sanitizeMt5TerminalPath(x.terminalPath),
+        transport: sanitizeMt5Transport(x.transport),
+      }));
   } catch {
     return [];
   }
 }
 
 export function saveSavedMt5Accounts(list: SavedMt5Account[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list.slice(0, MAX_ACCOUNTS)));
-  } catch {
-    // Ignore storage quota errors
-  }
+  writeStorage(ACCOUNTS_KEY, JSON.stringify(list.slice(0, MAX_ACCOUNTS)));
 }
 
 export function recordSavedMt5Account(
@@ -92,22 +154,12 @@ export function deleteSavedMt5Account(login: string, server: string): SavedMt5Ac
 }
 
 export function loadAutoBootMt5(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    const raw = window.localStorage.getItem(AUTOBOOT_KEY);
-    return raw === null ? true : raw === 'true';
-  } catch {
-    return true;
-  }
+  const raw = readStorage(AUTOBOOT_KEY);
+  return raw === null ? true : raw === 'true';
 }
 
 export function saveAutoBootMt5(enabled: boolean): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(AUTOBOOT_KEY, enabled ? 'true' : 'false');
-  } catch {
-    // Ignore storage errors
-  }
+  writeStorage(AUTOBOOT_KEY, enabled ? 'true' : 'false');
 }
 
 export function pickBootAccount(
@@ -124,7 +176,7 @@ export function pickBootAccount(
       login: latest.login,
       server: latest.server,
       terminalPath: matchedTerm.executablePath,
-      transport: latest.transport,
+      transport: sanitizeMt5Transport(latest.transport),
       autoStartOnBoot: false,
       isolatedPortable: latest.isolatedPortable,
     };
@@ -136,7 +188,7 @@ export function pickBootAccount(
       login: withSession.savedLogin,
       server: withSession.savedServer,
       terminalPath: withSession.executablePath,
-      transport: 'NAMED_PIPE',
+      transport: defaultMt5Transport(),
       autoStartOnBoot: false,
       isolatedPortable: false,
     };
@@ -157,8 +209,8 @@ export function mergeDetectedAccounts(
         login: term.savedLogin,
         server: term.savedServer,
         terminalPath: term.executablePath,
-        transport: 'NAMED_PIPE',
-        isolatedPortable: false,
+        transport: defaultMt5Transport(),
+        isolatedPortable: Boolean(term.isPortable),
         lastConnectedMs: 0,
       });
     }
@@ -167,31 +219,19 @@ export function mergeDetectedAccounts(
     next = upsertSavedAccountList(next, {
       login: live.login,
       server: live.server,
-      terminalPath: terminals[0]?.executablePath ?? fallback.terminalPath,
-      transport: live.transport === 'LOCAL_TCP' ? 'LOCAL_TCP' : 'NAMED_PIPE',
+      terminalPath: terminals[0]?.executablePath ?? sanitizeMt5TerminalPath(fallback.terminalPath),
+      transport: sanitizeMt5Transport(live.transport),
       isolatedPortable: fallback.isolatedPortable,
     });
   }
   return next;
 }
 
-const CLOSE_TO_TRAY_KEY = 'vexel.closeToTray.v1';
-
 export function loadCloseToTray(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    const raw = window.localStorage.getItem(CLOSE_TO_TRAY_KEY);
-    return raw === null ? true : raw !== '0';
-  } catch {
-    return true;
-  }
+  const raw = readStorage(CLOSE_TO_TRAY_KEY);
+  return raw === null ? true : raw !== '0';
 }
 
 export function saveCloseToTray(enabled: boolean): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(CLOSE_TO_TRAY_KEY, enabled ? '1' : '0');
-  } catch {
-    // Ignore storage errors
-  }
+  writeStorage(CLOSE_TO_TRAY_KEY, enabled ? '1' : '0');
 }

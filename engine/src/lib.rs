@@ -18,6 +18,7 @@ use adapters::mtf_cache::spawn_mtf_prewarm;
 use adapters::single_instance::{acquire_single_instance, SingleInstanceOutcome};
 use adapters::sqlite_repo::SqliteWorkspaceRepo;
 use adapters::tray::{ensure_main_window, setup_system_tray_with_retry};
+use adapters::whisper_model_http::serve_whisper_model_request;
 use adapters::win_autostart::WindowsAutostartAdapter;
 use adapters::win_credentials::WindowsCredentialStore;
 use adapters::ws_server::spawn_ws_server;
@@ -25,8 +26,7 @@ use domain::bridge_protocol::EaInboundMsg;
 use domain::market::RiskGuardConfig;
 use handlers::agent_handler::{
     clear_ai_chart_plan, clear_ghost_setup, emit_test_trigger, get_agent_telemetry,
-    get_latest_snapshot, get_market_context, propose_ghost_setup, submit_chart_snapshot,
-    update_agent_config,
+    get_latest_snapshot, get_market_context, propose_ghost_setup, submit_chart_snapshot, update_agent_config,
 };
 use handlers::alert_handler::{
     clear_alert_logs, delete_price_alert, dispatch_fired_alerts, load_price_alerts,
@@ -34,31 +34,37 @@ use handlers::alert_handler::{
 };
 use handlers::bridge_handler::{
     connect_mt5_account, delete_mt5_credentials, disconnect_mt5_account, fetch_economic_calendar,
-    fetch_mt5_history, get_autostart_enabled, get_bridge_telemetry, get_mt5_symbols,
-    get_risk_guards, install_mt5_ea, minimize_mt5_window, ping_mt5_bridge, search_mt5_symbols,
-    set_autostart_enabled, show_mt5_window, subscribe_mt5_stream, update_risk_guards,
+    fetch_mt5_history, get_autostart_enabled, get_bridge_telemetry, get_mt5_symbols, get_risk_guards,
+    install_mt5_ea, minimize_mt5_window, ping_mt5_bridge, search_mt5_symbols, set_autostart_enabled,
+    show_mt5_window, subscribe_mt5_stream, update_risk_guards,
 };
 use handlers::chat_handler::{
-    cancel_ai_chat_stream, delete_ai_api_key, get_ai_chat_settings, save_ai_api_key,
-    save_ai_chat_config, send_ai_chat_message, test_ai_connection, ChatRuntimeState,
+    cancel_ai_chat_stream, delete_ai_api_key, get_ai_chat_settings, save_ai_api_key, save_ai_chat_config,
+    send_ai_chat_message, submit_ai_chat_question_answer, test_ai_connection, ChatRuntimeState,
 };
-use handlers::order_handler::{
-    cancel_broker_order, close_broker_position, modify_broker_position, submit_broker_order,
-    sync_mt5_deals,
-};
-use handlers::terminal_handler::{
-    calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, scan_mt5_folder, set_close_to_tray,
-    set_window_mode, AppState,
-};
-use handlers::updater_handler::{
-    check_app_update, install_app_update, open_external_url, PendingUpdateState,
-};
-use handlers::workspace_handler::{
-    clear_symbol_drawings, delete_drawing, delete_journal_entry, insert_trade_history,
-    load_workspace_snapshot, upsert_drawing, upsert_journal_entry,
-};
+use handlers::order_handler::{cancel_broker_order, close_broker_position, modify_broker_position, submit_broker_order, sync_mt5_deals};
+use handlers::terminal_handler::{calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, scan_mt5_folder, set_close_to_tray, set_window_mode, AppState};
+use handlers::updater_handler::{check_app_update, install_app_update, open_external_url, PendingUpdateState};
+use handlers::voice_handler::{cancel_local_whisper_download, delete_local_whisper_model, download_local_whisper_model, get_local_whisper_status, VoiceDownloadState};
+use handlers::workspace_handler::{clear_symbol_drawings, delete_drawing, delete_journal_entry, insert_trade_history, load_workspace_snapshot, upsert_drawing, upsert_journal_entry};
 use ports::repository::WorkspaceRepositoryPort;
 use ports::supervisor::TerminalSupervisorPort;
+
+#[cfg(target_os = "linux")]
+fn has_linux_tray_host() -> bool {
+    const TRAY_HOSTS: &[&str] = &[
+        "kde", "plasma", "xfce", "cinnamon", "x-cinnamon", "mate", "lxqt", "lxde", "budgie",
+        "ubuntu", "pop", "zorin", "deepin", "dde", "pantheon", "unity", "cosmic", "flashback",
+        "gnome-flashback", "enlightenment", "tde", "trinity",
+    ];
+    ["XDG_CURRENT_DESKTOP", "DESKTOP_SESSION"].iter().any(|var| {
+        std::env::var(var).ok().is_some_and(|raw| {
+            raw.split(':').any(|p| {
+                TRAY_HOSTS.contains(&p.rsplit('/').next().unwrap_or(p).trim().to_ascii_lowercase().as_str())
+            })
+        })
+    })
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -71,6 +77,10 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol("vexel-model", |ctx, req, responder| {
+            let dir = ctx.app_handle().path().app_data_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+            tauri::async_runtime::spawn_blocking(move || responder.respond(serve_whisper_model_request(&dir, &req)));
+        })
         .setup(move |app| {
             // Register system tray icon first so `--background` boot appears in the notification area immediately,
             // before SQLite I/O or Chromium WebView2 initialization.
@@ -95,6 +105,7 @@ pub fn run() {
             let agent_hub = Arc::new(AgentHub::default());
             let alert_engine = Arc::new(AlertEngine::open(app_dir.join("alerts.json")));
             agent_hub.set_snapshot_dir(app_dir.join("snapshots"));
+            agent_hub.init_broker_offset_store(app_dir.join("broker_offset.json"));
             let (bg_repo, bg_hub) = (Arc::clone(&repo), Arc::clone(&agent_hub));
             std::thread::spawn(move || { if let Ok(d) = bg_repo.load_drawings() { bg_hub.sync_drawings(d); } });
 
@@ -169,6 +180,7 @@ pub fn run() {
             app.manage(PendingUpdateState::default());
             app.manage(AlertEngineState(alert_engine));
             app.manage(ChatRuntimeState::default());
+            app.manage(VoiceDownloadState::default());
 
             if start_hidden {
                 let win_handle = app.handle().clone();
@@ -185,10 +197,16 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
-                    let hide = window
+                    let wants_tray = window
                         .try_state::<AppState>()
                         .map(|s| s.close_to_tray.load(Ordering::Relaxed))
                         .unwrap_or(true);
+                    #[cfg(target_os = "linux")]
+                    let hide = wants_tray
+                        && window.app_handle().tray_by_id("vexel-tray").is_some()
+                        && has_linux_tray_host();
+                    #[cfg(not(target_os = "linux"))]
+                    let hide = wants_tray;
                     if hide {
                         api.prevent_close();
                         let _ = window.hide();
@@ -210,15 +228,22 @@ pub fn run() {
             get_market_context, get_agent_telemetry, update_agent_config, propose_ghost_setup, clear_ghost_setup,
             clear_ai_chart_plan, submit_chart_snapshot, get_latest_snapshot, emit_test_trigger,
             get_ai_chat_settings, save_ai_chat_config, save_ai_api_key, delete_ai_api_key,
-            test_ai_connection, send_ai_chat_message, cancel_ai_chat_stream,
+            test_ai_connection, send_ai_chat_message, submit_ai_chat_question_answer, cancel_ai_chat_stream,
+            get_local_whisper_status, download_local_whisper_model, cancel_local_whisper_download,
+            delete_local_whisper_model,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Vexel desktop shell")
-        .run(|app_handle, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app_handle, event| match event {
+            tauri::RunEvent::Exit => {
                 if let Some(state) = app_handle.try_state::<AppState>() {
                     state.supervisor.stop_if_managed();
                 }
             }
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { has_visible_windows: false, .. } => {
+                let _ = ensure_main_window(app_handle, true);
+            }
+            _ => {}
         });
 }

@@ -1,3 +1,4 @@
+import { defaultMt5Transport } from '@/lib/platform';
 import type { JournalEntry, TradeHistoryRecord } from '@/lib/drawings/drawing.types';
 import type {
   AgentContextChip,
@@ -50,8 +51,8 @@ export const INITIAL_BRIDGE_STATUS: BridgeStatus = {
 export const INITIAL_MT5_PROFILE: Mt5AccountProfile = {
   login: '',
   server: '',
-  terminalPath: 'C:\\Program Files\\MetaTrader 5\\terminal64.exe',
-  transport: 'NAMED_PIPE',
+  terminalPath: '',
+  transport: defaultMt5Transport(),
   autoStartOnBoot: true,
   isolatedPortable: false,
 };

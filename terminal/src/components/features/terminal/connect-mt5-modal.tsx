@@ -5,7 +5,8 @@ import { clearMarketDatasets } from '@/hooks/use-market-stream';
 import { extractErrorMessage, mt5Client } from '@/lib/bridge/mt5-client';
 import {
   deleteSavedMt5Account, loadSavedMt5Accounts, mergeDetectedAccounts,
-  parseLoginFromLabel, recordSavedMt5Account,
+  parseLoginFromLabel, reconcileDetectedTerminalForm, recordSavedMt5Account,
+  sanitizeMt5TerminalPath, sanitizeMt5Transport,
 } from '@/lib/persistence/mt5-accounts-storage';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { ConnectMt5Header } from './connect-mt5-header';
@@ -49,15 +50,7 @@ export function ConnectMt5Modal() {
       );
       setAccounts(merged);
       if (hydrateEmpty && merged.length > 0 && !userChoseFormRef.current) setViewMode('picker');
-      const first = list[0];
-      if (first && hydrateEmpty) {
-        setForm((f) => ({
-          ...f, terminalPath: f.terminalPath || first.executablePath,
-          isolatedPortable: f.terminalPath ? f.isolatedPortable : Boolean(first.isPortable),
-          login: f.login || first.savedLogin || '',
-          server: f.login ? f.server : (first.savedServer || first.knownServers?.[0] || f.server),
-        }));
-      }
+      setForm((f) => reconcileDetectedTerminalForm(f, list, hydrateEmpty));
     } finally {
       setScanning(false);
     }
@@ -70,9 +63,14 @@ export function ConnectMt5Modal() {
     setFeedback(null); setSwitchingKey(null); setPassword('');
     setAccounts(loaded);
     setViewMode(bridge.connected || loaded.length > 0 ? 'picker' : 'add');
-    setForm((f) => ({ ...f, terminalPath: saved.terminalPath || f.terminalPath, isolatedPortable: saved.isolatedPortable }));
+    setForm((f) => ({
+      ...f,
+      terminalPath: sanitizeMt5TerminalPath(saved.terminalPath) || sanitizeMt5TerminalPath(f.terminalPath),
+      transport: sanitizeMt5Transport(saved.transport || f.transport),
+      isolatedPortable: saved.isolatedPortable,
+    }));
     void scanTerminals(true);
-  }, [open, bridge.connected, saved.terminalPath, saved.isolatedPortable, scanTerminals]);
+  }, [open, bridge.connected, saved.terminalPath, saved.transport, saved.isolatedPortable, scanTerminals]);
 
   const activeTerminal = terminals.find((t) => t.executablePath === form.terminalPath) ?? terminals[0];
   const formMatchesLive = bridge.connected && form.login.trim() === activeLogin && form.server.trim().toLowerCase() === bridge.serverName.toLowerCase();
@@ -110,9 +108,11 @@ export function ConnectMt5Modal() {
 
   const handleInstallEa = async () => {
     if (!mt5Client.isNative()) { setFeedback('Run the desktop app to install VexelBridge.ex5.'); return; }
+    const targetPath = activeTerminal?.executablePath || sanitizeMt5TerminalPath(form.terminalPath);
+    if (!targetPath) { setFeedback('Locate your MetaTrader 5 folder first.'); return; }
     setBusy(true);
     try {
-      const dst = await mt5Client.installEa(form.terminalPath);
+      const dst = await mt5Client.installEa(targetPath);
       setFeedback(`Installed EA → ${dst}`); appendLog('INFO', `Installed VexelBridge.ex5 at ${dst}`);
       await scanTerminals(false);
     } catch (err) { setFeedback(extractErrorMessage(err)); }
@@ -121,7 +121,7 @@ export function ConnectMt5Modal() {
 
   const handleSwitchSaved = (acct: SavedMt5Account) => {
     setSwitchingKey(acct.key);
-    const target: Mt5AccountProfile = { login: acct.login, server: acct.server, terminalPath: acct.terminalPath || activeTerminal?.executablePath || saved.terminalPath, transport: acct.transport, autoStartOnBoot: saved.autoStartOnBoot, isolatedPortable: acct.isolatedPortable };
+    const target: Mt5AccountProfile = { login: acct.login, server: acct.server, terminalPath: sanitizeMt5TerminalPath(acct.terminalPath) || activeTerminal?.executablePath || sanitizeMt5TerminalPath(saved.terminalPath), transport: sanitizeMt5Transport(acct.transport), autoStartOnBoot: saved.autoStartOnBoot, isolatedPortable: acct.isolatedPortable };
     setForm(target); void runConnect(target, '', true);
   };
 
@@ -133,7 +133,7 @@ export function ConnectMt5Modal() {
 
   const handleEditSaved = (acct: SavedMt5Account) => {
     userChoseFormRef.current = true; setFeedback(null); setPassword('');
-    setForm((f) => ({ ...f, login: acct.login, server: acct.server, terminalPath: acct.terminalPath || activeTerminal?.executablePath || f.terminalPath, transport: acct.transport, isolatedPortable: acct.isolatedPortable }));
+    setForm((f) => ({ ...f, login: acct.login, server: acct.server, terminalPath: sanitizeMt5TerminalPath(acct.terminalPath) || activeTerminal?.executablePath || sanitizeMt5TerminalPath(f.terminalPath), transport: sanitizeMt5Transport(acct.transport), isolatedPortable: acct.isolatedPortable }));
     setViewMode('edit'); requestAnimationFrame(() => loginInputRef.current?.focus());
   };
 
@@ -230,8 +230,9 @@ export function ConnectMt5Modal() {
                   onCancel={() => { if (canGoBack) { setFeedback(null); setViewMode('picker'); } else setOpen(false); }}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (!mt5Client.isNative()) { saveProfile(form); setPassword(''); return; }
-                    void runConnect(form, password, bridge.connected);
+                    const resolved: Mt5AccountProfile = { ...form, terminalPath: activeTerminal?.executablePath || sanitizeMt5TerminalPath(form.terminalPath), transport: sanitizeMt5Transport(form.transport) };
+                    if (!mt5Client.isNative()) { saveProfile(resolved); setPassword(''); return; }
+                    void runConnect(resolved, password, bridge.connected);
                   }}
                 />
               )}
