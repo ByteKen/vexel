@@ -30,8 +30,7 @@ export function ChartIndicatorLegend() {
   const showVwap = useWorkspaceStore((s) => s.showVwap);
   const toggleEma = useWorkspaceStore((s) => s.toggleEma);
   const toggleVwap = useWorkspaceStore((s) => s.toggleVwap);
-  const setBlotterTab = useWorkspaceStore((s) => s.setBlotterTab);
-  const setBlotterHeight = useWorkspaceStore((s) => s.setBlotterHeight);
+  const setScriptModalOpen = useWorkspaceStore((s) => s.setScriptModalOpen);
 
   const ema = useIndicatorSettingsStore((s) => s.ema);
   const vwap = useIndicatorSettingsStore((s) => s.vwap);
@@ -63,8 +62,7 @@ export function ChartIndicatorLegend() {
 
   const openScriptCode = (scriptId: string) => {
     selectScript(scriptId);
-    setBlotterTab('script');
-    if (useWorkspaceStore.getState().blotterHeight < 268) setBlotterHeight(268);
+    setScriptModalOpen(true);
   };
 
   if (!showEma && !showVwap && overlayScripts.length === 0) return null;

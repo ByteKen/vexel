@@ -28,6 +28,7 @@ interface PersistedShape {
   vwap?: Partial<VwapIndicatorConfig>;
   volume?: Partial<VolumeIndicatorConfig>;
   scriptPrefs?: Record<string, Partial<ScriptUiPrefs>>;
+  favorites?: string[];
 }
 
 function mergeVis(raw?: Partial<IndicatorVisibility>): IndicatorVisibility {
@@ -49,12 +50,14 @@ function readStored(): {
   vwap: VwapIndicatorConfig;
   volume: VolumeIndicatorConfig;
   scriptPrefs: Record<string, ScriptUiPrefs>;
+  favorites: string[];
 } {
   const fallback = {
     ema: { ...DEFAULT_EMA_CONFIG, visibility: { ...ALL_TIMEFRAME_VISIBILITY } },
     vwap: { ...DEFAULT_VWAP_CONFIG, visibility: { ...ALL_TIMEFRAME_VISIBILITY } },
     volume: { ...DEFAULT_VOLUME_CONFIG, visibility: { ...ALL_TIMEFRAME_VISIBILITY } },
     scriptPrefs: {} as Record<string, ScriptUiPrefs>,
+    favorites: [] as string[],
   };
   if (typeof window === 'undefined') return fallback;
   try {
@@ -65,21 +68,31 @@ function readStored(): {
     if (p.scriptPrefs && typeof p.scriptPrefs === 'object') {
       for (const [id, val] of Object.entries(p.scriptPrefs)) scriptPrefs[id] = sanitizeScriptPrefs(val);
     }
+    const favorites = Array.isArray(p.favorites)
+      ? [...new Set(p.favorites.filter((x): x is string => typeof x === 'string' && x.length > 0))]
+      : [];
     return {
       ema: { ...fallback.ema, ...(p.ema ?? {}), visibility: mergeVis(p.ema?.visibility) },
       vwap: { ...fallback.vwap, ...(p.vwap ?? {}), visibility: mergeVis(p.vwap?.visibility) },
       volume: { ...fallback.volume, ...(p.volume ?? {}), visibility: mergeVis(p.volume?.visibility) },
       scriptPrefs,
+      favorites,
     };
   } catch {
     return fallback;
   }
 }
 
-function persist(ema: EmaIndicatorConfig, vwap: VwapIndicatorConfig, volume: VolumeIndicatorConfig, scriptPrefs: Record<string, ScriptUiPrefs>): void {
+function persist(
+  ema: EmaIndicatorConfig,
+  vwap: VwapIndicatorConfig,
+  volume: VolumeIndicatorConfig,
+  scriptPrefs: Record<string, ScriptUiPrefs>,
+  favorites: string[],
+): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, ema, vwap, volume, scriptPrefs }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, ema, vwap, volume, scriptPrefs, favorites }));
   } catch {
     // Ignore storage quota errors
   }
@@ -90,7 +103,11 @@ interface IndicatorSettingsStore {
   vwap: VwapIndicatorConfig;
   volume: VolumeIndicatorConfig;
   scriptPrefs: Record<string, ScriptUiPrefs>;
+  favorites: string[];
+  libraryModalOpen: boolean;
   editingTarget: IndicatorSettingsTarget | null;
+  setLibraryModalOpen: (open: boolean) => void;
+  toggleFavorite: (id: string) => void;
   openSettings: (target: IndicatorSettingsTarget) => void;
   closeSettings: () => void;
   updateEma: (patch: Partial<EmaIndicatorConfig>) => void;
@@ -111,8 +128,17 @@ export const useIndicatorSettingsStore = create<IndicatorSettingsStore>((set, ge
   vwap: initial.vwap,
   volume: initial.volume,
   scriptPrefs: initial.scriptPrefs,
+  favorites: initial.favorites,
+  libraryModalOpen: false,
   editingTarget: null,
 
+  setLibraryModalOpen: (libraryModalOpen) => set({ libraryModalOpen }),
+  toggleFavorite: (id) => {
+    const s = get();
+    const favorites = s.favorites.includes(id) ? s.favorites.filter((x) => x !== id) : [...s.favorites, id];
+    set({ favorites });
+    persist(s.ema, s.vwap, s.volume, s.scriptPrefs, favorites);
+  },
   openSettings: (editingTarget) => set({ editingTarget }),
   closeSettings: () => set({ editingTarget: null }),
 
@@ -120,42 +146,42 @@ export const useIndicatorSettingsStore = create<IndicatorSettingsStore>((set, ge
     const s = get();
     const ema: EmaIndicatorConfig = { ...s.ema, ...patch, visibility: patch.visibility ? mergeVis(patch.visibility) : s.ema.visibility };
     set({ ema });
-    persist(ema, s.vwap, s.volume, s.scriptPrefs);
+    persist(ema, s.vwap, s.volume, s.scriptPrefs, s.favorites);
   },
 
   resetEma: () => {
     const s = get();
     const ema: EmaIndicatorConfig = { ...DEFAULT_EMA_CONFIG, visibility: { ...ALL_TIMEFRAME_VISIBILITY } };
     set({ ema });
-    persist(ema, s.vwap, s.volume, s.scriptPrefs);
+    persist(ema, s.vwap, s.volume, s.scriptPrefs, s.favorites);
   },
 
   updateVwap: (patch) => {
     const s = get();
     const vwap: VwapIndicatorConfig = { ...s.vwap, ...patch, visibility: patch.visibility ? mergeVis(patch.visibility) : s.vwap.visibility };
     set({ vwap });
-    persist(s.ema, vwap, s.volume, s.scriptPrefs);
+    persist(s.ema, vwap, s.volume, s.scriptPrefs, s.favorites);
   },
 
   resetVwap: () => {
     const s = get();
     const vwap: VwapIndicatorConfig = { ...DEFAULT_VWAP_CONFIG, visibility: { ...ALL_TIMEFRAME_VISIBILITY } };
     set({ vwap });
-    persist(s.ema, vwap, s.volume, s.scriptPrefs);
+    persist(s.ema, vwap, s.volume, s.scriptPrefs, s.favorites);
   },
 
   updateVolume: (patch) => {
     const s = get();
     const volume: VolumeIndicatorConfig = { ...s.volume, ...patch, visibility: patch.visibility ? mergeVis(patch.visibility) : s.volume.visibility };
     set({ volume });
-    persist(s.ema, s.vwap, volume, s.scriptPrefs);
+    persist(s.ema, s.vwap, volume, s.scriptPrefs, s.favorites);
   },
 
   resetVolume: () => {
     const s = get();
     const volume: VolumeIndicatorConfig = { ...DEFAULT_VOLUME_CONFIG, visibility: { ...ALL_TIMEFRAME_VISIBILITY } };
     set({ volume });
-    persist(s.ema, s.vwap, volume, s.scriptPrefs);
+    persist(s.ema, s.vwap, volume, s.scriptPrefs, s.favorites);
   },
 
   updateScriptPrefs: (scriptId, patch) => {
@@ -169,7 +195,7 @@ export const useIndicatorSettingsStore = create<IndicatorSettingsStore>((set, ge
     };
     const scriptPrefs = { ...s.scriptPrefs, [scriptId]: next };
     set({ scriptPrefs });
-    persist(s.ema, s.vwap, s.volume, scriptPrefs);
+    persist(s.ema, s.vwap, s.volume, scriptPrefs, s.favorites);
   },
 
   updateScriptPlotStyle: (scriptId, plotId, patch) => {
@@ -182,7 +208,7 @@ export const useIndicatorSettingsStore = create<IndicatorSettingsStore>((set, ge
     };
     const scriptPrefs = { ...s.scriptPrefs, [scriptId]: next };
     set({ scriptPrefs });
-    persist(s.ema, s.vwap, s.volume, scriptPrefs);
+    persist(s.ema, s.vwap, s.volume, scriptPrefs, s.favorites);
   },
 
   resetScriptPrefs: (scriptId) => {
@@ -190,6 +216,6 @@ export const useIndicatorSettingsStore = create<IndicatorSettingsStore>((set, ge
     const scriptPrefs = { ...s.scriptPrefs };
     delete scriptPrefs[scriptId];
     set({ scriptPrefs });
-    persist(s.ema, s.vwap, s.volume, scriptPrefs);
+    persist(s.ema, s.vwap, s.volume, scriptPrefs, s.favorites);
   },
 }));
