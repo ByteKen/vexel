@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { AreaSeries, HistogramSeries, LineSeries, LineStyle, LineType } from 'lightweight-charts';
 import { getMarketDataset, subscribeMarketDataset } from '@/hooks/use-market-stream';
+import { clearDataWindowScripts, publishDataWindowScripts } from '@/lib/market/chart-data-window-bus';
 import { isVisibleOnTimeframe } from '@/lib/market/indicator-settings-utils';
 import { barTimeMatchesTimeframe, timeframeSeconds } from '@/lib/market/market-series-utils';
 import { tickBus } from '@/lib/market/tick-bus';
@@ -135,6 +136,7 @@ export function useChartScripts({
         }
       }
 
+      publishDataWindowScripts(okResults, bars);
       const overlays = okResults.filter((x) => x.res.overlay);
       const paneScripts = okResults.filter((x) => !x.res.overlay);
       const nextSig = JSON.stringify({
@@ -239,7 +241,7 @@ export function useChartScripts({
     return () => {
       disposed = true;
       if (tickTimer !== null) window.clearTimeout(tickTimer);
-      unsubDs(); unsubReplay(); unsubTick(); tearDownPlots();
+      unsubDs(); unsubReplay(); unsubTick(); tearDownPlots(); clearDataWindowScripts();
       try { candleSeries.detachPrimitive(overlayPrimitive); } catch { /* disposed */ }
     };
   }, [chart, candleSeries, symbol, timeframe, precision, volumePaneVisible, enabledKey]);

@@ -109,6 +109,8 @@ export interface DrawingItem {
   fontBold?: boolean;
   fontItalic?: boolean;
   locked: boolean;
+  hidden?: boolean;
+  groupId?: string;
   pinnedToAgent: boolean;
   createdAtMs: number;
 }

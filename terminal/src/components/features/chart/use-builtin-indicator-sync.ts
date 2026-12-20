@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { toLightweightLineStyle } from '@/constants/chart-theme';
 import { getMarketDataset, subscribeMarketDataset } from '@/hooks/use-market-stream';
+import { publishDataWindowBuiltins } from '@/lib/market/chart-data-window-bus';
 import {
   computeConfigurableEma,
   computeConfigurableVwap,
@@ -69,6 +70,7 @@ export function useBuiltinIndicatorSync({
         ema: emaPts.length > 0 ? emaPts[emaPts.length - 1].value : null,
         vwap: vwapPts.length > 0 ? vwapPts[vwapPts.length - 1].value : null,
       });
+      publishDataWindowBuiltins(emaPts, vwapPts);
     };
 
     const readBars = () => getEffectiveChartBars(symbol, timeframe, getMarketDataset(symbol, timeframe).bars);

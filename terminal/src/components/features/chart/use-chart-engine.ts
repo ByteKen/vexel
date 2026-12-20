@@ -4,6 +4,7 @@ import { buildChartOptions, buildTimeFormatOptions, CHART_THEME } from '@/consta
 import { getSymbolSpec } from '@/constants/symbols';
 import { getMarketDataset, subscribeMarketDataset } from '@/hooks/use-market-stream';
 import { futureBarCount, getBrokerOffsetSec, subscribeBrokerOffset } from '@/lib/market/chart-time-utils';
+import { publishDataWindowCrosshair } from '@/lib/market/chart-data-window-bus';
 import { isVisibleOnTimeframe } from '@/lib/market/indicator-settings-utils';
 import { barTimeMatchesTimeframe, timeframeSeconds } from '@/lib/market/market-series-utils';
 import { tickBus } from '@/lib/market/tick-bus';
@@ -99,12 +100,16 @@ export function useChartEngine({
     };
 
     chart.subscribeCrosshairMove((param) => {
-      if (!param.time || !param.seriesData) { restoreLatestVol(); onHover.current(null); return; }
+      const onMainPane = param.point !== undefined && (param.paneIndex === undefined || param.paneIndex === 0);
+      primitive.updateCrosshairY(onMainPane ? param.point!.y : null);
+      if (!param.time || !param.seriesData) { restoreLatestVol(); onHover.current(null); publishDataWindowCrosshair(null); return; }
       const vEntry = volumeByTimeRef.current.get(Number(param.time));
       if (vEntry) { hoveringRef.current = true; volumeLabelRef.current?.setReadout(vEntry.vol, isVolumeRising(vEntry.vol, vEntry.prev)); }
       else restoreLatestVol();
       const data = param.seriesData.get(candles) as { open: number; high: number; low: number; close: number } | undefined;
-      onHover.current(data ? { open: data.open, high: data.high, low: data.low, close: data.close, volume: vEntry?.vol ?? 0 } : null);
+      const snap = data ? { open: data.open, high: data.high, low: data.low, close: data.close, volume: vEntry?.vol ?? 0 } : null;
+      onHover.current(snap);
+      publishDataWindowCrosshair(snap ? { time: Number(param.time), ...snap } : null);
     });
 
     const unsubOffset = subscribeBrokerOffset(() => chart.applyOptions(buildTimeFormatOptions(getTimeCtx)));

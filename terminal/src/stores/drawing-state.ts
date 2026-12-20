@@ -21,6 +21,8 @@ interface DrawingStore {
   addDrawing: (item: DrawingItem) => void;
   replaceDrawingsBatch: (removeIds: readonly string[], addItems: DrawingItem[]) => void;
   updateDrawing: (id: string, patch: Partial<DrawingItem>, recordUndo?: boolean) => void;
+  updateDrawingsBatch: (ids: readonly string[], patch: Partial<DrawingItem>, recordUndo?: boolean) => void;
+  reorderDrawing: (sourceId: string, targetId: string) => void;
   snapshotForUndo: () => void;
   deleteDrawing: (id: string) => void;
   duplicateDrawing: (id: string, stepSec: number, pipSize: number) => void;
@@ -109,12 +111,50 @@ export const useDrawingStore = create<DrawingStore>((set, get) => ({
     const updated = next.find((d) => d.id === id);
     set((s) => ({
       drawings: next,
+      selectedId: patch.hidden && s.selectedId === id ? null : s.selectedId,
       undoStack: recordUndo ? [...s.undoStack.slice(-(MAX_HISTORY - 1)), prev] : s.undoStack,
       redoStack: recordUndo ? [] : s.redoStack,
     }));
     if (updated && updated.kind !== 'measure') {
       void workspaceStorage.saveDrawing(updated, next);
     }
+  },
+
+  updateDrawingsBatch: (ids, patch, recordUndo = true) => {
+    const idSet = new Set(ids);
+    if (idSet.size === 0) return;
+    const prev = get().drawings;
+    let changed = false;
+    const next = prev.map((d) => {
+      if (!idSet.has(d.id)) return d;
+      changed = true;
+      return { ...d, ...patch };
+    });
+    if (!changed) return;
+    set((s) => ({
+      drawings: next,
+      selectedId: patch.hidden && s.selectedId && idSet.has(s.selectedId) ? null : s.selectedId,
+      undoStack: recordUndo ? [...s.undoStack.slice(-(MAX_HISTORY - 1)), prev] : s.undoStack,
+      redoStack: recordUndo ? [] : s.redoStack,
+    }));
+    void workspaceStorage.syncDrawingsDiff(prev, next);
+  },
+
+  reorderDrawing: (sourceId, targetId) => {
+    if (sourceId === targetId) return;
+    const prev = get().drawings;
+    const fromIdx = prev.findIndex((d) => d.id === sourceId);
+    const toIdx = prev.findIndex((d) => d.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const next = [...prev];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    set((s) => ({
+      drawings: next,
+      undoStack: [...s.undoStack.slice(-(MAX_HISTORY - 1)), prev],
+      redoStack: [],
+    }));
+    void workspaceStorage.syncDrawingsDiff(prev, next);
   },
 
   deleteDrawing: (id) => {
