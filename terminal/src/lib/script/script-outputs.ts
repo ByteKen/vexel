@@ -1,7 +1,8 @@
 import { asNum } from './script-ta';
+import type { Bar } from '@/lib/market/market.types';
 import type {
-  HlineStyleKind, PlotStyleKind, ScriptFillOutput, ScriptHlineOutput, ScriptInputDef,
-  ScriptPlotOutput, ScriptRuntimeVal, ScriptShapeOutput, ShapeLocationKind,
+  AstStmt, HlineStyleKind, PlotStyleKind, ScriptBoxOutput, ScriptFillOutput, ScriptHlineOutput, ScriptInputDef,
+  ScriptLabelOutput, ScriptLineOutput, ScriptPlotOutput, ScriptRuntimeVal, ScriptShapeOutput, ShapeLocationKind,
   ShapeSizeKind, ShapeStyleKind,
 } from './script.types';
 
@@ -16,6 +17,10 @@ export interface OutputCollector {
   hlines: Map<string, ScriptHlineOutput>;
   fills: Map<string, ScriptFillOutput>;
   shapes: Map<string, ScriptShapeOutput>;
+  boxes: Map<string, ScriptBoxOutput>;
+  labels: Map<string, ScriptLabelOutput>;
+  lines: Map<string, ScriptLineOutput>;
+  nextObjId: number;
   bgColors: Array<string | null>;
   barColors: Array<string | null>;
 }
@@ -32,12 +37,16 @@ export function createOutputCollector(barCount: number): OutputCollector {
     hlines: new Map(),
     fills: new Map(),
     shapes: new Map(),
+    boxes: new Map(),
+    labels: new Map(),
+    lines: new Map(),
+    nextObjId: 1,
     bgColors: new Array<string | null>(barCount).fill(null),
     barColors: new Array<string | null>(barCount).fill(null),
   };
 }
 
-export function isHandle(v: ScriptRuntimeVal | undefined): v is { __handle: string; handleKind: 'plot' | 'hline' } {
+export function isHandle(v: ScriptRuntimeVal | undefined): v is { __handle: string; handleKind: 'plot' | 'hline' | 'box' | 'label' | 'line' } {
   return typeof v === 'object' && v !== null && '__handle' in v;
 }
 
@@ -100,7 +109,7 @@ export function recordFill(
 }
 
 export function recordShape(
-  out: OutputCollector, id: string, barIdx: number, barTime: number, isChar: boolean, getArg: ArgGetter,
+  out: OutputCollector, id: string, barIdx: number, bars: readonly Bar[], isChar: boolean, getArg: ArgGetter,
 ): null {
   const condVal = getArg(0, 'series');
   const active = typeof condVal === 'boolean' ? condVal : typeof condVal === 'number' && Number.isFinite(condVal) && condVal !== 0;
@@ -109,6 +118,7 @@ export function recordShape(
   const style = (isChar ? 'circle' : (asStr(getArg(2, 'style')) ?? 'triangleup')) as ShapeStyleKind;
   const location = (asStr(getArg(3, 'location')) ?? 'abovebar') as ShapeLocationKind;
   const color = asStr(getArg(4, 'color')) ?? '#2962ff';
+  const offset = Math.round(asNum(getArg(5, 'offset')) ?? 0);
   const text = asStr(getArg(6, 'text')) ?? '';
   const textColor = asStr(getArg(7, 'textcolor')) ?? '#ffffff';
   const size = (asStr(getArg(9, 'size')) ?? 'small') as ShapeSizeKind;
@@ -118,7 +128,25 @@ export function recordShape(
     out.shapes.set(id, shape);
   }
   if (active) {
-    shape.points.push({ barIndex: barIdx, time: barTime, value: typeof condVal === 'number' ? condVal : null, color, textColor });
+    const shiftedIdx = barIdx + offset;
+    if (shiftedIdx >= 0) {
+      const shiftedTime = bars[shiftedIdx]?.time ?? bars[barIdx].time;
+      shape.points.push({ barIndex: shiftedIdx, time: shiftedTime, value: typeof condVal === 'number' ? condVal : null, color, textColor });
+    }
   }
   return null;
+}
+
+/** Reads indicator/strategy metadata directly from the AST when evaluating against 0 bars. */
+export function applyZeroBarMeta(ast: readonly AstStmt[], out: OutputCollector): void {
+  const meta = ast.find(
+    (s) => s.kind === 'expr' && s.expr.kind === 'call' && s.expr.callee.kind === 'ident'
+      && (s.expr.callee.name === 'indicator' || s.expr.callee.name === 'study' || s.expr.callee.name === 'strategy'),
+  );
+  if (!meta || meta.kind !== 'expr' || meta.expr.kind !== 'call') return;
+  if (meta.expr.callee.kind === 'ident' && meta.expr.callee.name === 'strategy') out.isStrategy = true;
+  const a0 = meta.expr.args.find((a) => a.name === 'title' || a.name === null)?.value;
+  if (a0?.kind === 'string') { out.title = a0.value; out.shortTitle = a0.value; }
+  const ov = meta.expr.args.find((a) => a.name === 'overlay')?.value;
+  if (ov?.kind === 'bool') out.overlay = ov.value;
 }

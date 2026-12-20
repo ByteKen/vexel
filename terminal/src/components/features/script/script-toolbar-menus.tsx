@@ -29,36 +29,40 @@ function usePopoverDismiss(open: boolean, onClose: () => void) {
 interface ScriptSwitcherMenuProps {
   scripts: readonly SavedScript[];
   activeId: string;
+  activeName: string;
   diagnostics: Record<string, ScriptDiagnostic>;
   onSelect: (id: string) => void;
   onCreateBlank: () => void;
 }
 
-/** Compact toolbar dropdown for switching between saved scripts without a sidebar rail. */
+/** Unified toolbar dropdown trigger for switching between saved scripts. */
 export function ScriptSwitcherMenu({
-  scripts, activeId, diagnostics, onSelect, onCreateBlank,
+  scripts, activeId, activeName, diagnostics, onSelect, onCreateBlank,
 }: ScriptSwitcherMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = usePopoverDismiss(open, () => setOpen(false));
   const userScripts = scripts.filter((s) => !s.builtin);
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div ref={ref} className="relative min-w-0 shrink">
       <button
         type="button"
         title="Switch saved script"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'flex h-[20px] w-[20px] items-center justify-center rounded-[3px] text-ink-muted transition-colors hover:bg-hover hover:text-ink cursor-pointer',
-          open && 'bg-white/10 text-ink',
+          'flex h-[22px] max-w-[230px] items-center gap-1.5 rounded-[4px] border px-2 text-[11px] font-medium text-ink transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 cursor-pointer',
+          open
+            ? 'border-line-focus bg-white/10 text-ink'
+            : 'border-transparent hover:border-line hover:bg-hover/80',
         )}
       >
-        <ChevronDown className={cn('h-3 w-3 transition-transform', open && 'rotate-180')} />
+        <span className="truncate">{activeName}</span>
+        <ChevronDown className={cn('h-3 w-3 shrink-0 text-ink-muted transition-transform', open && 'rotate-180')} />
       </button>
 
       {open && (
-        <div className="absolute left-0 top-[26px] z-40 w-[236px] overflow-hidden rounded-[5px] border border-line-focus bg-elevated shadow-[0_12px_28px_rgba(0,0,0,0.85)]">
+        <div className="absolute left-0 top-[27px] z-40 w-[252px] overflow-hidden rounded-[6px] border border-line-focus bg-elevated shadow-[0_12px_28px_rgba(0,0,0,0.85)]">
           <div className="max-h-[196px] overflow-y-auto p-1 space-y-0.5">
             {userScripts.length === 0 ? (
               <div className="px-2 py-2.5 text-center text-[10.5px] text-ink-muted">No custom scripts yet</div>

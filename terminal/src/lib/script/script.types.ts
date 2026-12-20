@@ -1,4 +1,7 @@
 import type { EquityPoint, OpenSimulatedPosition, SimulatedTrade } from '@/lib/backtest/backtest.types';
+import type { ScriptBoxOutput, ScriptLabelOutput, ScriptLineOutput } from './script-objects.types';
+
+export type { ScriptBoxOutput, ScriptLabelOutput, ScriptLineOutput } from './script-objects.types';
 
 /**
  * Pure domain types for Vexel's clean-room local indicator Script engine
@@ -148,6 +151,9 @@ export interface ScriptEvalResult {
   hlines: ScriptHlineOutput[];
   fills: ScriptFillOutput[];
   shapes: ScriptShapeOutput[];
+  boxes?: ScriptBoxOutput[];
+  labels?: ScriptLabelOutput[];
+  lines?: ScriptLineOutput[];
   bgColors: Array<string | null>;
   barColors: Array<string | null>;
   error: ScriptEvalError | null;
@@ -211,13 +217,16 @@ export type AstStmt =
   | { kind: 'for'; iter: string; start: AstExpr; end: AstExpr; step: AstExpr | null; body: AstStmt[]; loc: SrcLoc }
   | { kind: 'expr'; expr: AstExpr; loc: SrcLoc };
 
+export type ScriptHandleKind = 'plot' | 'hline' | 'box' | 'label' | 'line';
+
 export type ScriptRuntimeVal =
   | number
   | boolean
   | string
   | null
   | { readonly __tuple: readonly ScriptRuntimeVal[] }
-  | { readonly __handle: string; readonly handleKind: 'plot' | 'hline' };
+  | { readonly __array: ScriptRuntimeVal[] }
+  | { readonly __handle: string; readonly handleKind: ScriptHandleKind };
 
 export class ScriptFailure extends Error {
   readonly line: number;

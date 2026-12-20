@@ -24,6 +24,24 @@ export const NAMESPACE_CONSTANTS: Record<string, Record<string, ScriptRuntimeVal
   size: { auto: 'small', tiny: 'tiny', small: 'small', normal: 'normal', large: 'large', huge: 'large' },
   extend: { none: 'none', left: 'left', right: 'right', both: 'both' },
   format: { inherit: 'inherit', price: 'price', volume: 'volume', percent: 'percent' },
+  xloc: { bar_index: 'bar_index', bar_time: 'bar_time' },
+  yloc: { price: 'price', abovebar: 'abovebar', belowbar: 'belowbar' },
+  barmerge: { lookahead_off: 'lookahead_off', lookahead_on: 'lookahead_on', gaps_off: 'gaps_off', gaps_on: 'gaps_on' },
+  alert: { freq_once_per_bar: 'once_per_bar', freq_once_per_bar_close: 'once_per_bar_close', freq_all: 'all' },
+  line: {
+    style_solid: 'solid', style_dashed: 'dashed', style_dotted: 'dotted',
+    style_arrow_left: 'solid', style_arrow_right: 'solid', style_arrow_both: 'solid',
+  },
+  label: {
+    style_none: 'none', style_label_up: 'label_up', style_label_down: 'label_down',
+    style_label_left: 'label_left', style_label_right: 'label_right', style_label_center: 'label_center',
+    style_label_upper_left: 'label_left', style_label_upper_right: 'label_right',
+    style_label_lower_left: 'label_left', style_label_lower_right: 'label_right',
+    style_circle: 'circle', style_diamond: 'diamond', style_triangleup: 'triangleup',
+    style_triangledown: 'triangledown', style_xcross: 'xcross', style_cross: 'cross',
+    style_square: 'square', style_flag: 'flag',
+  },
+  text: { align_left: 'left', align_center: 'center', align_right: 'right' },
 };
 
 export const SOURCE_NAMES = ['close', 'open', 'high', 'low', 'hl2', 'hlc3', 'ohlc4', 'hlcc4', 'volume'] as const;

@@ -38,11 +38,6 @@ export function ScriptEditorView() {
   const active = scripts.find((s) => s.id === activeId) ?? scripts[0];
   const [inputsOpen, setInputsOpen] = useState(false);
   const [refOpen, setRefOpen] = useState(false);
-  const [nameDraft, setNameDraft] = useState(active?.name ?? 'Script');
-
-  useEffect(() => {
-    setNameDraft(active?.name ?? 'Script');
-  }, [active?.id, active?.name]);
 
   const evalAndRecord = (scriptId: string, code: string, overrides: Record<string, number | boolean | string>, sampleOnly: boolean) => {
     const spec = getSymbolSpec(symbol);
@@ -85,20 +80,11 @@ export function ScriptEditorView() {
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#080808]">
         {/* Compact toolbar */}
         <div className="flex h-[28px] shrink-0 items-center justify-between gap-2 border-b border-line bg-[#0e0e0e] px-2">
-          <div className="flex min-w-0 items-center gap-1">
-            <input
-              type="text"
-              value={nameDraft}
-              readOnly={Boolean(active.builtin)}
-              aria-label="Script name"
-              onChange={(e) => setNameDraft(e.target.value)}
-              onBlur={() => { if (!active.builtin && nameDraft.trim() && nameDraft !== active.name) renameScript(active.id, nameDraft); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-              className="h-[20px] w-[168px] truncate rounded-[3px] border border-transparent bg-transparent px-1 text-[11px] font-medium text-ink outline-none hover:border-line focus:border-line-focus focus:bg-[#161616]"
-            />
+          <div className="flex min-w-0 items-center gap-1.5">
             <ScriptSwitcherMenu
               scripts={scripts}
               activeId={active.id}
+              activeName={active.name}
               diagnostics={diagnostics}
               onSelect={selectScript}
               onCreateBlank={createBlankScript}
@@ -195,6 +181,7 @@ export function ScriptEditorView() {
                   if (isDirty) handleRun();
                   const curActive = useScriptStore.getState().activeId;
                   useBacktestStore.getState().setSelectedScriptId(curActive);
+                  useWorkspaceStore.getState().setScriptModalOpen(false);
                   useWorkspaceStore.getState().setBlotterTab('backtest');
                   if (useWorkspaceStore.getState().blotterHeight < 240) useWorkspaceStore.getState().setBlotterHeight(276);
                 }}

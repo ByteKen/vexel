@@ -1,5 +1,6 @@
 import { evalColorCall, evalMathCall, evalStrCall, NAMESPACE_CONSTANTS, registerInput, SOURCE_NAMES } from './script-builtins';
-import { asStr, recordFill, recordHline, recordPlot, recordShape } from './script-outputs';
+import { dispatchArrayCall, dispatchBoxCall, dispatchLabelCall, dispatchLineCall, isArrayVal } from './script-objects';
+import { asStr, isHandle, recordFill, recordHline, recordPlot, recordShape } from './script-outputs';
 import { dispatchStrategyCall, handleStrategyDecl, resolveStrategyMember } from './script-strategy-sim';
 import { asNum } from './script-ta';
 import { dispatchTaCall } from './script-ta-extra';
@@ -61,6 +62,37 @@ export function sourceNameFromExpr(expr: AstExpr): string {
   return expr.kind === 'ident' && (SOURCE_NAMES as readonly string[]).includes(expr.name) ? expr.name : 'close';
 }
 
+export function extractCallee(callee: AstExpr): { ns: string | null; fn: string } {
+  if (callee.kind === 'ident') return { ns: null, fn: callee.name };
+  if (callee.kind !== 'member') return { ns: null, fn: '' };
+  const obj = callee.object;
+  const ns = obj.kind === 'ident'
+    ? obj.name
+    : obj.kind === 'member' && obj.object.kind === 'ident' ? `${obj.object.name}.${obj.prop}` : null;
+  return { ns, fn: callee.prop };
+}
+
+export function invokeCallNode(
+  dc: DispatchContext, callee: AstExpr, args: readonly ScriptCallArg[], evaluated: readonly ScriptRuntimeVal[],
+  recv: ScriptRuntimeVal | undefined, ns: string | null, fn: string, siteKey: string, callId: number, loc: SrcLoc,
+): ScriptRuntimeVal {
+  if (recv !== undefined && (isArrayVal(recv) || (isHandle(recv) && (recv.handleKind === 'box' || recv.handleKind === 'label' || recv.handleKind === 'line')))) {
+    const mNs = isArrayVal(recv) ? 'array' : recv.handleKind;
+    const mVals = [recv, ...evaluated];
+    return dispatchScriptCall(dc, mNs, fn, siteKey, callId, mVals, makeArgGetter([{ name: null, value: callee }, ...args], mVals), loc);
+  }
+  const getArg = makeArgGetter(args, evaluated);
+  const defArg = (ns === 'input' && fn === 'source') || (!ns && fn === 'input')
+    ? (args.find((a) => a.name === 'defval') ?? args.find((a) => a.name === null)) : undefined;
+  const isSrc = (ns === 'input' && fn === 'source')
+    || (!ns && fn === 'input' && defArg?.value.kind === 'ident' && (SOURCE_NAMES as readonly string[]).includes(defArg.value.name));
+  if (isSrc) {
+    const title = asStr(getArg(1, 'title')) ?? `Source ${dc.out.inputs.size + 1}`;
+    return registerInput(dc.out, dc.overrides, `in_${callId}`, 'source', defArg ? sourceNameFromExpr(defArg.value) : 'close', title, { options: [...SOURCE_NAMES] }, dc.bars[dc.barIdx]);
+  }
+  return dispatchScriptCall(dc, ns, fn, siteKey, callId, evaluated, getArg, loc);
+}
+
 export function evalBinaryNum(op: string, l: ScriptRuntimeVal, r: ScriptRuntimeVal): ScriptRuntimeVal {
   if (op === '==') return l === r;
   if (op === '!=') return l !== r;
@@ -116,14 +148,8 @@ export function resolveMemberAccess(dc: DispatchContext, obj: AstExpr, prop: str
 }
 
 export function dispatchScriptCall(
-  dc: DispatchContext,
-  ns: string | null,
-  fn: string,
-  siteKey: string,
-  callId: number,
-  evaluated: readonly ScriptRuntimeVal[],
-  getArg: ArgGetter,
-  loc: SrcLoc,
+  dc: DispatchContext, ns: string | null, fn: string, siteKey: string, callId: number,
+  evaluated: readonly ScriptRuntimeVal[], getArg: ArgGetter, loc: SrcLoc,
 ): ScriptRuntimeVal {
   if (!ns && fn === 'strategy') return handleStrategyDecl(dc.sim, dc.out, dc.barIdx, getArg);
   if (ns === 'strategy') return dispatchStrategyCall(dc.sim, dc.out, fn, dc.bars[dc.barIdx], dc.barIdx, getArg);
@@ -149,6 +175,10 @@ export function dispatchScriptCall(
     if (r !== undefined) return r;
     throw new ScriptFailure(`Unsupported color.${fn}()`, loc.line, loc.col);
   }
+  if (ns === 'array') return dispatchArrayCall(fn, evaluated, getArg, loc);
+  if (ns === 'box') return dispatchBoxCall(dc.out, fn, getArg, loc);
+  if (ns === 'label') return dispatchLabelCall(dc.out, fn, getArg, loc);
+  if (ns === 'line') return dispatchLineCall(dc.out, fn, getArg, loc);
   if (ns === 'str') {
     const r = evalStrCall(fn, evaluated);
     if (r !== undefined) return r;
@@ -172,7 +202,7 @@ export function dispatchScriptCall(
     if (fn === 'indicator' || fn === 'study') {
       if (dc.barIdx === 0) {
         dc.out.title = asStr(getArg(0, 'title')) ?? dc.out.title;
-        dc.out.shortTitle = asStr(getArg(1, 'shorttitle')) ?? dc.out.title;
+        dc.out.shortTitle = asStr(getArg(1, 'shorttitle', 'shortname')) ?? dc.out.title;
         dc.out.overlay = Boolean(getArg(2, 'overlay'));
       }
       return null;
@@ -180,7 +210,7 @@ export function dispatchScriptCall(
     if (fn === 'plot') return recordPlot(dc.out, `p_${callId}`, dc.barIdx, dc.bars[dc.barIdx].time, dc.bars.length, getArg);
     if (fn === 'hline') return recordHline(dc.out, `h_${callId}`, getArg);
     if (fn === 'fill') return recordFill(dc.out, `f_${callId}`, dc.barIdx, dc.bars.length, getArg);
-    if (fn === 'plotshape' || fn === 'plotchar') return recordShape(dc.out, `s_${callId}`, dc.barIdx, dc.bars[dc.barIdx].time, fn === 'plotchar', getArg);
+    if (fn === 'plotshape' || fn === 'plotchar') return recordShape(dc.out, `s_${callId}`, dc.barIdx, dc.bars, fn === 'plotchar', getArg);
     if (fn === 'bgcolor') { const c = asStr(getArg(0, 'color')); if (c) dc.out.bgColors[dc.barIdx] = c; return null; }
     if (fn === 'barcolor') { const c = asStr(getArg(0, 'color')); if (c) dc.out.barColors[dc.barIdx] = c; return null; }
     if (fn === 'nz') { const x = getArg(0, 'source'); return x === null || x === undefined ? (getArg(1, 'replacement') ?? 0) : x; }
@@ -195,7 +225,7 @@ export function dispatchScriptCall(
     if (fn === 'float') return asNum(evaluated[0]);
     if (fn === 'bool') return isTruthyVal(evaluated[0]);
     if (fn === 'string') return evaluated[0] === null ? '' : String(evaluated[0]);
-    if (fn === 'alertcondition') return null;
+    if (fn === 'alert' || fn === 'alertcondition') return null;
 
     const mathHit = evalMathCall(fn, evaluated, dc.mintick);
     if (mathHit !== undefined) return mathHit;

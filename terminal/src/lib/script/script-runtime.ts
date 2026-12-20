@@ -1,8 +1,9 @@
-import { readBarSource, registerInput, SOURCE_NAMES } from './script-builtins';
+import { readBarSource, SOURCE_NAMES } from './script-builtins';
 import {
-  dispatchScriptCall, evalBinaryNum, isTruthyVal, isTupleVal, makeArgGetter, resolveMemberAccess, sourceNameFromExpr,
+  evalBinaryNum, extractCallee, invokeCallNode, isTruthyVal, isTupleVal, resolveMemberAccess,
 } from './script-call-dispatch';
-import { asStr, createOutputCollector } from './script-outputs';
+import { resolveSecurityCall } from './script-htf';
+import { applyZeroBarMeta, createOutputCollector } from './script-outputs';
 import { parseScript } from './script-parser';
 import {
   createStrategySimState, finalizeStrategySummary, recordStrategyEquityBar, stepStrategyBar,
@@ -37,6 +38,7 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
     const out = createOutputCollector(bars.length);
     const sim = createStrategySimState(opts.strategyCosts);
     const taStore = new Map<string, unknown>();
+    const securityCache = new Map<string, ScriptRuntimeVal[]>();
     const varHistory = new Map<string, ScriptRuntimeVal[]>();
     const callHistory = new Map<string, ScriptRuntimeVal[]>();
     const persistentInit = new Set<string>();
@@ -112,15 +114,16 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
           const off = asNum(evalExpr(e.index));
           const back = off !== null && off >= 0 ? Math.floor(off) : -1;
           const targetBar = barIdx - back;
+          if (e.target.kind === 'call') {
+            const cur = evalExpr(e.target);
+            if (back < 0 || targetBar < 0) return null;
+            return back === 0 ? cur : (callHistory.get(`${callPrefix}:${e.target.callId}`)?.[targetBar] ?? null);
+          }
           if (back < 0 || targetBar < 0) return null;
           if (e.target.kind === 'ident') {
             if (back === 0) return evalExpr(e.target);
             const h = varHistory.get(e.target.name);
             return h ? (h[targetBar] ?? null) : (readBuiltinVar(e.target.name, targetBar) ?? null);
-          }
-          if (e.target.kind === 'call') {
-            const cur = evalExpr(e.target);
-            return back === 0 ? cur : (callHistory.get(`${callPrefix}:${e.target.callId}`)?.[targetBar] ?? null);
           }
           return back === 0 ? evalExpr(e.target) : null;
         }
@@ -148,22 +151,19 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
         }
         case 'call': {
           const siteKey = `${callPrefix}:${e.callId}`;
-          const ns = e.callee.kind === 'member'
-            ? (e.callee.object.kind === 'ident'
-              ? e.callee.object.name
-              : e.callee.object.kind === 'member' && e.callee.object.object.kind === 'ident'
-                ? `${e.callee.object.object.name}.${e.callee.object.prop}` : null)
-            : null;
-          const fn = e.callee.kind === 'member' ? e.callee.prop : e.callee.kind === 'ident' ? e.callee.name : '';
-          const evaluated = e.args.map((a) => evalExpr(a.value));
-          const getArg = makeArgGetter(e.args, evaluated);
-          const defArg = (ns === 'input' && fn === 'source') || (!ns && fn === 'input')
-            ? (e.args.find((a) => a.name === 'defval') ?? e.args.find((a) => a.name === null)) : undefined;
-          const isSrcInput = (ns === 'input' && fn === 'source')
-            || (!ns && fn === 'input' && defArg?.value.kind === 'ident' && (SOURCE_NAMES as readonly string[]).includes(defArg.value.name));
-          const res: ScriptRuntimeVal = isSrcInput
-            ? registerInput(out, overrides, `in_${e.callId}`, 'source', defArg ? sourceNameFromExpr(defArg.value) : 'close', asStr(getArg(1, 'title')) ?? `Source ${out.inputs.size + 1}`, { options: [...SOURCE_NAMES] }, bars[barIdx])
-            : dispatchScriptCall(makeDc(), ns, fn, siteKey, e.callId, evaluated, getArg, e.loc);
+          const { ns, fn } = extractCallee(e.callee);
+          let res: ScriptRuntimeVal;
+          if (ns === 'request' && fn === 'security' && e.args.length >= 3) {
+            res = resolveSecurityCall(siteKey, e.args, bars, barIdx, securityCache, evalExpr, {
+              symbol: opts.symbol, timeframe: opts.timeframe, mintick: opts.mintick, overrides, userFns, outerVars: scopes[0] ?? new Map(),
+            });
+          } else {
+            const evaluated = e.args.map((a) => evalExpr(a.value));
+            const recv = e.callee.kind === 'member'
+              ? (e.callee.object.kind === 'ident' ? lookupVar(e.callee.object.name) : ns === null ? evalExpr(e.callee.object) : undefined)
+              : undefined;
+            res = invokeCallNode(makeDc(), e.callee, e.args, evaluated, recv, ns, fn, siteKey, e.callId, e.loc);
+          }
           let hist = callHistory.get(siteKey);
           if (!hist) { hist = new Array<ScriptRuntimeVal>(barIdx).fill(null); callHistory.set(siteKey, hist); }
           hist[barIdx] = res;
@@ -219,23 +219,18 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
       scopes.length = 0; scopes.push(new Map()); execBlock(ast);
       if (out.isStrategy) recordStrategyEquityBar(sim, bars[barIdx], barIdx);
     }
-    if (bars.length === 0) {
-      const meta = ast.find((s) => s.kind === 'expr' && s.expr.kind === 'call' && s.expr.callee.kind === 'ident' && (s.expr.callee.name === 'indicator' || s.expr.callee.name === 'study' || s.expr.callee.name === 'strategy'));
-      if (meta && meta.kind === 'expr' && meta.expr.kind === 'call') {
-        if (meta.expr.callee.kind === 'ident' && meta.expr.callee.name === 'strategy') out.isStrategy = true;
-        const a0 = meta.expr.args.find((a) => a.name === 'title' || a.name === null)?.value;
-        if (a0?.kind === 'string') { out.title = a0.value; out.shortTitle = a0.value; }
-        const ov = meta.expr.args.find((a) => a.name === 'overlay')?.value;
-        if (ov?.kind === 'bool') out.overlay = ov.value;
-      }
-    }
+    if (bars.length === 0) applyZeroBarMeta(ast, out);
     const durationMs = Math.max(0, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
     return {
       ok: true, title: out.title, shortTitle: out.shortTitle, overlay: out.overlay,
       isStrategy: out.isStrategy, signalCount: out.signalCount,
       strategySummary: out.isStrategy ? finalizeStrategySummary(sim, bars) : undefined,
       inputs: [...out.inputs.values()], plots: [...out.plots.values()], hlines: [...out.hlines.values()],
-      fills: [...out.fills.values()], shapes: [...out.shapes.values()], bgColors: out.bgColors, barColors: out.barColors, error: null, durationMs,
+      fills: [...out.fills.values()], shapes: [...out.shapes.values()],
+      boxes: [...out.boxes.values()].filter((b) => !b.deleted),
+      labels: [...out.labels.values()].filter((l) => !l.deleted),
+      lines: [...out.lines.values()].filter((l) => !l.deleted),
+      bgColors: out.bgColors, barColors: out.barColors, error: null, durationMs,
     };
   } catch (err) {
     const durationMs = Math.max(0, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);

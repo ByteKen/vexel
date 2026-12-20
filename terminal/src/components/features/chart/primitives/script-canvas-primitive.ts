@@ -1,3 +1,6 @@
+import {
+  buildBarCoordAnchor, drawScriptBoxes, drawScriptLabels, drawScriptLines, resolveScriptX,
+} from './script-objects-renderer';
 import type {
   IChartApi, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi,
   ISeriesPrimitive, SeriesAttachedParameter, SeriesType, Time, UTCTimestamp,
@@ -136,6 +139,7 @@ export class ScriptCanvasPrimitive implements ISeriesPrimitive<Time> {
     const ts = chart.timeScale();
     const spacing = Math.max(2, ts.options().barSpacing);
     const xs = bars.map((b) => ts.timeToCoordinate(b.time as UTCTimestamp));
+    const anchor = buildBarCoordAnchor(bars, chart);
 
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
@@ -170,6 +174,7 @@ export class ScriptCanvasPrimitive implements ISeriesPrimitive<Time> {
         }
       }
     }
+    drawScriptBoxes(ctx, w, h, bars, results, chart, series, anchor);
     ctx.restore();
   }
 
@@ -178,16 +183,18 @@ export class ScriptCanvasPrimitive implements ISeriesPrimitive<Time> {
   ): void {
     const { bars, results, header } = this.payload;
     const ts = chart.timeScale();
+    const anchor = buildBarCoordAnchor(bars, chart);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
 
+    drawScriptLines(ctx, w, h, bars, results, chart, series, anchor);
     const showCaption = ts.options().barSpacing >= 4.5;
     for (const res of results) {
       for (const sh of res.shapes) {
         const r = SIZE_PX[sh.size] ?? 5;
         const isLabelStyle = sh.style === 'labelup' || sh.style === 'labeldown';
         for (const pt of sh.points) {
-          const x = ts.timeToCoordinate(pt.time as UTCTimestamp);
+          const x = resolveScriptX(pt.barIndex, 'bar_index', bars, chart, anchor);
           if (x === null || x < -24 || x > w + 24) continue;
           const bar = bars[pt.barIndex];
           let y: number | null = null;
@@ -209,6 +216,7 @@ export class ScriptCanvasPrimitive implements ISeriesPrimitive<Time> {
         }
       }
     }
+    drawScriptLabels(ctx, w, h, bars, results, chart, series, anchor);
 
     if (header) {
       let cx = 10;
@@ -226,6 +234,7 @@ export class ScriptCanvasPrimitive implements ISeriesPrimitive<Time> {
         if (cx > w - 24) break;
       }
     }
+    drawScriptBoxes(ctx, w, h, bars, results, chart, series, anchor);
     ctx.restore();
   }
 }

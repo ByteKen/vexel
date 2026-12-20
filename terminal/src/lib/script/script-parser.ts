@@ -1,6 +1,9 @@
 import { parseExpression, ParserCursor, TYPE_ANNOTATIONS } from './script-expr-parser';
 import { tokenizeScript } from './script-lexer';
+import { ScriptFailure } from './script.types';
 import type { AstExpr, AstFnParam, AstStmt, AstSwitchArm } from './script.types';
+
+const OBJECT_TYPE_NAMES = new Set(['box', 'label', 'line', 'table', 'polyline', 'chart']);
 
 export function parseScript(source: string): AstStmt[] {
   const cur = new ParserCursor(tokenizeScript(source));
@@ -21,17 +24,42 @@ export function parseScript(source: string): AstStmt[] {
     return [parseStmt()];
   };
 
-  const skipTypeQualifiers = (): void => {
-    while (cur.peek().kind === 'kw' && TYPE_ANNOTATIONS.has(cur.peek().value)) {
-      if (cur.peek(1).kind === 'op' && (cur.peek(1).value === '=' || cur.peek(1).value === ':=')) break;
-      cur.pos += 1;
+  const isTypeWord = (tk: { kind: string; value: string }): boolean =>
+    (tk.kind === 'kw' && TYPE_ANNOTATIONS.has(tk.value))
+    || (tk.kind === 'ident' && OBJECT_TYPE_NAMES.has(tk.value));
+
+  /** Returns number of tokens consumed by an optional Pine v5 type prefix (e.g. `int`, `box`, `array<box>`, `float[]`). */
+  const measureTypePrefix = (offset = 0): number => {
+    let k = offset;
+    while (cur.peek(k).kind === 'kw' && TYPE_ANNOTATIONS.has(cur.peek(k).value)) {
+      if (cur.peek(k + 1).kind === 'op' && (cur.peek(k + 1).value === '=' || cur.peek(k + 1).value === ':=')) break;
+      k += 1;
     }
+    const tk = cur.peek(k);
+    if (tk.kind === 'ident' && tk.value === 'array' && cur.peek(k + 1).kind === 'op' && cur.peek(k + 1).value === '<') {
+      let j = k + 2;
+      while (cur.peek(j).kind !== 'eof' && !(cur.peek(j).kind === 'op' && cur.peek(j).value === '>')) j += 1;
+      if (cur.peek(j).kind === 'op' && cur.peek(j).value === '>') k = j + 1;
+    } else if (tk.kind === 'ident' && tk.value === 'array' && cur.peek(k + 1).kind === 'punct' && cur.peek(k + 1).value === '.' && isTypeWord(cur.peek(k + 2)) && cur.peek(k + 3).kind === 'ident') {
+      const bad = cur.peek(k + 2);
+      throw new ScriptFailure(`Invalid Pine v5 type 'array.${bad.value}' — use 'array<${bad.value}>' instead`, tk.line, tk.col);
+    } else if (tk.kind === 'ident' && OBJECT_TYPE_NAMES.has(tk.value) && (cur.peek(k + 1).kind === 'ident' || (cur.peek(k + 1).kind === 'punct' && cur.peek(k + 1).value === '['))) {
+      k += 1;
+    }
+    if (k > offset && cur.peek(k).kind === 'punct' && cur.peek(k).value === '[' && cur.peek(k + 1).kind === 'punct' && cur.peek(k + 1).value === ']') {
+      k += 2;
+    }
+    return k - offset;
+  };
+
+  const skipTypeQualifiers = (): void => {
+    const n = measureTypePrefix(0);
+    if (n > 0 && cur.peek(n).kind === 'ident') cur.pos += n;
   };
 
   const looksLikeTypedDecl = (): boolean => {
-    let k = 0;
-    while (cur.peek(k).kind === 'kw' && TYPE_ANNOTATIONS.has(cur.peek(k).value)) k += 1;
-    return k > 0 && cur.peek(k).kind === 'ident' && cur.peek(k + 1).kind === 'op' && cur.peek(k + 1).value === '=';
+    const n = measureTypePrefix(0);
+    return n > 0 && cur.peek(n).kind === 'ident' && cur.peek(n + 1).kind === 'op' && cur.peek(n + 1).value === '=';
   };
 
   const looksLikeTupleDecl = (): boolean => {
@@ -108,7 +136,7 @@ export function parseScript(source: string): AstStmt[] {
     const params: AstFnParam[] = [];
     if (!(cur.peek().kind === 'punct' && cur.peek().value === ')')) {
       do {
-        while (cur.peek().kind === 'kw' && TYPE_ANNOTATIONS.has(cur.peek().value) && cur.peek(1).kind === 'ident') cur.pos += 1;
+        skipTypeQualifiers();
         const name = cur.expectIdentOrType();
         params.push({ name, defaultValue: cur.match('op', '=') ? parseExpr() : null });
       } while (cur.match('punct', ','));
@@ -143,7 +171,7 @@ export function parseScript(source: string): AstStmt[] {
       return { kind: 'var-decl', name, persistent: true, value: parseExpr(), loc: startLoc };
     }
 
-    if (t.kind === 'kw' && TYPE_ANNOTATIONS.has(t.value) && looksLikeTypedDecl()) {
+    if (looksLikeTypedDecl()) {
       const startLoc = cur.loc(t);
       skipTypeQualifiers();
       const name = cur.expect('ident', undefined, 'variable name').value;

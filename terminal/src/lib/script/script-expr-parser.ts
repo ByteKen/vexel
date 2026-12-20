@@ -139,6 +139,14 @@ function parsePostfix(cur: ParserCursor, bp: BlockExprParsers): AstExpr {
   while (true) {
     if (cur.match('punct', '.')) {
       expr = { kind: 'member', object: expr, prop: cur.expectIdentOrType(), loc: expr.loc };
+      // Support Pine v5 generic constructors such as `array.new<box>()` / `array.new<float>(0)`
+      if (expr.prop === 'new' && cur.peek().kind === 'op' && cur.peek().value === '<') {
+        let k = 1;
+        while (cur.peek(k).kind !== 'eof' && !(cur.peek(k).kind === 'op' && cur.peek(k).value === '>') && k < 6) k += 1;
+        if (cur.peek(k).kind === 'op' && cur.peek(k).value === '>' && cur.peek(k + 1).kind === 'punct' && cur.peek(k + 1).value === '(') {
+          cur.pos += k + 1;
+        }
+      }
     } else if (cur.match('punct', '(')) {
       const args: ScriptCallArg[] = [];
       if (!(cur.peek().kind === 'punct' && cur.peek().value === ')')) {
@@ -172,7 +180,12 @@ function parsePrimary(cur: ParserCursor, bp: BlockExprParsers): AstExpr {
   if (t.kind === 'string') { cur.advance(); return { kind: 'string', value: t.value, loc: cur.loc(t) }; }
   if (t.kind === 'color') { cur.advance(); return { kind: 'color', value: t.value, loc: cur.loc(t) }; }
   if (t.kind === 'kw' && (t.value === 'true' || t.value === 'false')) { cur.advance(); return { kind: 'bool', value: t.value === 'true', loc: cur.loc(t) }; }
-  if (t.kind === 'kw' && t.value === 'na') { cur.advance(); return { kind: 'na', loc: cur.loc(t) }; }
+  if (t.kind === 'kw' && t.value === 'na') {
+    cur.advance();
+    return cur.peek().kind === 'punct' && cur.peek().value === '('
+      ? { kind: 'ident', name: 'na', loc: cur.loc(t) }
+      : { kind: 'na', loc: cur.loc(t) };
+  }
   if (t.kind === 'ident' || (t.kind === 'kw' && TYPE_ANNOTATIONS.has(t.value))) { cur.advance(); return { kind: 'ident', name: t.value, loc: cur.loc(t) }; }
   if (cur.match('punct', '(')) {
     const inner = parseExpression(cur, bp);
