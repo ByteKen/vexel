@@ -11,13 +11,12 @@ pub fn detect_filtered_sweeps(
     pdh: Option<f64>,
     pdl: Option<f64>,
     current_price: f64,
-    current_spread: f64,
+    _current_spread: f64,
     precision: u32,
 ) -> Vec<SweepPoi> {
     if bars.is_empty() || atr.is_empty() { return Vec::new(); }
     let n = bars.len();
     let cur_atr = atr.last().copied().unwrap_or(0.0).max(1e-9);
-    let spread = current_spread.max(0.0);
     let min_i = n.saturating_sub(41);
     let mut sweeps: Vec<SweepPoi> = Vec::new();
 
@@ -30,8 +29,8 @@ pub fn detect_filtered_sweeps(
         for i in start..n {
             let b = &bars[i];
             let atr_i = atr[i].max(1e-9);
-            let min_pen = (0.10 * atr_i).max(spread);
-            let gate = (0.20 * atr_i).max(1.5 * spread);
+            let min_pen = 0.10 * atr_i;
+            let gate = 0.20 * atr_i;
             let range = (b.high - b.low).max(1e-9);
 
             if s.swing.kind == "HIGH" {
@@ -75,13 +74,17 @@ pub fn detect_filtered_sweeps(
         }
     }
 
+    // Only evaluate PDH/PDL sweeps on bars belonging to the current trading day (after PDH/PDL formed)
+    // so historical bars from days prior to PDH/PDL are never falsely tagged as sweeping future levels.
+    let today_start = bars.last().map(|b| b.time.div_euclid(86_400) * 86_400).unwrap_or(0);
     for (level_opt, is_high, kind_name) in [(pdh, true, "PDH_SWEEP"), (pdl, false, "PDL_SWEEP")] {
         let Some(lvl) = level_opt else { continue };
         if (current_price - lvl).abs() > 3.5 * cur_atr { continue; }
         for i in (min_i..n).rev() {
             let b = &bars[i];
+            if b.time < today_start { break; }
             let atr_i = atr[i].max(1e-9);
-            let min_pen = (0.10 * atr_i).max(spread);
+            let min_pen = 0.10 * atr_i;
             let range = (b.high - b.low).max(1e-9);
             let (pen, closed_back, rej, ext) = if is_high {
                 (b.high - lvl, b.close < lvl, (b.high - b.close) / range, b.high)
@@ -115,13 +118,12 @@ pub fn detect_liquidity_pools(
     atr: &[f64],
     swings: &[InternalSwing],
     current_price: f64,
-    current_spread: f64,
+    _current_spread: f64,
     precision: u32,
 ) -> Vec<LiquidityPoolPoi> {
     if bars.is_empty() || atr.is_empty() { return Vec::new(); }
     let cur_atr = atr.last().copied().unwrap_or(0.0).max(1e-9);
     let tol = 0.20 * cur_atr;
-    let spread = current_spread.max(0.0);
     let mut pools = Vec::new();
 
     for is_high in [true, false] {
@@ -156,8 +158,8 @@ pub fn detect_liquidity_pools(
             let mut break_bar_idx = last_idx;
             for k in (last_idx + 1)..bars.len() {
                 let atr_k = atr[k].max(1e-9);
-                let gate = (0.20 * atr_k).max(1.5 * spread);
-                let min_pen = (0.10 * atr_k).max(spread);
+                let gate = 0.20 * atr_k;
+                let min_pen = 0.10 * atr_k;
                 if is_high {
                     if bars[k].close > hi + gate { status = "SWEPT_AND_BROKEN"; break_bar_idx = k; break; }
                     if bars[k].high >= hi + min_pen && bars[k].close <= hi { status = "SWEPT"; }

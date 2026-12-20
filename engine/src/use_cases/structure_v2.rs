@@ -95,12 +95,13 @@ fn build_break_event(
 }
 
 /// Module 3: Hard-gated quality-scored BOS/CHoCH detection. Sub-margin closes do NOT retire active levels.
+/// Historical break gates depend strictly on per-bar ATR (never retroactively inflated by current/weekend spread).
 pub fn detect_structure_breaks(
     bars: &[Bar],
     atr: &[f64],
     swings: &[InternalSwing],
     scope: SwingScope,
-    current_spread: f64,
+    _current_spread: f64,
     broker_offset_sec: i64,
     precision: u32,
 ) -> (MarketBias, Vec<InternalBreak>) {
@@ -108,7 +109,6 @@ pub fn detect_structure_breaks(
     let mut breaks = Vec::new();
     let (mut active_high, mut active_low): (Option<f64>, Option<f64>) = (None, None);
     let mut ptr = 0usize;
-    let spread = current_spread.max(0.0);
 
     for i in 0..bars.len() {
         while ptr < swings.len() && swings[ptr].confirm_index <= i {
@@ -117,7 +117,7 @@ pub fn detect_structure_breaks(
             ptr += 1;
         }
         let atr_i = atr.get(i).copied().unwrap_or(0.0);
-        let gate = (0.20 * atr_i).max(1.5 * spread);
+        let gate = 0.20 * atr_i;
 
         if let Some(sh) = active_high {
             if bars[i].close > sh + gate {

@@ -129,3 +129,25 @@ pub fn compute_session_indicators(bars: &[Bar], precision: u32) -> SessionIndica
         session_low: Some(round_prec(day_low, precision)),
     }
 }
+
+/// Excludes the trailing live-forming bar while the market is open and `ref_broker_sec`
+/// lies inside `[last.time, last.time + tf_secs)` so confirmed structure breaks, HTF bias,
+/// and POIs never repaint mid-candle.
+pub fn closed_bars_only<'a>(
+    bars: &'a [Bar],
+    timeframe: &str,
+    market_open: bool,
+    ref_broker_sec: i64,
+    min_keep: usize,
+) -> &'a [Bar] {
+    if !market_open || ref_broker_sec <= 0 || bars.len() <= min_keep {
+        return bars;
+    }
+    let tf_secs = timeframe_seconds(timeframe);
+    if let Some(last) = bars.last() {
+        if last.time <= ref_broker_sec && ref_broker_sec < last.time + tf_secs {
+            return &bars[..bars.len() - 1];
+        }
+    }
+    bars
+}

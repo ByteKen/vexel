@@ -96,13 +96,13 @@ impl MtfBarCache {
         out
     }
 
-    /// Updates active timeframe series with the live bar and rolls forming HTF bars from tick mid.
+    /// Updates active timeframe series with the live bar and rolls forming HTF bars from live bid.
     /// Returns `(prev_bar_time, closed_bar)` for the active timeframe when a candle closes.
     pub fn record_tick_update(
         &mut self,
         symbol: &str,
         active_tf: &str,
-        mid: f64,
+        bid: f64,
         ts_ms: u64,
         bar: &Bar,
     ) -> (Option<i64>, Option<Bar>, Vec<Bar>) {
@@ -128,9 +128,9 @@ impl MtfBarCache {
         }
         let active_snapshot = series.clone();
 
-        // Update forming last candle of other cached MTF rings with live tick mid
+        // Update forming last candle of other cached MTF rings with live Bid (MT5 OHLC candles are Bid-based)
         let tick_sec = if ts_ms > 0 { (ts_ms / 1000) as i64 } else { bar.time };
-        if tick_sec > 0 && mid > 0.0 {
+        if tick_sec > 0 && bid > 0.0 {
             for &tf in &CORE_MTF_TIMEFRAMES {
                 if tf == norm_active { continue; }
                 let key = cache_key(symbol, tf);
@@ -138,12 +138,12 @@ impl MtfBarCache {
                 let Some(last) = ring.last_mut() else { continue };
                 let tf_sec = timeframe_seconds(tf);
                 if tick_sec >= last.time && tick_sec < last.time + tf_sec {
-                    last.high = last.high.max(mid);
-                    last.low = last.low.min(mid);
-                    last.close = mid;
+                    last.high = last.high.max(bid);
+                    last.low = last.low.min(bid);
+                    last.close = bid;
                 } else if tick_sec >= last.time + tf_sec {
                     let bucket = (tick_sec / tf_sec) * tf_sec;
-                    ring.push(Bar { time: bucket, open: mid, high: mid, low: mid, close: mid, volume: 1 });
+                    ring.push(Bar { time: bucket, open: bid, high: bid, low: bid, close: bid, volume: 1 });
                     if ring.len() > MAX_RING_BARS { ring.remove(0); }
                     self.last_bar_time.insert(key.clone(), bucket);
                     self.needs_refresh.insert(key, true);

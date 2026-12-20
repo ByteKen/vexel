@@ -14,7 +14,8 @@ use crate::use_cases::market_status::classify_market_status;
 use crate::use_cases::pois_v2::build_pois_v2;
 use crate::use_cases::regime_v2::{classify_regime, compute_event_context, compute_named_sessions};
 use crate::use_cases::structure_indicators::{
-    compute_atr14_series, normalize_timeframe, round_prec, sanitize_zero, symbol_precision,
+    closed_bars_only, compute_atr14_series, normalize_timeframe, round_prec, sanitize_zero,
+    symbol_precision,
 };
 use crate::use_cases::structure_v2::{analyze_structure_v2, summarize_htf};
 
@@ -72,50 +73,59 @@ pub fn build_market_context_v2(input: ContextBuildInputV2<'_>) -> MarketContextV
     let error = (!data_ready).then(|| "TIMEFRAME_CACHE_UNAVAILABLE".to_string());
 
     let current_spread = input.quote.as_ref().map(|q| (q.ask - q.bid).max(0.0)).unwrap_or(0.0);
-    let current_price = input.quote.as_ref()
-        .map(|q| (q.bid + q.ask) * 0.5)
+    // MT5 OHLC candles are Bid-based; use live Bid (falling back to last close) so dealing range
+    // and POI distances stay on the exact same price basis as candles even on wide rollover spreads.
+    let candle_price = input.quote.as_ref()
+        .map(|q| q.bid)
         .filter(|&p| p > 0.0)
         .or_else(|| input.bars.last().map(|b| b.close))
         .unwrap_or(0.0);
 
-    let atr_series = compute_atr14_series(input.bars);
-    let analysis = analyze_structure_v2(input.bars, &atr_series, current_price, current_spread, input.broker_offset_sec, prec);
+    let market_status = classify_market_status(
+        input.symbol, tf, input.connected, input.quote.as_ref(),
+        input.bars, input.ref_utc_sec, input.broker_offset_sec, &input.ts_utc,
+    );
+    let ref_broker_sec = if input.ref_utc_sec > 0 { input.ref_utc_sec + input.broker_offset_sec } else { 0 };
+    let closed_bars = closed_bars_only(input.bars, tf, market_status.is_open, ref_broker_sec, MIN_BARS_FOR_READY);
+
+    let atr_series = compute_atr14_series(closed_bars);
+    let analysis = analyze_structure_v2(closed_bars, &atr_series, candle_price, current_spread, input.broker_offset_sec, prec);
 
     let htf_slice = |key: &str| -> &[Bar] {
         input.htf_bars.get(key).map(Vec::as_slice).unwrap_or(&[])
     };
+    let htf_closed = |key: &str| closed_bars_only(htf_slice(key), key, market_status.is_open, ref_broker_sec, MIN_BARS_FOR_READY);
     let htf_1d = input.htf_bars.get("1D").map(Vec::as_slice);
     let sessions_val = compute_named_sessions(input.bars, htf_1d, input.broker_offset_sec, prec);
 
     let event_ctx = compute_event_context(
         input.symbol, input.bars, input.econ_events, input.ref_utc_sec, input.broker_offset_sec, prec,
     );
-    let market_status = classify_market_status(
-        input.symbol, tf, input.connected, input.quote.as_ref(),
-        input.bars, input.ref_utc_sec, input.broker_offset_sec, &input.ts_utc,
-    );
     let mut regime_val = classify_regime(
-        input.bars, &atr_series, analysis.structure.bias,
+        closed_bars, &atr_series, analysis.structure.bias,
         input.quote.as_ref().map(|q| (q.ask - q.bid).max(0.0)),
         event_ctx.mode, input.broker_offset_sec, prec,
     );
-    if !market_status.is_open && !regime_val.tradability_flags.iter().any(|f| f == "MARKET_CLOSED") {
-        regime_val.tradability_flags.insert(0, "MARKET_CLOSED".into());
+    if !market_status.is_open {
+        if !regime_val.tradability_flags.iter().any(|f| f == "MARKET_CLOSED") {
+            regime_val.tradability_flags.insert(0, "MARKET_CLOSED".into());
+        }
+        regime_val.state = market_status.state.clone();
     }
 
     let htf_summary = has("structure").then(|| HtfSummary {
-        d1: summarize_htf(htf_slice("1D"), current_price, current_spread, input.broker_offset_sec, prec),
-        h4: summarize_htf(htf_slice("4H"), current_price, current_spread, input.broker_offset_sec, prec),
-        h1: summarize_htf(htf_slice("1H"), current_price, current_spread, input.broker_offset_sec, prec),
-        m15: summarize_htf(htf_slice("15m"), current_price, current_spread, input.broker_offset_sec, prec),
+        d1: summarize_htf(htf_closed("1D"), candle_price, current_spread, input.broker_offset_sec, prec),
+        h4: summarize_htf(htf_closed("4H"), candle_price, current_spread, input.broker_offset_sec, prec),
+        h1: summarize_htf(htf_closed("1H"), candle_price, current_spread, input.broker_offset_sec, prec),
+        m15: summarize_htf(htf_closed("15m"), candle_price, current_spread, input.broker_offset_sec, prec),
     });
 
     let mut all_swings = analysis.external_swings;
     all_swings.extend(analysis.internal_swings);
     let pois_val = (has("structure") && data_ready).then(|| {
         build_pois_v2(
-            input.bars, &atr_series, &all_swings, &analysis.all_breaks,
-            sessions_val.pdh, sessions_val.pdl, current_price, current_spread, prec,
+            closed_bars, &atr_series, &all_swings, &analysis.all_breaks,
+            sessions_val.pdh, sessions_val.pdl, candle_price, current_spread, prec,
         )
     });
 

@@ -38,8 +38,18 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-/// Computes a 32-bin Volume Profile (POC/VAH/VAL/HVNs/LVNs) and Anchored VWAP (±1σ)
-/// matching Vexel's frontend canvas `computeVolumeProfile` and `computeAnchoredVwap` math 1:1.
+/// Computes a 24-bin Volume Profile (POC/VAH/VAL/HVNs/LVNs) with 2-row dual-step Value Area
+/// and Anchored VWAP (±1σ) matching Vexel's frontend canvas `computeVolumeProfile` math 1:1.
+pub fn resolve_vp_intrabar_timeframe(chart_tf: &str) -> Option<&'static str> {
+    match chart_tf {
+        "1m" => None,
+        "2m" | "3m" | "4m" | "5m" | "6m" | "10m" | "12m" | "15m" | "20m" | "30m" => Some("1m"),
+        "45m" | "1H" | "2H" | "3H" | "4H" => Some("5m"),
+        "6H" | "8H" | "12H" | "1D" => Some("15m"),
+        _ => Some("1H"),
+    }
+}
+
 pub fn compute_volume_profile_stats(
     symbol: &str,
     timeframe: &str,
@@ -106,16 +116,28 @@ pub fn compute_volume_profile_stats(
 
     let mut poc_idx = 0;
     let mut max_vol = -1.0_f64;
+    let mid_idx = (n - 1) as f64 / 2.0;
     for (i, &v) in totals.iter().enumerate() {
-        if v > max_vol { max_vol = v; poc_idx = i; }
+        let closer = (i as f64 - mid_idx).abs() < (poc_idx as f64 - mid_idx).abs();
+        if v > max_vol || ((v - max_vol).abs() <= 1e-9 && closer) {
+            max_vol = v;
+            poc_idx = i;
+        }
     }
 
+    // Standard 2-row dual-step Value Area expansion matching TradingView FRVP & Market Profile
     let target_va = total_vol * value_area_pct.clamp(0.5, 0.9);
     let (mut lo_idx, mut hi_idx, mut va_vol) = (poc_idx, poc_idx, totals[poc_idx]);
     while va_vol < target_va && (lo_idx > 0 || hi_idx < n - 1) {
-        let up = if hi_idx < n - 1 { totals[hi_idx + 1] } else { -1.0 };
-        let dn = if lo_idx > 0 { totals[lo_idx - 1] } else { -1.0 };
-        if up >= dn { hi_idx += 1; va_vol += totals[hi_idx]; } else { lo_idx -= 1; va_vol += totals[lo_idx]; }
+        let up_avail = (n - 1 - hi_idx).min(2);
+        let dn_avail = lo_idx.min(2);
+        let up_sum = if up_avail == 0 { -1.0 } else { totals[hi_idx + 1] + if up_avail == 2 { totals[hi_idx + 2] } else { 0.0 } };
+        let dn_sum = if dn_avail == 0 { -1.0 } else { totals[lo_idx - 1] + if dn_avail == 2 { totals[lo_idx - 2] } else { 0.0 } };
+        if up_sum >= dn_sum {
+            for _ in 0..up_avail { if va_vol >= target_va { break; } hi_idx += 1; va_vol += totals[hi_idx]; }
+        } else {
+            for _ in 0..dn_avail { if va_vol >= target_va { break; } lo_idx -= 1; va_vol += totals[lo_idx]; }
+        }
     }
 
     let poc_price = min_p + (poc_idx as f64 + 0.5) * step;
@@ -204,7 +226,7 @@ mod tests {
             bar(2800, 104.2, 105.8, 105.2, 500),
             bar(3700, 108.0, 110.0, 109.5, 20),
         ];
-        let stats = compute_volume_profile_stats("GOLD", "15m", &bars, None, None, 120, 32, 0.7).unwrap();
+        let stats = compute_volume_profile_stats("GOLD", "15m", &bars, None, None, 120, 24, 0.7).unwrap();
         assert_eq!(stats.bar_count, 4);
         assert!(stats.poc_price >= 104.0 && stats.poc_price <= 106.0);
         assert!(stats.val_price <= stats.poc_price && stats.poc_price <= stats.vah_price);
