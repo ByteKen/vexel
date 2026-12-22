@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { subscribeMarketDataset } from '@/hooks/use-market-stream';
+import { isSecondaryClick } from '@/lib/platform';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import {
-  computeReleaseVelocity, computeZoomTargetRange, dampRange, interpolateRange,
-  normalizeWheelDeltaPx, shiftLogicalRangeByPx, shiftPriceRangeByDeltaY, shiftSpan, stepInertiaVelocity,
+  classifyWheelGesture, computeReleaseVelocity, computeZoomTargetRange, dampRange, interpolateRange,
+  shiftLogicalRangeByPx, shiftPriceRangeByDeltaY, shiftSpan, stepInertiaVelocity,
 } from './chart-physics-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { SymbolCode, Timeframe } from '@/lib/market/market.types';
@@ -143,7 +144,7 @@ export function useChartPhysics({
 
     const onPointerDownCapture = (e: PointerEvent) => {
       stopAnimation();
-      if (e.button !== 0 || prefersReducedMotion() || useWorkspaceStore.getState().activeTool !== 'crosshair') return;
+      if (e.button !== 0 || isSecondaryClick(e) || prefersReducedMotion() || useWorkspaceStore.getState().activeTool !== 'crosshair') return;
       const { rect, plotWidth, paneHeight } = measurePlot();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -190,7 +191,7 @@ export function useChartPhysics({
     };
 
     const onWheelCapture = (e: WheelEvent) => {
-      if (e.defaultPrevented || prefersReducedMotion() || !isChartScrollEnabled(chart)) return;
+      if (e.defaultPrevented || !isChartScrollEnabled(chart)) return;
       const { rect, plotWidth } = measurePlot();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -199,20 +200,22 @@ export function useChartPhysics({
       e.stopPropagation();
 
       try {
-        const dx = normalizeWheelDeltaPx(e.deltaX, e.deltaMode);
-        const dy = normalizeWheelDeltaPx(e.deltaY, e.deltaMode);
+        const gesture = classifyWheelGesture(e);
+        if (gesture.kind === 'none') return;
         const base = animRef.current?.kind === 'damp' ? animRef.current.target : ts.getVisibleLogicalRange();
         if (!base) return;
-        let target: LogicalSpan;
-        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 0) target = shiftLogicalRangeByPx(base, dx, plotWidth);
-        else if (e.shiftKey && dy !== 0) target = shiftLogicalRangeByPx(base, dy, plotWidth);
-        else if (dy !== 0) target = computeZoomTargetRange(base, x / plotWidth, dy);
-        else return;
-        animRef.current = { kind: 'damp', target, lastMs: performance.now() };
-        scheduleTick();
+        const target = gesture.kind === 'pan'
+          ? shiftLogicalRangeByPx(base, gesture.deltaPx, plotWidth)
+          : computeZoomTargetRange(base, x / plotWidth, gesture.deltaPx);
+        if (gesture.direct || prefersReducedMotion()) {
+          stopAnimation(); ts.setVisibleLogicalRange(target); primitive?.requestRedraw();
+        } else {
+          animRef.current = { kind: 'damp', target, lastMs: performance.now() }; scheduleTick();
+        }
       } catch { /* disposed */ }
     };
 
+    const blockSafariGesture = (e: Event) => { e.preventDefault(); };
     const unsubDs = subscribeMarketDataset(symbol, timeframe, (_ds, meta) => {
       if (meta?.reason !== 'prepend' || meta.addedCount <= 0) return;
       if (downLogical) downLogical = shiftSpan(downLogical, meta.addedCount);
@@ -222,18 +225,16 @@ export function useChartPhysics({
     });
 
     el.addEventListener('pointerdown', onPointerDownCapture, { capture: true });
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointermove', onPointerMove); window.addEventListener('pointerup', onPointerUp); window.addEventListener('pointercancel', onPointerUp);
     el.addEventListener('wheel', onWheelCapture, { passive: false, capture: true });
+    el.addEventListener('gesturestart', blockSafariGesture, { passive: false }); el.addEventListener('gesturechange', blockSafariGesture, { passive: false });
 
     return () => {
       stopAnimation(); unsubDs();
       el.removeEventListener('pointerdown', onPointerDownCapture, { capture: true });
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointermove', onPointerMove); window.removeEventListener('pointerup', onPointerUp); window.removeEventListener('pointercancel', onPointerUp);
       el.removeEventListener('wheel', onWheelCapture, { capture: true });
+      el.removeEventListener('gesturestart', blockSafariGesture); el.removeEventListener('gesturechange', blockSafariGesture);
     };
   }, [containerRef, chart, series, primitive, symbol, timeframe, hasBars, stopAnimation]);
 

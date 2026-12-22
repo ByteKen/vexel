@@ -5,6 +5,7 @@ import { isEditableLabelKind } from '@/lib/drawings/drawing-label-utils';
 import { isDrawingVisibleOnTimeframe, isFibOrGannKind } from '@/lib/drawings/fib-presets';
 import { isMultiPointTool, isPolyClickTool } from '@/lib/drawings/shape-geometry-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
+import { isSecondaryClick } from '@/lib/platform';
 import { useAgentStore } from '@/stores/agent-state';
 import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useDrawingStore } from '@/stores/drawing-state';
@@ -94,7 +95,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
     };
 
     const onDown = (e: PointerEvent) => {
-      if (e.button === 2) {
+      if (isSecondaryClick(e)) {
         const ws = useWorkspaceStore.getState();
         if (finishPolySession()) { rightClickCancelledRef.current = true; return; }
         if (sessionRef.current?.type === 'create' || ws.activeTool !== 'crosshair') {
@@ -239,11 +240,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
     const unsubTool = useWorkspaceStore.subscribe((s, p) => { if (s.activeTool !== p.activeTool && s.activeTool !== 'crosshair') { primitive.updateState({ hoveredId: null }); setCursorStyle('crosshair'); } });
     el.addEventListener('pointerdown', onDown); el.addEventListener('pointerleave', onLeave); el.addEventListener('dblclick', onDblClick); el.addEventListener('contextmenu', onContext);
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('keydown', onKey);
-    return () => {
-      unsubTool(); lockChart(false);
-      el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('dblclick', onDblClick); el.removeEventListener('contextmenu', onContext);
-      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('keydown', onKey);
-    };
+    return () => { unsubTool(); lockChart(false); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('dblclick', onDblClick); el.removeEventListener('contextmenu', onContext); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('keydown', onKey); };
   }, [containerRef, chart, series, primitive, spec]);
   const consumeRightClickCancel = () => { const c = rightClickCancelledRef.current; rightClickCancelledRef.current = false; return c; };
   return { slTpDrag, consumeRightClickCancel };

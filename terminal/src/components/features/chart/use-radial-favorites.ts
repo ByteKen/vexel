@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isSecondaryClick } from '@/lib/platform';
 import { useAlertStore } from '@/stores/alert-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
@@ -119,7 +120,7 @@ export function useRadialFavorites(
 
     const onPointerDown = (e: PointerEvent) => {
       if (!sessionRef.current) return;
-      if (e.button === 2) {
+      if (isSecondaryClick(e)) {
         e.preventDefault();
         e.stopPropagation();
         closeMenu();

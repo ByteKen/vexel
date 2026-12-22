@@ -1,4 +1,5 @@
 import { Keyboard } from 'lucide-react';
+import { formatShortcutKeys } from '@/lib/platform';
 import { SettingsSection } from './settings-primitives';
 
 interface ShortcutGroup {
@@ -68,7 +69,7 @@ export function ShortcutsTabView() {
               <div key={row.action} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px]">
                 <span className="text-ink-secondary">{row.action}</span>
                 <div className="flex items-center gap-1">
-                  {row.keys.map((k) => (
+                  {formatShortcutKeys(row.keys).map((k) => (
                     <kbd
                       key={k}
                       className="rounded-[3px] border border-line bg-surface px-1.5 py-0.5 font-num text-[10px] font-medium text-ink"

@@ -3,6 +3,7 @@ import { AlarmClockPlus, CalendarClock, Check, Copy, Move, RotateCcw, Settings, 
 import { motion } from 'motion/react';
 import { isSameLocalDay, normalizeImpact, parseEventTimeMs, symbolCurrencies } from '@/lib/history/economic-calendar-utils';
 import { tickBus } from '@/lib/market/tick-bus';
+import { formatShortcut } from '@/lib/platform';
 import { formatPrice } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
 import { useAlertStore } from '@/stores/alert-state';
@@ -79,11 +80,16 @@ export function ChartContextMenu({
   }, [thisWeekEvents, symbol]);
 
   useEffect(() => {
+    const openedAt = performance.now();
+    let wheelAccum = 0;
     const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    const onWheel = () => onClose();
+    const onWheel = (e: WheelEvent) => {
+      wheelAccum += Math.hypot(e.deltaX, e.deltaY);
+      if (performance.now() - openedAt >= 220 || wheelAccum >= 28) onClose();
+    };
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     window.addEventListener('wheel', onWheel, { passive: true });
@@ -199,7 +205,7 @@ function MenuRow({
         {dot && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-bear-bright" title="High-impact news today" />}
       </span>
       <span className="flex shrink-0 items-center gap-1.5">
-        {shortcut && <span className="font-num text-[9.5px] text-ink-muted">{shortcut}</span>}
+        {shortcut && <span className="font-num text-[9.5px] text-ink-muted">{formatShortcut(shortcut)}</span>}
         {checked !== undefined && (
           <Check className={cn('h-3.5 w-3.5', checked ? 'text-white opacity-100' : 'opacity-0')} />
         )}

@@ -14,8 +14,40 @@ export function isMacDesktop(): boolean {
   return detectDesktopOs() === 'macos';
 }
 
+export function isLinuxDesktop(): boolean {
+  return detectDesktopOs() === 'linux';
+}
+
 export function isWindowsDesktop(): boolean {
   return detectDesktopOs() === 'windows';
+}
+
+/** True for right-click everywhere and macOS Ctrl+Left-Click. */
+export function isSecondaryClick(e: { button: number; ctrlKey: boolean }): boolean {
+  return e.button === 2 || (isMacDesktop() && e.button === 0 && e.ctrlKey);
+}
+
+/** Formats a shortcut string like `"Ctrl+Shift+R"` or `"Alt+A"` for the active OS. */
+export function formatShortcut(spec: string, os: DesktopOs = detectDesktopOs()): string {
+  if (os !== 'macos') return spec;
+  return spec
+    .replace(/\bCtrl\+/gi, '⌘')
+    .replace(/\bAlt\+/gi, '⌥')
+    .replace(/\bShift\+/gi, '⇧')
+    .replace(/\bDel\b/gi, '⌫');
+}
+
+/** Formats an array of keycap tokens (e.g. `['Ctrl', 'Shift', 'R']`) for `<kbd>` badges. */
+export function formatShortcutKeys(keys: readonly string[], os: DesktopOs = detectDesktopOs()): string[] {
+  if (os !== 'macos') return [...keys];
+  return keys.map((k) => {
+    const low = k.toLowerCase();
+    if (low === 'ctrl') return '⌘';
+    if (low === 'alt') return '⌥';
+    if (low === 'shift') return '⇧';
+    if (low === 'del') return '⌫';
+    return k.replace(/\bCtrl\+/gi, '⌘').replace(/\bAlt\+/gi, '⌥').replace(/\bShift\+/gi, '⇧');
+  });
 }
 
 export function platformLabel(): string {

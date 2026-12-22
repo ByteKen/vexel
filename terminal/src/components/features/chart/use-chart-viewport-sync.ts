@@ -84,7 +84,7 @@ export function useChartViewportSync({
       timerId = window.setTimeout(() => {
         timerId = null;
         persistNow();
-      }, 160);
+      }, 350);
     };
 
     const onRangeChange = (range: { from: number; to: number } | null) => {

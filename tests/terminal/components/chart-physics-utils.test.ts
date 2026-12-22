@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classifyWheelGesture,
   computeReleaseVelocity,
   computeZoomTargetRange,
   dampRange,
@@ -84,5 +85,25 @@ describe('chart-physics-utils', () => {
     const glideHalf = interpolateRange({ from: 0, to: 100 }, { from: 100, to: 200 }, 0.5);
     expect(glideHalf.from).toBeCloseTo(87.5, 4); // easeOutCubic(0.5) = 0.875
     expect(interpolateRange({ from: 0, to: 100 }, { from: 100, to: 200 }, 1)).toEqual({ from: 100, to: 200 });
+  });
+
+  it('classifies trackpad pinch-zoom, continuous pixel panning, axis-lock, and notched mouse wheels', () => {
+    const pinch = classifyWheelGesture({ deltaX: 0, deltaY: -4, deltaMode: 0, ctrlKey: true, shiftKey: false });
+    expect(pinch.kind).toBe('zoom');
+    if (pinch.kind === 'zoom') {
+      expect(pinch.direct).toBe(true);
+      expect(pinch.deltaPx).toBeLessThan(-10);
+    }
+
+    const trackpadPan = classifyWheelGesture({ deltaX: 14, deltaY: 3, deltaMode: 0, ctrlKey: false, shiftKey: false });
+    expect(trackpadPan).toEqual({ kind: 'pan', deltaPx: 14, direct: true });
+
+    // Diagonal jitter where |dx| barely exceeds |dy| stays locked to zoom instead of flipping axes
+    const diagZoom = classifyWheelGesture({ deltaX: 11, deltaY: 10, deltaMode: 0, ctrlKey: false, shiftKey: false });
+    expect(diagZoom).toEqual({ kind: 'zoom', deltaPx: 10, direct: true });
+
+    // Classic notched mouse wheel (deltaY=120, deltaX=0) uses damped inertia
+    const mouseWheel = classifyWheelGesture({ deltaX: 0, deltaY: 120, deltaMode: 0, ctrlKey: false, shiftKey: false });
+    expect(mouseWheel).toEqual({ kind: 'zoom', deltaPx: 120, direct: false });
   });
 });

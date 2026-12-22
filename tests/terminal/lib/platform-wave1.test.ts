@@ -15,7 +15,12 @@ import {
   sanitizeMt5Transport,
   upsertSavedAccountList,
 } from '@/lib/persistence/mt5-accounts-storage';
-import { defaultMt5Transport } from '@/lib/platform';
+import {
+  defaultMt5Transport,
+  formatShortcut,
+  formatShortcutKeys,
+  isSecondaryClick,
+} from '@/lib/platform';
 import { resolveNativeAvailableUpdate } from '@/stores/update-state';
 import type { Mt5AccountProfile, Mt5TerminalInfo } from '@/lib/market/market.types';
 import type { NativeUpdateCheckDto } from '@/lib/updates/updater-client';
@@ -200,6 +205,28 @@ describe('Wave 1 cross-platform fixes', () => {
       const installable = resolveNativeAvailableUpdate({ ...dto, canInstallInApp: true, reason: null }, '0.4.0', '12:00:00');
       expect(installable.canInstallInApp).toBe(true);
       expect(installable.updaterNote).toBeNull();
+    });
+  });
+
+  describe('Wave 3: OS shortcut formatting & macOS Ctrl+Click detection', () => {
+    it('formats shortcut strings and keycaps for macOS vs Windows/Linux', () => {
+      expect(formatShortcut('Ctrl+K', 'macos')).toBe('⌘K');
+      expect(formatShortcut('Ctrl+K', 'windows')).toBe('Ctrl+K');
+      expect(formatShortcut('Alt+A', 'macos')).toBe('⌥A');
+      expect(formatShortcut('Del', 'macos')).toBe('⌫');
+      expect(formatShortcutKeys(['Ctrl', 'Shift', 'R'], 'macos')).toEqual(['⌘', '⇧', 'R']);
+      expect(formatShortcutKeys(['Alt', 'T'], 'linux')).toEqual(['Alt', 'T']);
+    });
+
+    it('treats Ctrl+Left-Click as secondary click only on macOS', () => {
+      vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh)' });
+      expect(isSecondaryClick({ button: 0, ctrlKey: true })).toBe(true);
+      expect(isSecondaryClick({ button: 0, ctrlKey: false })).toBe(false);
+      expect(isSecondaryClick({ button: 2, ctrlKey: false })).toBe(true);
+
+      vi.stubGlobal('navigator', { platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0)' });
+      expect(isSecondaryClick({ button: 0, ctrlKey: true })).toBe(false);
+      expect(isSecondaryClick({ button: 2, ctrlKey: false })).toBe(true);
     });
   });
 });

@@ -159,6 +159,48 @@ export function shiftSpan(span: LogicalSpan, delta: number): LogicalSpan {
   return { from: span.from + delta, to: span.to + delta };
 }
 
+export type WheelGestureAction =
+  | { kind: 'zoom'; deltaPx: number; direct: boolean }
+  | { kind: 'pan'; deltaPx: number; direct: boolean }
+  | { kind: 'none' };
+
+const PINCH_ZOOM_SCALE = 4.2;
+const AXIS_LOCK_RATIO = 1.25;
+
+/**
+ * Classifies trackpad pinch-zoom (`ctrlKey`), continuous pixel streams (macOS/Linux touchpads),
+ * and notched mouse-wheel ticks so trackpads avoid double-inertia and diagonal pan jitter.
+ */
+export function classifyWheelGesture(input: {
+  deltaX: number;
+  deltaY: number;
+  deltaMode: number;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+}): WheelGestureAction {
+  const dx = normalizeWheelDeltaPx(input.deltaX, input.deltaMode);
+  const dy = normalizeWheelDeltaPx(input.deltaY, input.deltaMode);
+  if (input.ctrlKey && dy !== 0) {
+    return { kind: 'zoom', deltaPx: dy * PINCH_ZOOM_SCALE, direct: true };
+  }
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  // Notched mouse wheels typically emit deltaMode != 0 or exact integer multiples of ~100/120px on Y only.
+  const isDiscreteNotch =
+    input.deltaMode !== 0 || (absX === 0 && absY >= 48 && (absY % 50 === 0 || absY % 40 === 0 || absY % 30 === 0));
+  const direct = !isDiscreteNotch && input.deltaMode === 0;
+  if (absX > 0 && absX >= absY * AXIS_LOCK_RATIO) {
+    return { kind: 'pan', deltaPx: dx, direct };
+  }
+  if (input.shiftKey && dy !== 0) {
+    return { kind: 'pan', deltaPx: dy, direct };
+  }
+  if (dy !== 0) {
+    return { kind: 'zoom', deltaPx: dy, direct };
+  }
+  return { kind: 'none' };
+}
+
 export function interpolateRange(fromRange: LogicalSpan, toRange: LogicalSpan, t: number): LogicalSpan {
   const e = easeOutCubic(t);
   return {
