@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State};
 use crate::adapters::agent_hub::AgentHub;
+use crate::adapters::file_export::{decode_base64_bytes, save_exported_bytes};
 use crate::adapters::mt5_bridge::Mt5BridgeServer;
 use crate::adapters::mt5_discovery::{discover_mt5_terminals_with_roots, expand_user_path, scan_mt5_folder_path};
 use crate::adapters::mt5_scanner::{load_custom_mt5_dirs, save_custom_mt5_dir};
@@ -126,4 +127,14 @@ pub async fn scan_mt5_folder(
     })
     .await
     .map_err(|e| ApiError::new("SCAN_TASK_ERROR", format!("Folder scan interrupted: {e}")))?
+}
+
+#[tauri::command]
+pub async fn save_exported_file(default_name: String, content_base64: String) -> Result<Option<String>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        let bytes = decode_base64_bytes(&content_base64)?;
+        save_exported_bytes(&default_name, &bytes)
+    })
+    .await
+    .map_err(|e| ApiError::new("EXPORT_TASK_ERR", format!("Export task failed: {e}")))?
 }

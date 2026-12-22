@@ -5,6 +5,7 @@ import { getMarketDataset, subscribeMarketDataset } from '@/hooks/use-market-str
 import { tradesToCsv } from '@/lib/backtest/backtest-metrics';
 import { parseCsvOhlcv } from '@/lib/backtest/csv-ohlcv-parser';
 import { isStrategyCode } from '@/lib/backtest/strategy-backtest-runner';
+import { exportTextFile } from '@/lib/desktop-export';
 import { useBacktestStore } from '@/stores/backtest-state';
 import { useScriptStore } from '@/stores/script-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
@@ -132,18 +133,12 @@ export function StrategyTesterView() {
   const handleExportCsv = () => {
     if (!report || report.trades.length === 0) return;
     const csv = tradesToCsv(report.trades, report.symbol, spec.precision);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `vexel_backtest_${report.symbol}_${report.timeframe}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void exportTextFile(csv, `vexel_backtest_${report.symbol}_${report.timeframe}.csv`, 'text/csv;charset=utf-8');
   };
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#080808]">
-      <input ref={fileRef} type="file" accept=".csv,.tsv,.txt" className="hidden" onChange={(e) => void handleCsvUpload(e)} />
+      <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" className="hidden" onChange={(e) => void handleCsvUpload(e)} />
 
       <BacktestToolbar
         scripts={strategyScripts}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Check, ChevronDown, Copy, Download, MoreHorizontal, Plus, Trash2, Upload,
 } from 'lucide-react';
+import { exportTextFile } from '@/lib/desktop-export';
 import { cn } from '@/lib/utils';
 import type { SavedScript } from '@/lib/script/script.types';
 import type { ScriptDiagnostic } from '@/stores/script-state';
@@ -127,13 +128,7 @@ export function ScriptOverflowMenu({
 
   const exportScript = () => {
     const safe = active.name.toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-|-$/g, '') || 'script';
-    const blob = new Blob([active.code], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${safe}.pine`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void exportTextFile(active.code, `${safe}.pine`, 'text/plain;charset=utf-8');
     setOpen(false);
   };
 
@@ -147,7 +142,7 @@ export function ScriptOverflowMenu({
 
   return (
     <div ref={ref} className="relative shrink-0">
-      <input ref={fileRef} type="file" accept=".pine,.txt,.vs" onChange={handleFile} className="hidden" />
+      <input ref={fileRef} type="file" onChange={handleFile} className="hidden" />
       <button
         type="button"
         title="Script actions (import, export, duplicate, delete)"

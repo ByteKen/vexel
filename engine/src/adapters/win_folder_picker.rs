@@ -15,15 +15,13 @@ pub fn pick_folder_dialog(title: &str) -> Option<String> {
     let out = std::process::Command::new("/usr/bin/osascript")
         .args([
             "-e", "on run argv",
-            "-e", "return POSIX path of (choose folder with prompt (item 1 of argv))",
+            "-e", "return POSIX path of (choose folder with prompt (item 1 of argv) with invisibles)",
             "-e", "end run",
             "--", title,
         ])
         .output()
         .ok()?;
-    if !out.status.success() {
-        return None;
-    }
+    if !out.status.success() { return None; }
     let path = String::from_utf8_lossy(&out.stdout).trim().trim_end_matches('/').to_string();
     if path.is_empty() { None } else { Some(path) }
 }
@@ -36,20 +34,19 @@ pub fn pick_folder_dialog(title: &str) -> Option<String> {
     {
         if out.status.success() {
             let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if !p.is_empty() {
-                return Some(p);
-            }
+            return (!p.is_empty()).then_some(p);
         }
-        return None;
+        // Exit code 1 with empty stderr is a normal user Cancel; non-cancel errors fall back to kdialog.
+        if out.status.code() == Some(1) && String::from_utf8_lossy(&out.stderr).trim().is_empty() {
+            return None;
+        }
     }
     let home = std::env::var("HOME").unwrap_or_else(|_| "/".into());
     let out = std::process::Command::new("kdialog")
         .args(["--getexistingdirectory", &home, "--title", title])
         .output()
         .ok()?;
-    if !out.status.success() {
-        return None;
-    }
+    if !out.status.success() { return None; }
     let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
     if p.is_empty() { None } else { Some(p) }
 }

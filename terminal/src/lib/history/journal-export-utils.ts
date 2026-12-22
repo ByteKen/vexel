@@ -1,3 +1,4 @@
+import { exportDataUrlFile } from '@/lib/desktop-export';
 import { formatTradeTimestamp } from './performance-calendar-utils';
 import type { JournalEntry, JournalOutcome } from '@/lib/drawings/drawing.types';
 
@@ -197,18 +198,7 @@ export async function dataUrlToPngBlob(dataUrl: string): Promise<Blob> {
 }
 
 export async function downloadPngDataUrl(dataUrl: string, filename: string): Promise<void> {
-  const blob = await dataUrlToPngBlob(dataUrl);
-  const url = URL.createObjectURL(blob);
-  try {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  } finally {
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }
+  await exportDataUrlFile(dataUrl, filename);
 }
 
 export async function copyPngDataUrlToClipboard(dataUrl: string): Promise<boolean> {
@@ -216,11 +206,17 @@ export async function copyPngDataUrlToClipboard(dataUrl: string): Promise<boolea
     return false;
   }
   try {
-    const blob = await dataUrlToPngBlob(dataUrl);
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    // Pass Promise<Blob> synchronously into ClipboardItem so WKWebView preserves transient user activation.
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': dataUrlToPngBlob(dataUrl) })]);
     return true;
   } catch {
-    return false;
+    try {
+      const blob = await dataUrlToPngBlob(dataUrl);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
