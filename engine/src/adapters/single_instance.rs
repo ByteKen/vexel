@@ -1,5 +1,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const DEFAULT_ADDR: &str = "127.0.0.1:47419";
@@ -18,20 +20,57 @@ pub enum SingleInstanceOutcome {
 
 pub struct SingleInstanceGuard {
     listener: TcpListener,
+    addr: SocketAddr,
+}
+
+#[derive(Clone)]
+pub struct SingleInstanceHandle {
+    addr: SocketAddr,
+    stopped: Arc<AtomicBool>,
+}
+
+impl SingleInstanceHandle {
+    /// Stops the single-instance acceptor and frees `127.0.0.1:47419` immediately so
+    /// an in-app updater restart does not collide with the exiting process.
+    pub fn release(&self) {
+        if !self.stopped.swap(true, Ordering::SeqCst) {
+            let _ = TcpStream::connect_timeout(&self.addr, Duration::from_millis(200));
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct SingleInstanceState(pub Mutex<Option<SingleInstanceHandle>>);
+
+impl SingleInstanceState {
+    pub fn release(&self) {
+        if let Ok(mut slot) = self.0.lock() {
+            if let Some(handle) = slot.take() {
+                handle.release();
+            }
+        }
+    }
 }
 
 impl SingleInstanceGuard {
     /// Spawns a lightweight background acceptor that invokes `on_show` whenever another Vexel
     /// launch requests the running instance to reveal and focus its window.
-    pub fn spawn_listener<F>(self, on_show: F)
+    pub fn spawn_listener<F>(self, on_show: F) -> SingleInstanceHandle
     where
         F: Fn() + Send + Sync + 'static,
     {
+        let stopped = Arc::new(AtomicBool::new(false));
+        let stop_bg = Arc::clone(&stopped);
+        let addr = self.addr;
         std::thread::spawn(move || {
             for stream in self.listener.incoming().flatten() {
+                if stop_bg.load(Ordering::SeqCst) {
+                    break;
+                }
                 handle_peer(stream, &on_show);
             }
         });
+        SingleInstanceHandle { addr, stopped }
     }
 }
 
@@ -44,7 +83,10 @@ pub fn acquire_single_instance(start_hidden: bool) -> SingleInstanceOutcome {
 
 fn acquire_on(addr: SocketAddr, start_hidden: bool) -> SingleInstanceOutcome {
     match TcpListener::bind(addr) {
-        Ok(listener) => SingleInstanceOutcome::Primary(SingleInstanceGuard { listener }),
+        Ok(listener) => {
+            let bound = listener.local_addr().unwrap_or(addr);
+            SingleInstanceOutcome::Primary(SingleInstanceGuard { listener, addr: bound })
+        }
         Err(_) => {
             if notify_existing(addr, !start_hidden) {
                 SingleInstanceOutcome::SecondaryNotified
@@ -137,7 +179,7 @@ mod tests {
 
         let shown = Arc::new(AtomicUsize::new(0));
         let shown_bg = Arc::clone(&shown);
-        guard.spawn_listener(move || {
+        let handle = guard.spawn_listener(move || {
             shown_bg.fetch_add(1, Ordering::SeqCst);
         });
 
@@ -152,5 +194,10 @@ mod tests {
         // Background second launch confirms primary without popping the window
         assert!(matches!(acquire_on(addr, true), SingleInstanceOutcome::SecondaryNotified));
         assert_eq!(shown.load(Ordering::SeqCst), 1);
+
+        // Releasing before restart frees the port immediately for the relaunched process
+        handle.release();
+        std::thread::sleep(Duration::from_millis(40));
+        assert!(matches!(acquire_on(addr, false), SingleInstanceOutcome::Primary(_)));
     }
 }

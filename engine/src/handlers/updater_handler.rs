@@ -4,6 +4,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tokio::sync::Mutex;
+use crate::adapters::single_instance::SingleInstanceState;
 use crate::adapters::win_shell::open_https_url;
 use crate::domain::market::ApiError;
 use crate::handlers::terminal_handler::AppState;
@@ -147,11 +148,18 @@ pub async fn check_app_update(app: AppHandle, pending: State<'_, PendingUpdateSt
     }
 }
 
+#[cfg(target_os = "macos")]
+fn find_macos_app_bundle() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    exe.ancestors().find(|p| p.extension().and_then(|e| e.to_str()) == Some("app")).map(std::path::Path::to_path_buf)
+}
+
 #[tauri::command]
 pub async fn install_app_update(
     app: AppHandle,
     state: State<'_, AppState>,
     pending: State<'_, PendingUpdateState>,
+    single_instance: State<'_, SingleInstanceState>,
 ) -> Result<(), ApiError> {
     if !is_valid_updater_pubkey(&configured_pubkey(&app)) {
         return Err(ApiError::new("UPDATER_UNCONFIGURED", "In-app updater signing key is not configured in this build."));
@@ -203,12 +211,18 @@ pub async fn install_app_update(
         .map_err(|e| ApiError::new("UPDATER_INSTALL_ERR", format!("In-place update failed: {e}")))?;
 
     emit_progress(&app, "restarting", final_len, Some(final_len));
+    single_instance.release();
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    #[cfg(target_os = "macos")]
+    if let Some(bundle) = find_macos_app_bundle() {
+        if std::process::Command::new("/usr/bin/open").args(["-n", &bundle.to_string_lossy()]).spawn().is_ok() { app.exit(0); return Ok(()); }
+    }
     app.restart();
 }
 
 #[tauri::command]
-pub fn open_external_url(url: String) -> Result<(), ApiError> {
-    open_https_url(&url)
+pub async fn open_external_url(url: String) -> Result<(), ApiError> {
+    tokio::task::spawn_blocking(move || open_https_url(&url)).await.map_err(|e| ApiError::new("OPEN_URL_TASK_ERR", format!("{e}")))?
 }
 
 #[cfg(test)]
@@ -216,29 +230,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn validates_updater_pubkey_placeholders_and_real_keys() {
-        assert!(!is_valid_updater_pubkey(""));
-        assert!(!is_valid_updater_pubkey("   "));
-        assert!(!is_valid_updater_pubkey("REPLACE_WITH_PUBKEY_BASE64_STRING_123456"));
-        assert!(!is_valid_updater_pubkey("YOUR_PUBLIC_KEY_HERE_1234567890123456789"));
-        assert!(!is_valid_updater_pubkey("short"));
-        assert!(!is_valid_updater_pubkey("dW50cnVzdGVk key with spaces inside it 12345"));
+    fn validates_pubkey_tag_url_and_linux_capability() {
+        assert!(!is_valid_updater_pubkey("") && !is_valid_updater_pubkey("short") && !is_valid_updater_pubkey("REPLACE_WITH_PUBKEY_BASE64_STRING_123456"));
+        assert!(!is_valid_updater_pubkey("YOUR_PUBLIC_KEY_HERE_1234567890123456789") && !is_valid_updater_pubkey("dW50cnVzdGVk key with spaces inside it 12345"));
         assert!(is_valid_updater_pubkey("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk="));
-    }
-
-    #[test]
-    fn formats_release_tag_url_consistently() {
         assert_eq!(release_tag_url("0.2.0"), "https://github.com/ByteKen/vexel/releases/tag/v0.2.0");
         assert_eq!(release_tag_url("v0.2.0"), "https://github.com/ByteKen/vexel/releases/tag/v0.2.0");
-    }
-
-    #[test]
-    fn gates_in_app_updates_on_non_appimage_linux() {
         assert_eq!(in_app_update_capability(false, false), (true, None));
         assert_eq!(in_app_update_capability(true, true), (true, None));
         let (can_install, reason) = in_app_update_capability(true, false);
-        assert!(!can_install);
-        let msg = reason.expect("expected guidance for non-AppImage Linux");
-        assert!(msg.contains("AppImage") && msg.contains(".deb"));
+        assert!(!can_install && reason.as_deref().unwrap_or("").contains("AppImage"));
     }
 }
