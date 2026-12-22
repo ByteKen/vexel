@@ -118,7 +118,7 @@ export function ChatComposer(p: ChatComposerProps) {
       if (e.key === 'Escape') { e.preventDefault(); setManualSlash(false); setDismissedDraft(p.draft); return; }
     }
     if (e.key === 'Backspace' && !p.draft && attachedIds.length > 0) { detachSkill(attachedIds[attachedIds.length - 1]); return; }
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       if (voice.status === 'idle') p.onSend();
     }

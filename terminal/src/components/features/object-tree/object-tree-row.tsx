@@ -17,7 +17,7 @@ interface DrawingTreeRowProps {
   onToggleHidden: () => void;
   onToggleLocked: () => void;
   onDelete: () => void;
-  onDragStart: () => void;
+  onDragStart: (e: React.DragEvent) => void;
   onDragOver: (e: React.DragEvent) => void;
   onDrop: () => void;
   onDragEnd: () => void;

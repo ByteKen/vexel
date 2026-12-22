@@ -74,30 +74,69 @@ export function formatRelativeTime(ms: number): string {
   return new Date(ms).toLocaleDateString();
 }
 
-/** Synthesizes a clean TradingView-inspired double chime offline via Web Audio API. */
-export function playAlertChime(): void {
-  if (typeof window === 'undefined') return;
+let sharedAlertAudioCtx: AudioContext | null = null;
+let alertAudioUnlockArmed = false;
+
+function getAlertAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (sharedAlertAudioCtx && sharedAlertAudioCtx.state !== 'closed') return sharedAlertAudioCtx;
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    const notes = [880, 1174.66]; // A5 -> D6 crisp terminal chime
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.13);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.13);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.13 + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.13 + 0.28);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + i * 0.13);
-      osc.stop(now + i * 0.13 + 0.3);
-    });
-    window.setTimeout(() => { void ctx.close().catch(() => {}); }, 700);
+    sharedAlertAudioCtx = new AudioCtx();
+    return sharedAlertAudioCtx;
   } catch {
-    // ignore autoplay restriction errors
+    return null;
+  }
+}
+
+function armAlertAudioUnlock(): void {
+  if (alertAudioUnlockArmed || typeof window === 'undefined') return;
+  alertAudioUnlockArmed = true;
+  const unlock = () => {
+    const ctx = getAlertAudioContext();
+    if (ctx && (ctx.state as string) !== 'running') {
+      void ctx.resume().catch(() => {});
+    }
+    if (ctx && ctx.state === 'running') {
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+    }
+  };
+  window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+  window.addEventListener('keydown', unlock, { capture: true, passive: true });
+}
+
+if (typeof window !== 'undefined') armAlertAudioUnlock();
+
+/** Synthesizes a clean TradingView-inspired double chime offline via a pre-unlocked Web Audio context. */
+export function playAlertChime(): void {
+  const ctx = getAlertAudioContext();
+  if (!ctx) return;
+  const schedule = () => {
+    try {
+      const now = ctx.currentTime;
+      const notes = [880, 1174.66]; // A5 -> D6 crisp terminal chime
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.13);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.13 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.13 + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.13);
+        osc.stop(now + i * 0.13 + 0.3);
+      });
+    } catch {
+      // ignore autoplay restriction errors
+    }
+  };
+  if ((ctx.state as string) !== 'running') {
+    void ctx.resume().then(schedule).catch(() => {});
+  } else {
+    schedule();
   }
 }

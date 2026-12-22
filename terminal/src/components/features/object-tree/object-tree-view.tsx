@@ -121,7 +121,11 @@ export function ObjectTreeView() {
       onToggleHidden={() => updateDrawing(item.id, { hidden: !item.hidden }, true)}
       onToggleLocked={() => updateDrawing(item.id, { locked: !item.locked }, true)}
       onDelete={() => deleteDrawing(item.id)}
-      onDragStart={() => setDragId(item.id)}
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', item.id);
+        e.dataTransfer.effectAllowed = 'move';
+        setDragId(item.id);
+      }}
       onDragOver={(e) => { e.preventDefault(); setDropTarget({ kind: 'drawing', id: item.id }); }}
       onDrop={() => handleDropOnDrawing(item)}
       onDragEnd={() => { setDragId(null); setDropTarget(null); }}
