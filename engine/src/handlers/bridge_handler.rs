@@ -81,18 +81,30 @@ pub async fn connect_mt5_account(
     }
 
     let has_new_password = password.as_ref().map(|s| !s.is_empty()).unwrap_or(false);
-    let effective_password = match password {
+    let creds = Arc::clone(&state.credentials);
+    let (srv_key, log_key) = (profile.server.clone(), profile.login.clone());
+    let (effective_password, cred_warn) = tokio::task::spawn_blocking(move || match password {
         Some(pwd) if !pwd.is_empty() => {
-            if !profile.login.trim().is_empty() && !profile.server.trim().is_empty() {
-                if let Err(err) = state.credentials.save_password(&profile.server, &profile.login, &pwd) {
-                    if err.code != "CRED_TOOL_MISSING" { return Err(err); }
-                    state.bridge.emit("vexel://bridge-log", serde_json::json!({ "level": "WARN", "message": err.message }));
+            let warn = if !log_key.trim().is_empty() && !srv_key.trim().is_empty() {
+                match creds.save_password(&srv_key, &log_key, &pwd) {
+                    Ok(()) => None,
+                    Err(err) if matches!(err.code.as_str(), "CRED_TOOL_MISSING" | "CRED_WRITE_FAILED") => Some(err.message),
+                    Err(err) => return Err(err),
                 }
-            }
-            Some(pwd)
+            } else { None };
+            Ok((Some(pwd), warn))
         }
-        _ => state.credentials.load_password(&profile.server, &profile.login)?,
-    };
+        _ => match creds.load_password(&srv_key, &log_key) {
+            Ok(p) => Ok((p, None)),
+            Err(err) if matches!(err.code.as_str(), "CRED_TOOL_MISSING" | "CRED_READ_FAILED") => Ok((None, Some(err.message))),
+            Err(err) => Err(err),
+        },
+    })
+    .await
+    .map_err(|e| ApiError::new("CRED_TASK_ERR", format!("Credential task failed: {e}")))??;
+    if let Some(msg) = cred_warn {
+        state.bridge.emit("vexel://bridge-log", serde_json::json!({ "level": "WARN", "message": msg }));
+    }
 
     let live = state.bridge.stats();
     let req_login = profile.login.trim();
@@ -137,35 +149,31 @@ pub async fn disconnect_mt5_account(state: State<'_, AppState>, stop_terminal: b
 }
 
 #[tauri::command]
-pub fn delete_mt5_credentials(state: State<'_, AppState>, server: String, login: String) -> Result<(), ApiError> {
-    state.credentials.delete_password(&server, &login)
+pub async fn delete_mt5_credentials(state: State<'_, AppState>, server: String, login: String) -> Result<(), ApiError> {
+    let creds = Arc::clone(&state.credentials);
+    tokio::task::spawn_blocking(move || creds.delete_password(&server, &login)).await.map_err(|e| ApiError::new("CRED_TASK_ERR", format!("{e}")))?
 }
 
 #[tauri::command]
-pub fn install_mt5_ea(state: State<'_, AppState>, terminal_path: String) -> Result<String, ApiError> {
-    state.supervisor.install_bridge_ea(&terminal_path)
+pub fn install_mt5_ea(state: State<'_, AppState>, terminal_path: String) -> Result<String, ApiError> { state.supervisor.install_bridge_ea(&terminal_path) }
+
+#[tauri::command]
+pub async fn show_mt5_window(state: State<'_, AppState>) -> Result<bool, ApiError> {
+    let sup = Arc::clone(&state.supervisor);
+    tokio::task::spawn_blocking(move || sup.show_window()).await.map_err(|e| ApiError::new("WINDOW_TASK_ERR", format!("{e}")))?
 }
 
 #[tauri::command]
-pub fn show_mt5_window(state: State<'_, AppState>) -> Result<bool, ApiError> {
-    state.supervisor.show_window()
+pub async fn minimize_mt5_window(state: State<'_, AppState>) -> Result<bool, ApiError> {
+    let sup = Arc::clone(&state.supervisor);
+    tokio::task::spawn_blocking(move || sup.minimize_window()).await.map_err(|e| ApiError::new("WINDOW_TASK_ERR", format!("{e}")))?
 }
 
 #[tauri::command]
-pub fn minimize_mt5_window(state: State<'_, AppState>) -> Result<bool, ApiError> {
-    state.supervisor.minimize_window()
-}
+pub fn ping_mt5_bridge(state: State<'_, AppState>) -> Result<f64, ApiError> { state.bridge.send_ping()?; Ok(state.bridge.stats().rtt_ms) }
 
 #[tauri::command]
-pub fn ping_mt5_bridge(state: State<'_, AppState>) -> Result<f64, ApiError> {
-    state.bridge.send_ping()?;
-    Ok(state.bridge.stats().rtt_ms)
-}
-
-#[tauri::command]
-pub fn get_risk_guards(state: State<'_, AppState>) -> RiskGuardConfig {
-    state.risk_guards.lock().map(|g| g.clone()).unwrap_or_default()
-}
+pub fn get_risk_guards(state: State<'_, AppState>) -> RiskGuardConfig { state.risk_guards.lock().map(|g| g.clone()).unwrap_or_default() }
 
 #[tauri::command]
 pub fn update_risk_guards(
@@ -179,15 +187,10 @@ pub fn update_risk_guards(
 }
 
 #[tauri::command]
-pub fn get_autostart_enabled(state: State<'_, AppState>) -> Result<bool, ApiError> {
-    state.autostart.is_enabled()
-}
+pub fn get_autostart_enabled(state: State<'_, AppState>) -> Result<bool, ApiError> { state.autostart.is_enabled() }
 
 #[tauri::command]
-pub fn set_autostart_enabled(state: State<'_, AppState>, enabled: bool) -> Result<bool, ApiError> {
-    state.autostart.set_enabled(enabled)?;
-    Ok(enabled)
-}
+pub fn set_autostart_enabled(state: State<'_, AppState>, enabled: bool) -> Result<bool, ApiError> { state.autostart.set_enabled(enabled)?; Ok(enabled) }
 
 #[tauri::command]
 pub fn get_mt5_symbols(state: State<'_, AppState>, refresh: Option<bool>) -> BrokerSymbolsCatalog {

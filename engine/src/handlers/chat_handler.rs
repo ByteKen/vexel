@@ -61,8 +61,11 @@ pub struct AiConnectionTestResult {
 }
 
 #[tauri::command]
-pub fn get_ai_chat_settings(state: State<'_, AppState>) -> AiChatSettingsResponse {
-    build_settings_response(&state.app_dir, state.credentials.as_ref())
+pub async fn get_ai_chat_settings(state: State<'_, AppState>) -> Result<AiChatSettingsResponse, ApiError> {
+    let (app_dir, creds) = (state.app_dir.clone(), Arc::clone(&state.credentials));
+    tokio::task::spawn_blocking(move || build_settings_response(&app_dir, creds.as_ref()))
+        .await
+        .map_err(|e| ApiError::new("CHAT_SETTINGS_ERR", format!("Load AI settings task failed: {e}")))
 }
 
 #[tauri::command]
@@ -74,20 +77,26 @@ pub fn save_ai_chat_config(
 }
 
 #[tauri::command]
-pub fn save_ai_api_key(
+pub async fn save_ai_api_key(
     state: State<'_, AppState>,
     provider: AiProviderId,
     api_key: String,
 ) -> Result<AiProviderKeyStatus, ApiError> {
-    save_provider_api_key(state.credentials.as_ref(), provider, &api_key)
+    let creds = Arc::clone(&state.credentials);
+    tokio::task::spawn_blocking(move || save_provider_api_key(creds.as_ref(), provider, &api_key))
+        .await
+        .map_err(|e| ApiError::new("CHAT_KEY_ERR", format!("Save AI key task failed: {e}")))?
 }
 
 #[tauri::command]
-pub fn delete_ai_api_key(
+pub async fn delete_ai_api_key(
     state: State<'_, AppState>,
     provider: AiProviderId,
 ) -> Result<AiProviderKeyStatus, ApiError> {
-    delete_provider_api_key(state.credentials.as_ref(), provider)
+    let creds = Arc::clone(&state.credentials);
+    tokio::task::spawn_blocking(move || delete_provider_api_key(creds.as_ref(), provider))
+        .await
+        .map_err(|e| ApiError::new("CHAT_KEY_ERR", format!("Delete AI key task failed: {e}")))?
 }
 
 #[tauri::command]
@@ -99,7 +108,12 @@ pub async fn test_ai_connection(
     let cfg = config.unwrap_or_else(|| load_ai_config(&state.app_dir));
     let key = match override_api_key.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
         Some(k) => Some(k),
-        None => load_provider_api_key(state.credentials.as_ref(), cfg.provider)?,
+        None => {
+            let (creds, prov) = (Arc::clone(&state.credentials), cfg.provider);
+            tokio::task::spawn_blocking(move || load_provider_api_key(creds.as_ref(), prov))
+                .await
+                .map_err(|e| ApiError::new("CHAT_KEY_ERR", format!("Load AI key task failed: {e}")))??
+        }
     };
     let model = cfg.model.clone();
     let (rtt_ms, reply) = test_provider_connection(cfg, key).await?;
@@ -114,7 +128,10 @@ pub async fn send_ai_chat_message(
     request: ChatSendRequest,
 ) -> Result<(), ApiError> {
     let cfg = load_ai_config(&state.app_dir);
-    let api_key = load_provider_api_key(state.credentials.as_ref(), cfg.provider)?;
+    let (creds, prov) = (Arc::clone(&state.credentials), cfg.provider);
+    let api_key = tokio::task::spawn_blocking(move || load_provider_api_key(creds.as_ref(), prov))
+        .await
+        .map_err(|e| ApiError::new("CHAT_KEY_ERR", format!("Load AI key task failed: {e}")))??;
     if cfg.provider.requires_api_key() && api_key.is_none() {
         return Err(ApiError::new(
             "AI_NO_KEY",
