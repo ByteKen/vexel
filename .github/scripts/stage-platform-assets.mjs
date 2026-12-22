@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 function parseArgs(argv) {
-  const out = { id: '', version: '', bundleDir: '', releaseDir: '', outDir: 'staged-assets' };
+  const out = { id: '', version: '', bundleDir: '', releaseDir: '', outDir: 'staged-assets', requireSigned: false };
   for (let i = 0; i < argv.length; i += 1) {
     const k = argv[i];
     const v = argv[i + 1] ?? '';
@@ -13,9 +13,10 @@ function parseArgs(argv) {
     else if (k === '--bundle-dir') { out.bundleDir = v; i += 1; }
     else if (k === '--release-dir') { out.releaseDir = v; i += 1; }
     else if (k === '--out-dir') { out.outDir = v; i += 1; }
+    else if (k === '--require-signed') { out.requireSigned = true; }
   }
   if (!out.id || !out.version || !out.bundleDir) {
-    throw new Error('Usage: node .github/scripts/stage-platform-assets.mjs --id <id> --version <ver> --bundle-dir <dir> [--release-dir <dir>] [--out-dir <dir>]');
+    throw new Error('Usage: node .github/scripts/stage-platform-assets.mjs --id <id> --version <ver> --bundle-dir <dir> [--release-dir <dir>] [--out-dir <dir>] [--require-signed]');
   }
   return out;
 }
@@ -37,16 +38,19 @@ function stageFile(src, outDir, targetName) {
 }
 
 /** Stages the update payload and records its minisign .sig for latest.json without uploading standalone .sig clutter. */
-function stageUpdaterPayload(src, outDir, targetName, updaterKeys, updaterEntries) {
+function stageUpdaterPayload(src, outDir, targetName, updaterKeys, updaterEntries, requireSigned = false) {
   if (!src) return;
   stageFile(src, outDir, targetName);
   const sigSrc = `${src}.sig`;
   if (fs.existsSync(sigSrc)) {
     const signature = fs.readFileSync(sigSrc, 'utf8').trim();
+    if (!signature && requireSigned) throw new Error(`Empty updater signature file: ${sigSrc}`);
     for (const key of updaterKeys) {
       updaterEntries[key] = { file: targetName, signature };
     }
     console.log(`captured signature for ${targetName} -> latest.json (${updaterKeys.join(', ')})`);
+  } else if (requireSigned) {
+    throw new Error(`Missing required minisign signature for ${targetName} (${sigSrc})`);
   }
 }
 
@@ -96,7 +100,7 @@ function buildPortableArchive(releaseDir, binName, outDir, archiveName, format) 
   }
 }
 
-const { id, version, bundleDir, releaseDir, outDir } = parseArgs(process.argv.slice(2));
+const { id, version, bundleDir, releaseDir, outDir, requireSigned } = parseArgs(process.argv.slice(2));
 fs.mkdirSync(outDir, { recursive: true });
 const updater = {};
 
@@ -104,8 +108,8 @@ if (id === 'windows-x64') {
   const exe = findFirst(path.join(bundleDir, 'nsis'), (n) => n.endsWith('.exe'));
   const msi = findFirst(path.join(bundleDir, 'msi'), (n) => n.endsWith('.msi'));
   if (!exe && !msi) throw new Error(`No Windows installers found under ${bundleDir}`);
-  stageUpdaterPayload(exe, outDir, `vexel-${version}_Windows_x64.exe`, ['windows-x86_64', 'windows-x86_64-nsis'], updater);
-  stageUpdaterPayload(msi, outDir, `vexel-${version}_Windows_x64.msi`, ['windows-x86_64-msi'], updater);
+  stageUpdaterPayload(exe, outDir, `vexel-${version}_Windows_x64.exe`, ['windows-x86_64', 'windows-x86_64-nsis'], updater, requireSigned);
+  stageUpdaterPayload(msi, outDir, `vexel-${version}_Windows_x64.msi`, ['windows-x86_64-msi'], updater, requireSigned);
   buildPortableArchive(releaseDir, 'vexel.exe', outDir, `vexel-${version}_Windows_x64.zip`, 'zip');
 } else if (id === 'macos-arm64' || id === 'macos-x64') {
   const arch = id === 'macos-arm64' ? 'arm64' : 'x64';
@@ -114,18 +118,21 @@ if (id === 'windows-x64') {
   const appTar = findFirst(path.join(bundleDir, 'macos'), (n) => n.endsWith('.app.tar.gz'));
   if (!dmg && !appTar) throw new Error(`No macOS bundles found under ${bundleDir}`);
   if (dmg) stageFile(dmg, outDir, `vexel-${version}_MacOS_${arch}.dmg`);
-  stageUpdaterPayload(appTar, outDir, `vexel-${version}_MacOS_${arch}.app.tar.gz`, [tauriKey], updater);
+  stageUpdaterPayload(appTar, outDir, `vexel-${version}_MacOS_${arch}.app.tar.gz`, [tauriKey], updater, requireSigned);
 } else if (id === 'linux-x64' || id === 'linux-arm64') {
   const arch = id === 'linux-x64' ? 'x86_64' : 'arm64';
   const tauriKey = id === 'linux-x64' ? 'linux-x86_64-appimage' : 'linux-aarch64-appimage';
   const appImg = findFirst(path.join(bundleDir, 'appimage'), (n) => n.endsWith('.AppImage'));
   const deb = findFirst(path.join(bundleDir, 'deb'), (n) => n.endsWith('.deb'));
   if (!appImg && !deb) throw new Error(`No Linux bundles found under ${bundleDir}`);
-  stageUpdaterPayload(appImg, outDir, `vexel-${version}_Linux_${arch}.AppImage`, [tauriKey], updater);
+  stageUpdaterPayload(appImg, outDir, `vexel-${version}_Linux_${arch}.AppImage`, [tauriKey], updater, requireSigned);
   if (deb) stageFile(deb, outDir, `vexel-${version}_Linux_${arch}.deb`);
   buildPortableArchive(releaseDir, 'vexel', outDir, `vexel-${version}_Linux_${arch}.tar.gz`, 'tar.gz');
 } else {
   throw new Error(`Unknown platform id: ${id}`);
+}
+if (requireSigned && Object.keys(updater).length === 0) {
+  throw new Error(`--require-signed was set for ${id}, but no signed updater payload was captured.`);
 }
 
 const metaPath = path.join(outDir, `platform-meta-${id}.json`);
