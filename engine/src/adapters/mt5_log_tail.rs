@@ -8,34 +8,44 @@ use crate::domain::supervisor::SupervisorState;
 pub enum Mt5LogSignal {
     AuthFailed(String),
     BrokerOffline(String),
+    SocketWhitelistRequired,
     LiveUpdate,
     EaLoaded,
     Authorized,
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct LogCursor {
+pub struct LogFileCursor {
     pub path: Option<PathBuf>,
     pub lines_read: usize,
 }
 
-fn find_latest_log_path(data_dir: &Path) -> Option<PathBuf> {
-    let entries = std::fs::read_dir(data_dir.join("logs")).ok()?;
-    entries
+#[derive(Debug, Clone, Default)]
+pub struct LogCursor {
+    pub terminal: LogFileCursor,
+    pub mql5: LogFileCursor,
+}
+
+fn find_latest_log_in(dir: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(dir)
+        .ok()?
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("log"))
+        .filter(|p| p.extension().and_then(|s| s.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("log")))
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
+fn capture_file_cursor(dir: PathBuf) -> LogFileCursor {
+    let path = find_latest_log_in(&dir);
+    let lines_read = path.as_ref().and_then(|p| read_mt5_text_file(p)).map(|s| s.lines().count()).unwrap_or(0);
+    LogFileCursor { path, lines_read }
+}
+
 pub fn capture_log_cursor(data_dir: &Path) -> LogCursor {
-    let path = find_latest_log_path(data_dir);
-    let lines_read = path
-        .as_ref()
-        .and_then(|p| read_mt5_text_file(p))
-        .map(|s| s.lines().count())
-        .unwrap_or(0);
-    LogCursor { path, lines_read }
+    LogCursor {
+        terminal: capture_file_cursor(data_dir.join("logs")),
+        mql5: capture_file_cursor(data_dir.join("MQL5").join("Logs")),
+    }
 }
 
 pub fn parse_mt5_log_line(line: &str) -> Option<Mt5LogSignal> {
@@ -50,6 +60,12 @@ pub fn parse_mt5_log_line(line: &str) -> Option<Mt5LogSignal> {
         let msg = line.split('\t').last().unwrap_or(line).trim().to_string();
         return Some(Mt5LogSignal::BrokerOffline(msg));
     }
+    if (lower.contains("vexelbridge")
+        && (lower.contains("tcperr=4014") || lower.contains("err=4014") || lower.contains("allow webrequest")))
+        || (lower.contains("socketconnect") && lower.contains("4014"))
+    {
+        return Some(Mt5LogSignal::SocketWhitelistRequired);
+    }
     if lower.contains("liveupdate") && lower.contains("start") {
         return Some(Mt5LogSignal::LiveUpdate);
     }
@@ -62,26 +78,23 @@ pub fn parse_mt5_log_line(line: &str) -> Option<Mt5LogSignal> {
     None
 }
 
-pub fn poll_new_log_signals(data_dir: &Path, cursor: &mut LogCursor) -> Vec<Mt5LogSignal> {
-    let Some(path) = find_latest_log_path(data_dir) else {
-        return Vec::new();
-    };
+fn poll_dir_signals(dir: &Path, cursor: &mut LogFileCursor) -> Vec<Mt5LogSignal> {
+    let Some(path) = find_latest_log_in(dir) else { return Vec::new(); };
     if cursor.path.as_ref() != Some(&path) {
         cursor.path = Some(path.clone());
         cursor.lines_read = 0;
     }
-    let Some(content) = read_mt5_text_file(&path) else {
-        return Vec::new();
-    };
+    let Some(content) = read_mt5_text_file(&path) else { return Vec::new(); };
     let all_lines: Vec<&str> = content.lines().collect();
-    if all_lines.len() <= cursor.lines_read {
-        return Vec::new();
-    }
-    let signals = all_lines[cursor.lines_read..]
-        .iter()
-        .filter_map(|line| parse_mt5_log_line(line))
-        .collect();
+    if all_lines.len() <= cursor.lines_read { return Vec::new(); }
+    let signals = all_lines[cursor.lines_read..].iter().filter_map(|l| parse_mt5_log_line(l)).collect();
     cursor.lines_read = all_lines.len();
+    signals
+}
+
+pub fn poll_new_log_signals(data_dir: &Path, cursor: &mut LogCursor) -> Vec<Mt5LogSignal> {
+    let mut signals = poll_dir_signals(&data_dir.join("logs"), &mut cursor.terminal);
+    signals.extend(poll_dir_signals(&data_dir.join("MQL5").join("Logs"), &mut cursor.mql5));
     signals
 }
 
@@ -102,6 +115,13 @@ pub fn apply_log_signal(
             let changed = last_error.as_deref() != Some(formatted.as_str());
             *last_error = Some(formatted);
             changed.then(|| ("WARN", format!("MT5 broker network offline — {msg}")))
+        }
+        Mt5LogSignal::SocketWhitelistRequired => {
+            let msg = "MT5 blocked local TCP (Error 4014). In MT5 open Tools -> Options -> Expert Advisors -> enable 'Allow DLL imports' or add 127.0.0.1 to 'Allow WebRequest'.".to_string();
+            let changed = *state != SupervisorState::Error || last_error.as_deref() != Some(msg.as_str());
+            *state = SupervisorState::Error;
+            *last_error = Some(msg.clone());
+            changed.then_some(("WARN", msg))
         }
         Mt5LogSignal::LiveUpdate => {
             let changed = *state != SupervisorState::Updating;
@@ -197,5 +217,32 @@ mod tests {
         assert_eq!(lvl2, "INFO");
         assert_eq!(state, SupervisorState::Connected);
         assert!(err.is_none());
+    }
+
+    #[test]
+    fn detects_4014_socket_whitelist_error_from_mql5_logs() {
+        let base = std::env::temp_dir().join(format!("vexel_mql5_log_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let mql5_logs = base.join("MQL5").join("Logs");
+        std::fs::create_dir_all(&mql5_logs).unwrap();
+        let log_file = mql5_logs.join("20261221.LOG");
+        std::fs::write(&log_file, "0\t10:00:00.000\tVexelBridge\tinit\n").unwrap();
+        let mut cursor = capture_log_cursor(&base);
+        assert!(poll_new_log_signals(&base, &mut cursor).is_empty());
+
+        std::fs::write(
+            &log_file,
+            "0\t10:00:00.000\tVexelBridge\tinit\n0\t10:00:01.000\tVexelBridge\t[VexelBridge] Waiting for Vexel desktop app (pipeErr=0, tcpErr=4014, wsaErr=0)\n",
+        ).unwrap();
+        let sigs = poll_new_log_signals(&base, &mut cursor);
+        assert_eq!(sigs, vec![Mt5LogSignal::SocketWhitelistRequired]);
+
+        let mut state = SupervisorState::WaitingHandshake;
+        let mut err = None;
+        let (lvl, msg) = apply_log_signal(&mut state, &mut err, sigs[0].clone()).unwrap();
+        assert_eq!(lvl, "WARN");
+        assert_eq!(state, SupervisorState::Error);
+        assert!(msg.contains("4014") && msg.contains("127.0.0.1"));
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

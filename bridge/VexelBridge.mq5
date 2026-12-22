@@ -8,7 +8,7 @@
 #property strict
 #property copyright "Copyright 2026 ByteKen (Apache-2.0)"
 #property link      "https://github.com/ByteKen/vexel"
-#property version   "1.47"
+#property version   "1.48"
 #property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for Vexel over Named Pipe or Local TCP."
 
 enum ENUM_VEXEL_TRANSPORT {
@@ -35,15 +35,43 @@ input ulong                InpDeviationPt = 20;
    uint GetLastError();
 #import
 
+#import "ws2_32.dll"
+   int  WSAStartup(ushort wVersionRequested, uchar &lpWSAData[]);
+   int  WSACleanup();
+   long socket(int af, int type, int protocol);
+   int  connect(long s, const uchar &name[], int namelen);
+   int  send(long s, const uchar &buf[], int len, int flags);
+   int  recv(long s, uchar &buf[], int len, int flags);
+   int  ioctlsocket(long s, uint cmd, uint &argp);
+   int  setsockopt(long s, int level, int optname, const uchar &optval[], int optlen);
+   int  closesocket(long s);
+   int  WSAGetLastError();
+#import
+
 #define VEXEL_GENERIC_READ   0x80000000
 #define VEXEL_GENERIC_WRITE  0x40000000
 #define VEXEL_OPEN_EXISTING  3
 #define VEXEL_BAD_HANDLE     (-1)
+#define VEXEL_AF_INET        2
+#define VEXEL_SOCK_STREAM    1
+#define VEXEL_IPPROTO_TCP    6
+#define VEXEL_TCP_NODELAY    1
+#define VEXEL_FIONBIO        0x8004667E
+#define VEXEL_WSAEWOULDBLOCK 10035
 
-long            g_pipe            = VEXEL_BAD_HANDLE;
-int             g_socket          = VEXEL_BAD_HANDLE;
-bool            g_usingPipe       = false;
-bool            g_connected       = false;
+enum ENUM_VEXEL_CONN_MODE {
+   CONN_NONE        = 0,
+   CONN_PIPE        = 1,
+   CONN_MQL_TCP     = 2,
+   CONN_WINSOCK_TCP = 3
+};
+
+long                 g_pipe            = VEXEL_BAD_HANDLE;
+int                  g_socket          = VEXEL_BAD_HANDLE;
+long                 g_wsaSocket       = VEXEL_BAD_HANDLE;
+bool                 g_wsaStarted      = false;
+ENUM_VEXEL_CONN_MODE g_connMode        = CONN_NONE;
+bool                 g_connected       = false;
 string          g_rxBuffer        = "";
 ENUM_TIMEFRAMES g_tf              = PERIOD_M15;
 ulong           g_lastReconnectMs = 0;
@@ -400,8 +428,9 @@ void DisconnectBridge(const string reason) {
    if(g_connected) Print("[VexelBridge] Disconnected: ", reason);
    if(g_pipe != VEXEL_BAD_HANDLE) { CloseHandle(g_pipe); g_pipe = VEXEL_BAD_HANDLE; }
    if(g_socket != VEXEL_BAD_HANDLE) { SocketClose(g_socket); g_socket = VEXEL_BAD_HANDLE; }
+   if(g_wsaSocket != VEXEL_BAD_HANDLE) { ws2_32::closesocket(g_wsaSocket); g_wsaSocket = VEXEL_BAD_HANDLE; }
    g_connected = false;
-   g_usingPipe = false;
+   g_connMode = CONN_NONE;
    g_rxBuffer = "";
 }
 
@@ -413,17 +442,33 @@ bool SendLine(const string json) {
    if(total <= 0) return true;
 
    int offset = 0;
+   int wsaRetries = 0;
    while(offset < total) {
       int chunkLen = MathMin(total - offset, 16384);
       uchar chunk[];
       ArrayCopy(chunk, bytes, 0, offset, chunkLen);
-      if(g_usingPipe) {
+      if(g_connMode == CONN_PIPE) {
          uint written = 0;
          if(WriteFile(g_pipe, chunk, (uint)chunkLen, written, 0) == 0 || written == 0) {
             DisconnectBridge(StringFormat("pipe write err=%u", kernel32::GetLastError()));
             return false;
          }
          offset += (int)written;
+      } else if(g_connMode == CONN_WINSOCK_TCP) {
+         int sent = ws2_32::send(g_wsaSocket, chunk, chunkLen, 0);
+         if(sent > 0) {
+            offset += sent;
+            wsaRetries = 0;
+         } else {
+            int werr = ws2_32::WSAGetLastError();
+            if(werr == VEXEL_WSAEWOULDBLOCK && wsaRetries < 50) {
+               Sleep(1);
+               wsaRetries++;
+               continue;
+            }
+            DisconnectBridge(StringFormat("winsock send err=%d", werr));
+            return false;
+         }
       } else {
          int sent = SocketSend(g_socket, chunk, chunkLen);
          if(sent <= 0) {
@@ -679,9 +724,9 @@ void PushSymbolTick(const string canon, const string brokerSym, long &lastMsc, c
 
 void SendHelloAndSnapshot() {
    RefreshBrokerSymbolMap();
-   string tname = g_usingPipe ? "NAMED_PIPE" : "LOCAL_TCP";
+   string tname = (g_connMode == CONN_PIPE) ? "NAMED_PIPE" : "LOCAL_TCP";
    string hello = StringFormat(
-      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.47\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
+      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.48\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
       tname, AccountInfoInteger(ACCOUNT_LOGIN), JsonEscape(AccountInfoString(ACCOUNT_SERVER))
    );
    if(SendLine(hello)) {
@@ -696,6 +741,61 @@ void SendHelloAndSnapshot() {
          PushSymbolTick(g_canonSymbols[i], g_brokerSymbols[i], g_lastTickMsc[i], true);
       }
    }
+}
+
+bool ParseIpv4Host(const string rawHost, uchar &b0, uchar &b1, uchar &b2, uchar &b3) {
+   b0 = 127; b1 = 0; b2 = 0; b3 = 1;
+   string host = rawHost;
+   StringTrimLeft(host);
+   StringTrimRight(host);
+   if(host == "" || host == "localhost" || host == "127.0.0.1") return true;
+   string parts[];
+   if(StringSplit(host, '.', parts) != 4) return false;
+   long oct[4];
+   for(int i = 0; i < 4; i++) {
+      oct[i] = StringToInteger(parts[i]);
+      if(oct[i] < 0 || oct[i] > 255) return false;
+   }
+   b0 = (uchar)oct[0]; b1 = (uchar)oct[1]; b2 = (uchar)oct[2]; b3 = (uchar)oct[3];
+   return true;
+}
+
+bool TryConnectWinsock(int &outErr) {
+   outErr = 0;
+   if(!g_wsaStarted) {
+      uchar wsa[512];
+      ArrayInitialize(wsa, 0);
+      int st = ws2_32::WSAStartup(0x0202, wsa);
+      if(st != 0) { outErr = st; return false; }
+      g_wsaStarted = true;
+   }
+   uchar ip0, ip1, ip2, ip3;
+   if(!ParseIpv4Host(InpTcpHost, ip0, ip1, ip2, ip3)) { outErr = 10049; return false; }
+   long ws = ws2_32::socket(VEXEL_AF_INET, VEXEL_SOCK_STREAM, VEXEL_IPPROTO_TCP);
+   if(ws == VEXEL_BAD_HANDLE) { outErr = ws2_32::WSAGetLastError(); return false; }
+
+   uchar addr[16];
+   ArrayInitialize(addr, 0);
+   addr[0] = (uchar)VEXEL_AF_INET;
+   addr[1] = 0;
+   addr[2] = (uchar)((InpTcpPort >> 8) & 0xFF);
+   addr[3] = (uchar)(InpTcpPort & 0xFF);
+   addr[4] = ip0; addr[5] = ip1; addr[6] = ip2; addr[7] = ip3;
+
+   if(ws2_32::connect(ws, addr, 16) != 0) {
+      outErr = ws2_32::WSAGetLastError();
+      ws2_32::closesocket(ws);
+      return false;
+   }
+   uchar nodelay[4] = {1, 0, 0, 0};
+   ws2_32::setsockopt(ws, VEXEL_IPPROTO_TCP, VEXEL_TCP_NODELAY, nodelay, 4);
+   uint nonblock = 1;
+   ws2_32::ioctlsocket(ws, VEXEL_FIONBIO, nonblock);
+   g_wsaSocket = ws;
+   g_connMode = CONN_WINSOCK_TCP;
+   g_connected = true;
+   SendHelloAndSnapshot();
+   return true;
 }
 
 bool TryConnect() {
@@ -713,7 +813,7 @@ bool TryConnect() {
          long h = CreateFileW(InpPipeName, VEXEL_GENERIC_READ | VEXEL_GENERIC_WRITE, 0, 0, VEXEL_OPEN_EXISTING, 0, 0);
          if(h != VEXEL_BAD_HANDLE) {
             g_pipe = h;
-            g_usingPipe = true;
+            g_connMode = CONN_PIPE;
             g_connected = true;
             SendHelloAndSnapshot();
             return true;
@@ -725,19 +825,26 @@ bool TryConnect() {
    }
 
    if(InpTransport == TRANSPORT_AUTO || InpTransport == TRANSPORT_LOCAL_TCP) {
+      int tcpErr = 0;
+      int wsaErr = 0;
       int sock = SocketCreate();
       if(sock != VEXEL_BAD_HANDLE) {
          if(SocketConnect(sock, InpTcpHost, InpTcpPort, 200)) {
             g_socket = sock;
-            g_usingPipe = false;
+            g_connMode = CONN_MQL_TCP;
             g_connected = true;
             SendHelloAndSnapshot();
             return true;
          }
-         int tcpErr = ::GetLastError();
+         tcpErr = ::GetLastError();
          SocketClose(sock);
-         if(logDiag) {
-            Print("[VexelBridge] Waiting for Vexel desktop app (pipeErr=", pipeErr, ", tcpErr=", tcpErr, ")");
+      }
+      if(dllAllowed && TryConnectWinsock(wsaErr)) return true;
+      if(logDiag) {
+         if(tcpErr == 4014 && !dllAllowed) {
+            Print("[VexelBridge] SocketConnect blocked (err=4014): enable 'Allow DLL imports' or add ", InpTcpHost, " to Tools -> Options -> Expert Advisors -> Allow WebRequest.");
+         } else {
+            Print("[VexelBridge] Waiting for Vexel desktop app (pipeErr=", pipeErr, ", tcpErr=", tcpErr, ", wsaErr=", wsaErr, ")");
          }
       }
    } else if(logDiag) {
@@ -1106,7 +1213,7 @@ void HandleCommand(const string line) {
 void DrainInbound() {
    if(!g_connected) return;
    uchar buf[];
-   if(g_usingPipe) {
+   if(g_connMode == CONN_PIPE) {
       uchar probe[1];
       uint peekRead = 0, avail = 0, left = 0;
       if(PeekNamedPipe(g_pipe, probe, 0, peekRead, avail, left) == 0) {
@@ -1120,13 +1227,35 @@ void DrainInbound() {
          if(ReadFile(g_pipe, buf, toRead, got, 0) == 0) { DisconnectBridge("pipe read failed"); return; }
          if(got > 0) g_rxBuffer += CharArrayToString(buf, 0, (int)got, CP_UTF8);
       }
+   } else if(g_connMode == CONN_WINSOCK_TCP) {
+      ArrayResize(buf, 16384);
+      for(int pass = 0; pass < 4; pass++) {
+         int got = ws2_32::recv(g_wsaSocket, buf, 16384, 0);
+         if(got > 0) {
+            g_rxBuffer += CharArrayToString(buf, 0, got, CP_UTF8);
+            if(got < 16384) break;
+         } else if(got == 0) {
+            DisconnectBridge("winsock tcp peer closed");
+            return;
+         } else {
+            int werr = ws2_32::WSAGetLastError();
+            if(werr == VEXEL_WSAEWOULDBLOCK) break;
+            DisconnectBridge(StringFormat("winsock recv err=%d", werr));
+            return;
+         }
+      }
    } else {
+      if(!SocketIsConnected(g_socket)) {
+         DisconnectBridge("tcp closed");
+         return;
+      }
       uint readable = SocketIsReadable(g_socket);
       if(readable > 0) {
          uint toRead = MathMin(readable, (uint)VEXEL_MAX_READ_CHUNK);
          ArrayResize(buf, (int)toRead);
          int got = SocketRead(g_socket, buf, toRead, 10);
-         if(got > 0) g_rxBuffer += CharArrayToString(buf, 0, got, CP_UTF8);
+         if(got <= 0) { DisconnectBridge("tcp read eof"); return; }
+         g_rxBuffer += CharArrayToString(buf, 0, got, CP_UTF8);
       }
    }
 
@@ -1147,7 +1276,7 @@ int OnInit() {
    InitDefaultSymbols();
    // Non-blocking OnInit: timer initiates connection so MT5 never cancels init
    EventSetMillisecondTimer(10);
-   Print("[VexelBridge] v1.47 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
+   Print("[VexelBridge] v1.48 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
    return(INIT_SUCCEEDED);
 }
 
@@ -1166,6 +1295,10 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
 void OnDeinit(const int reason) {
    EventKillTimer();
    DisconnectBridge(StringFormat("deinit reason=%d", reason));
+   if(g_wsaStarted) {
+      ws2_32::WSACleanup();
+      g_wsaStarted = false;
+   }
 }
 
 void OnTick() {

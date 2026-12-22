@@ -68,6 +68,7 @@ export function ConnectMt5Modal() {
       terminalPath: sanitizeMt5TerminalPath(saved.terminalPath) || sanitizeMt5TerminalPath(f.terminalPath),
       transport: sanitizeMt5Transport(saved.transport || f.transport),
       isolatedPortable: saved.isolatedPortable,
+      wineRunnerPath: saved.wineRunnerPath ?? f.wineRunnerPath,
     }));
     void scanTerminals(true);
   }, [open, bridge.connected, saved.terminalPath, saved.transport, saved.isolatedPortable, scanTerminals]);
@@ -82,7 +83,7 @@ export function ConnectMt5Modal() {
       if (bridge.connected) clearMarketDatasets();
       const st = await mt5Client.connectAccount(target, pwd, { forceReconnect, updateAutostart: false });
       if (target.login.trim() && target.server.trim()) {
-        setAccounts(recordSavedMt5Account({ login: target.login, server: target.server, terminalPath: target.terminalPath, transport: target.transport, isolatedPortable: target.isolatedPortable }));
+        setAccounts(recordSavedMt5Account({ login: target.login, server: target.server, terminalPath: target.terminalPath, transport: target.transport, isolatedPortable: target.isolatedPortable, wineRunnerPath: target.wineRunnerPath }));
       }
       setPassword(''); saveProfile(target);
       appendLog('INFO', `MT5 → #${target.login || 'saved'} (${target.server}) · ${st.state}`);
@@ -100,10 +101,8 @@ export function ConnectMt5Modal() {
       if (found.length === 0) { setFeedback(`No terminal64.exe found inside "${picked}".`); return; }
       const first = found[0];
       setForm((f) => ({ ...f, terminalPath: first.executablePath, isolatedPortable: Boolean(first.isPortable), login: f.login || first.savedLogin || '', server: f.server || first.savedServer || first.knownServers?.[0] || '' }));
-      await scanTerminals(false);
-      setFeedback(`Found ${found.length} MT5 terminal${found.length === 1 ? '' : 's'} — folder saved.`);
-    } catch (err) { setFeedback(extractErrorMessage(err)); }
-    finally { setScanning(false); }
+      await scanTerminals(false); setFeedback(`Found ${found.length} MT5 terminal${found.length === 1 ? '' : 's'} — folder saved.`);
+    } catch (err) { setFeedback(extractErrorMessage(err)); } finally { setScanning(false); }
   };
 
   const handleInstallEa = async () => {
@@ -113,15 +112,13 @@ export function ConnectMt5Modal() {
     setBusy(true);
     try {
       const dst = await mt5Client.installEa(targetPath);
-      setFeedback(`Installed EA → ${dst}`); appendLog('INFO', `Installed VexelBridge.ex5 at ${dst}`);
-      await scanTerminals(false);
-    } catch (err) { setFeedback(extractErrorMessage(err)); }
-    finally { setBusy(false); }
+      setFeedback(`Installed EA → ${dst}`); appendLog('INFO', `Installed VexelBridge.ex5 at ${dst}`); await scanTerminals(false);
+    } catch (err) { setFeedback(extractErrorMessage(err)); } finally { setBusy(false); }
   };
 
   const handleSwitchSaved = (acct: SavedMt5Account) => {
     setSwitchingKey(acct.key);
-    const target: Mt5AccountProfile = { login: acct.login, server: acct.server, terminalPath: sanitizeMt5TerminalPath(acct.terminalPath) || activeTerminal?.executablePath || sanitizeMt5TerminalPath(saved.terminalPath), transport: sanitizeMt5Transport(acct.transport), autoStartOnBoot: saved.autoStartOnBoot, isolatedPortable: acct.isolatedPortable };
+    const target: Mt5AccountProfile = { login: acct.login, server: acct.server, terminalPath: sanitizeMt5TerminalPath(acct.terminalPath) || activeTerminal?.executablePath || sanitizeMt5TerminalPath(saved.terminalPath), transport: sanitizeMt5Transport(acct.transport), autoStartOnBoot: saved.autoStartOnBoot, isolatedPortable: acct.isolatedPortable, wineRunnerPath: acct.wineRunnerPath ?? saved.wineRunnerPath };
     setForm(target); void runConnect(target, '', true);
   };
 
@@ -133,7 +130,7 @@ export function ConnectMt5Modal() {
 
   const handleEditSaved = (acct: SavedMt5Account) => {
     userChoseFormRef.current = true; setFeedback(null); setPassword('');
-    setForm((f) => ({ ...f, login: acct.login, server: acct.server, terminalPath: sanitizeMt5TerminalPath(acct.terminalPath) || activeTerminal?.executablePath || sanitizeMt5TerminalPath(f.terminalPath), transport: sanitizeMt5Transport(acct.transport), isolatedPortable: acct.isolatedPortable }));
+    setForm((f) => ({ ...f, login: acct.login, server: acct.server, terminalPath: sanitizeMt5TerminalPath(acct.terminalPath) || activeTerminal?.executablePath || sanitizeMt5TerminalPath(f.terminalPath), transport: sanitizeMt5Transport(acct.transport), isolatedPortable: acct.isolatedPortable, wineRunnerPath: acct.wineRunnerPath ?? f.wineRunnerPath }));
     setViewMode('edit'); requestAnimationFrame(() => loginInputRef.current?.focus());
   };
 
@@ -149,8 +146,7 @@ export function ConnectMt5Modal() {
     try {
       await mt5Client.disconnectAccount(true); clearMarketDatasets();
       setViewMode(accounts.length > 0 ? 'picker' : 'add');
-      setFeedback('Disconnected and stopped managed MT5.');
-      appendLog('INFO', 'Disconnected & stopped managed MT5 terminal.');
+      setFeedback('Disconnected and stopped managed MT5.'); appendLog('INFO', 'Disconnected & stopped managed MT5 terminal.');
     } catch (err) { setFeedback(extractErrorMessage(err)); }
     finally { setBusy(false); }
   };
@@ -185,11 +181,18 @@ export function ConnectMt5Modal() {
 
             <div className="flex flex-col gap-3 p-4">
               {bridge.supervisorError && (
-                <div className="flex items-center justify-between gap-2 rounded-[4px] border border-bear/60 bg-bear/14 px-2.5 py-1.5 text-[10px] text-bear-bright">
-                  <span className="font-num leading-snug">{bridge.supervisorError}</span>
-                  <button type="button" onClick={() => void mt5Client.showMt5Window()} className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-bear/60 bg-black/40 px-1.5 py-0.5 text-[9.5px] text-white hover:bg-black/70 cursor-pointer">
-                    <ExternalLink className="h-2.5 w-2.5" /> Show MT5
-                  </button>
+                <div className="flex flex-col gap-1.5 rounded-[4px] border border-bear/60 bg-bear/14 px-2.5 py-2 text-[10px] text-bear-bright">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-num leading-snug">{bridge.supervisorError}</span>
+                    <button type="button" onClick={() => void mt5Client.showMt5Window()} className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-bear/60 bg-black/40 px-1.5 py-0.5 text-[9.5px] text-white hover:bg-black/70 cursor-pointer">
+                      <ExternalLink className="h-2.5 w-2.5" /> Show MT5
+                    </button>
+                  </div>
+                  {/4014|webrequest/i.test(bridge.supervisorError) && (
+                    <span className="text-[9.5px] leading-snug text-ink-secondary">
+                      In MT5: Tools → Options → Expert Advisors → enable <strong className="text-ink">Allow DLL imports</strong> (recommended) or add <code className="font-num text-ink">127.0.0.1</code> to <strong className="text-ink">Allow WebRequest</strong>, then restart the EA.
+                    </span>
+                  )}
                 </div>
               )}
 
