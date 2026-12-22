@@ -37,14 +37,19 @@ pub fn open_https_url(url: &str) -> Result<(), ApiError> {
     }
     #[cfg(target_os = "macos")]
     {
-        let status = std::process::Command::new("open").arg(trimmed).status();
+        let status = std::process::Command::new("/usr/bin/open").arg(trimmed).status();
         if !matches!(status, Ok(s) if s.success()) {
             return Err(ApiError::new("OPEN_URL_FAILED", "macOS could not open the URL in the default browser."));
         }
     }
     #[cfg(target_os = "linux")]
     {
-        let status = std::process::Command::new("xdg-open").arg(trimmed).status();
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(trimmed);
+        if std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty()) {
+            cmd.env_remove("LD_LIBRARY_PATH").env_remove("LD_PRELOAD");
+        }
+        let status = cmd.status();
         if !matches!(status, Ok(s) if s.success()) {
             return Err(ApiError::new("OPEN_URL_FAILED", "Linux could not open the URL via xdg-open."));
         }
