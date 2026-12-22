@@ -70,6 +70,13 @@ pub fn expected_total_bytes() -> u64 {
 }
 
 pub fn get_whisper_model_status(app_dir: &Path) -> WhisperModelStatus {
+    get_whisper_model_status_with_base(app_dir, None)
+}
+
+pub fn get_whisper_model_status_with_base(
+    app_dir: &Path,
+    base_url_override: Option<&str>,
+) -> WhisperModelStatus {
     let dir = whisper_model_dir(app_dir);
     let mut installed_bytes = 0_u64;
     let mut all_present = true;
@@ -85,7 +92,10 @@ pub fn get_whisper_model_status(app_dir: &Path) -> WhisperModelStatus {
         model_id: WHISPER_MODEL_ID.to_string(),
         total_bytes: expected_total_bytes(),
         installed_bytes,
-        base_url: model_protocol_base_url().to_string(),
+        base_url: base_url_override
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| model_protocol_base_url())
+            .to_string(),
     }
 }
 

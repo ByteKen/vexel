@@ -6,8 +6,8 @@ import {
   AutomaticSpeechRecognitionPipeline,
   env,
 } from '@huggingface/transformers';
-import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
-import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
+import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
+import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import { cleanWhisperTranscript, computeAudioRms, MIN_SPEECH_RMS } from './chat-audio-utils';
 
 type AsrPipeline = ((
@@ -35,8 +35,10 @@ let loadedKey = '';
 let initPromise: Promise<void> | null = null;
 
 function resolveAssetUrl(raw: string): string {
+  const href = typeof self !== 'undefined' ? self.location?.href : '';
+  const base = href && !href.startsWith('blob:') ? href : import.meta.url;
   try {
-    return new URL(raw, self.location.origin).href;
+    return new URL(raw, base).href;
   } catch {
     return raw;
   }
