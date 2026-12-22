@@ -55,6 +55,8 @@ pub struct Mt5AccountProfile {
     pub transport: TransportKind,
     pub auto_start_on_boot: bool,
     pub isolated_portable: bool,
+    #[serde(default)]
+    pub wine_runner_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

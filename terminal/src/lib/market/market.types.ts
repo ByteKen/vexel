@@ -199,4 +199,5 @@ export interface Mt5AccountProfile {
   transport: TransportKind;
   autoStartOnBoot: boolean;
   isolatedPortable: boolean;
+  wineRunnerPath?: string;
 }

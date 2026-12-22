@@ -23,6 +23,7 @@ export interface SavedMt5Account {
   terminalPath: string;
   transport: TransportKind;
   isolatedPortable: boolean;
+  wineRunnerPath?: string;
   lastConnectedMs: number;
 }
 
@@ -102,6 +103,7 @@ export function upsertSavedAccountList(
     terminalPath: sanitizeMt5TerminalPath(input.terminalPath) || sanitizeMt5TerminalPath(existing?.terminalPath),
     transport: sanitizeMt5Transport(input.transport || existing?.transport || defaultMt5Transport()),
     isolatedPortable: input.isolatedPortable ?? existing?.isolatedPortable ?? false,
+    wineRunnerPath: (input.wineRunnerPath ?? existing?.wineRunnerPath ?? '').trim() || undefined,
     lastConnectedMs: input.lastConnectedMs ?? Date.now(),
   };
   return [next, ...list.filter((a) => a.key !== key)]
@@ -179,6 +181,7 @@ export function pickBootAccount(
       transport: sanitizeMt5Transport(latest.transport),
       autoStartOnBoot: false,
       isolatedPortable: latest.isolatedPortable,
+      wineRunnerPath: latest.wineRunnerPath,
     };
   }
 

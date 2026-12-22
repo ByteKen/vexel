@@ -83,9 +83,14 @@ export function Mt5AdvancedSection({
                 ))}
               </select>
             ) : (
-              <span className="truncate rounded-[4px] border border-line bg-elevated px-2 py-1 font-num text-[9.5px] text-ink-secondary">
-                {form.terminalPath || 'Not detected — click Browse folder…'}
-              </span>
+              <input
+                type="text"
+                value={form.terminalPath}
+                onChange={(e) => onPatch({ terminalPath: e.target.value })}
+                placeholder="Paste MT5 folder or terminal64.exe path, or click Browse folder…"
+                spellCheck={false}
+                className="h-[28px] rounded-[4px] border border-line bg-elevated px-2 font-num text-[10px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
+              />
             )}
           </div>
 
@@ -95,7 +100,7 @@ export function Mt5AdvancedSection({
               <div className="text-[9px] text-ink-muted">
                 {effectiveTransport === 'NAMED_PIPE'
                   ? 'Fastest local IPC (auto-falls back to TCP)'
-                  : '127.0.0.1:7410 · no DLL imports'}
+                  : '127.0.0.1:7410 · Winsock / MQL5 TCP'}
               </div>
             </div>
             {isWin ? (
@@ -113,6 +118,22 @@ export function Mt5AdvancedSection({
               </span>
             )}
           </div>
+
+          {!isWin && (
+            <div className="flex flex-col gap-1">
+              <span className="text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                Wine / Runner binary (optional)
+              </span>
+              <input
+                type="text"
+                value={form.wineRunnerPath ?? ''}
+                onChange={(e) => onPatch({ wineRunnerPath: e.target.value || undefined })}
+                placeholder="Auto-detect (Wine, CrossOver, Whisky, Bottles) or paste path…"
+                spellCheck={false}
+                className="h-[28px] rounded-[4px] border border-line bg-elevated px-2 font-num text-[10px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

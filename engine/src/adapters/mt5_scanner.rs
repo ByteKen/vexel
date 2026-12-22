@@ -4,7 +4,12 @@ use crate::adapters::mt5_discovery::read_mt5_text_file;
 
 const CUSTOM_DIRS_FILE: &str = "custom_mt5_dirs.txt";
 const MAX_SCAN_DIRS: usize = 2_500;
+#[cfg(windows)]
 const DEFAULT_MAX_DEPTH: usize = 3;
+#[cfg(not(windows))]
+const DEFAULT_MAX_DEPTH: usize = 6;
+
+const ALLOWED_DOT_DIRS: &[&str] = &[".wine", ".mt5", ".cxoffice", ".local", ".var", ".playonlinux"];
 
 const SKIP_DIRS: &[&str] = &[
     "windows", "$recycle.bin", "system volume information", "programdata",
@@ -13,7 +18,11 @@ const SKIP_DIRS: &[&str] = &[
 ];
 
 fn path_key(p: &Path) -> String {
-    p.to_string_lossy().trim_end_matches(['\\', '/']).to_ascii_lowercase()
+    let trimmed = p.to_string_lossy().trim_end_matches(['\\', '/']).to_string();
+    #[cfg(windows)]
+    { trimmed.to_ascii_lowercase() }
+    #[cfg(not(windows))]
+    { trimmed }
 }
 
 pub fn push_unique_exe(out: &mut Vec<PathBuf>, seen: &mut HashSet<String>, exe: PathBuf) {
@@ -64,7 +73,7 @@ pub fn scan_directory_for_mt5(root: &Path, max_depth: usize) -> Vec<PathBuf> {
             let Ok(ft) = entry.file_type() else { continue };
             if !ft.is_dir() || ft.is_symlink() { continue; }
             let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            if name.starts_with('.') || SKIP_DIRS.contains(&name.as_str()) { continue; }
+            if (name.starts_with('.') && !ALLOWED_DOT_DIRS.contains(&name.as_str())) || SKIP_DIRS.contains(&name.as_str()) { continue; }
             stack.push((entry.path(), depth + 1));
         }
     }

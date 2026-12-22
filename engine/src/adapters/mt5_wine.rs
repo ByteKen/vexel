@@ -93,16 +93,20 @@ pub fn resolve_wine_data_dir(terminal_exe: &Path) -> Option<PathBuf> {
     let target_rel = install_dir.strip_prefix(&drive_c).ok()?
         .to_string_lossy().replace('\\', "/").trim_matches('/').to_ascii_lowercase();
     let mut fallback: Option<PathBuf> = None;
+    let mut fallback_count = 0usize;
     for user in std::fs::read_dir(drive_c.join("users")).ok()?.flatten() {
         let Ok(entries) = std::fs::read_dir(user.path().join("AppData/Roaming/MetaQuotes/Terminal")) else { continue };
         for dir in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
             if let Some(origin) = read_mt5_text_file(&dir.join("origin.txt")) {
                 if normalize_wine_origin(&origin).as_deref() == Some(target_rel.as_str()) { return Some(dir); }
             }
-            if fallback.is_none() && dir.join("MQL5").is_dir() { fallback = Some(dir); }
+            if dir.join("MQL5").is_dir() {
+                fallback_count += 1;
+                if fallback.is_none() { fallback = Some(dir); }
+            }
         }
     }
-    fallback
+    (fallback_count == 1).then_some(fallback).flatten()
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -118,15 +122,22 @@ fn candidate_wine_prefixes() -> Vec<PathBuf> {
     #[cfg(target_os = "macos")] {
         let app_sup = home.join("Library/Application Support");
         prefixes.extend([app_sup.join("net.metaquotes.wine.metatrader5"), app_sup.join("MetaTrader 5/Bottles/metatrader5")]);
-        push_subdirs(&mut prefixes, app_sup.join("CrossOver/Bottles"));
-        push_subdirs(&mut prefixes, home.join("Library/Containers/com.isaacmarovitz.Whisky/Bottles"));
+        for p in [
+            app_sup.join("CrossOver/Bottles"),
+            home.join("Library/Containers/com.isaacmarovitz.Whisky/Bottles"),
+            home.join("Library/PlayOnMac's virtual drives"),
+            home.join("Applications/Wineskin"),
+        ] { push_subdirs(&mut prefixes, p); }
     }
     #[cfg(target_os = "linux")] {
         prefixes.push(home.join(".mt5"));
-        let share = home.join(".local/share");
-        for p in [share.join("bottles/bottles"), home.join(".var/app/com.usebottles.bottles/data/bottles/bottles"), share.join("wineprefixes"), home.join("PlayOnLinux's virtual drives")] {
-            push_subdirs(&mut prefixes, p);
-        }
+        let xdg = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
+        for p in [
+            xdg.join("bottles/bottles"),
+            home.join(".var/app/com.usebottles.bottles/data/bottles/bottles"),
+            xdg.join("wineprefixes"), xdg.join("lutris/prefixes"),
+            home.join(".cxoffice"), home.join("Games"), home.join("PlayOnLinux's virtual drives"),
+        ] { push_subdirs(&mut prefixes, p); }
     }
     prefixes.push(home.join(".wine"));
     prefixes
@@ -150,36 +161,33 @@ pub fn discover_wine_mt5_exes() -> Vec<PathBuf> {
 }
 
 #[cfg(not(windows))]
-pub fn locate_wine_binary() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("VEXEL_WINE_BIN").filter(|v| !v.is_empty()).map(PathBuf::from).filter(|p| p.is_file()) {
-        return Some(p);
-    }
-    let known = [
-        "/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine64",
-        "/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine",
-        "/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine",
-        "/opt/homebrew/bin/wine64", "/opt/homebrew/bin/wine",
-        "/usr/local/bin/wine64", "/usr/local/bin/wine", "/usr/bin/wine64", "/usr/bin/wine",
-    ];
-    known.into_iter().map(PathBuf::from).find(|p| p.is_file()).or_else(|| {
-        std::env::var_os("PATH").and_then(|paths| {
-            std::env::split_paths(&paths).flat_map(|d| [d.join("wine64"), d.join("wine")]).find(|p| p.is_file())
-        })
-    })
-}
+pub fn locate_wine_binary() -> Option<PathBuf> { crate::adapters::mt5_wine_launcher::resolve_wine_launcher(None, None).map(|l| l.program) }
 
 #[cfg(unix)]
-pub fn shutdown_wine_prefix(prefix: &Path) {
-    let server = locate_wine_binary().and_then(|w| w.parent().map(|d| d.join("wineserver")))
-        .filter(|p| p.is_file()).unwrap_or_else(|| PathBuf::from("wineserver"));
-    let _ = Command::new(server).arg("-k").env("WINEPREFIX", prefix).env("WINEDEBUG", "-all")
-        .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+pub fn shutdown_wine_prefix(prefix: &Path) { shutdown_wine_prefix_with_runner(prefix, None); }
+
+#[cfg(unix)]
+pub fn shutdown_wine_prefix_with_runner(prefix: &Path, custom_runner: Option<&str>) {
+    let launcher = crate::adapters::mt5_wine_launcher::resolve_wine_launcher(Some(prefix), custom_runner);
+    let envs: Vec<(String, String)> = launcher.as_ref().map(|l| l.envs.clone())
+        .unwrap_or_else(|| vec![("WINEPREFIX".into(), prefix.to_string_lossy().into_owned()), ("WINEDEBUG".into(), "-all".into())]);
+    if let Some((prog, pre_args)) = launcher.as_ref().and_then(|l| l.wineboot_cmd.clone()) {
+        let _ = Command::new(prog).args(pre_args).arg("-e").envs(envs.iter().cloned()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    }
+    let (prog, pre_args) = launcher.and_then(|l| l.wineserver_cmd).unwrap_or_else(|| (PathBuf::from("wineserver"), Vec::new()));
+    let _ = Command::new(prog).args(pre_args).arg("-k").envs(envs).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
 }
 
 /// Builds the OS-appropriate process command to launch `terminal64.exe` with `/config:<ini>`.
-pub fn build_mt5_launch_command(exe: &Path, ini_path: &Path, portable: bool) -> Result<Command, ApiError> {
+pub fn build_mt5_launch_command(
+    exe: &Path,
+    ini_path: &Path,
+    portable: bool,
+    custom_runner: Option<&str>,
+) -> Result<Command, ApiError> {
     #[cfg(windows)]
     {
+        let _ = custom_runner;
         let mut cmd = Command::new(exe);
         if portable { cmd.arg("/portable"); }
         cmd.arg(format!("/config:{}", ini_path.to_string_lossy()));
@@ -187,14 +195,13 @@ pub fn build_mt5_launch_command(exe: &Path, ini_path: &Path, portable: bool) -> 
     }
     #[cfg(not(windows))]
     {
-        let wine = locate_wine_binary().ok_or_else(|| ApiError::new(
-            "WINE_NOT_FOUND",
-            "Wine was not found. Install MetaTrader 5 / Wine (or set VEXEL_WINE_BIN), or run VexelBridge.ex5 externally in Local TCP mode (127.0.0.1:7410).",
-        ))?;
         let prefix = detect_wine_prefix(exe);
-        let mut cmd = Command::new(wine);
-        if let Some(ref p) = prefix { cmd.env("WINEPREFIX", p); }
-        cmd.env("WINEDEBUG", "-all").arg(to_wine_windows_path(prefix.as_deref(), exe));
+        let launcher = crate::adapters::mt5_wine_launcher::resolve_wine_launcher(prefix.as_deref(), custom_runner).ok_or_else(|| ApiError::new(
+            "WINE_NOT_FOUND",
+            "Wine not found for this prefix. Set a custom Wine/CrossOver/Whisky/Bottles runner in Advanced settings (or VEXEL_WINE_BIN), or attach MT5 over TCP 127.0.0.1:7410.",
+        ))?;
+        let mut cmd = Command::new(&launcher.program);
+        cmd.args(&launcher.pre_args).envs(launcher.envs.iter().cloned()).arg(to_wine_windows_path(prefix.as_deref(), exe));
         if portable { cmd.arg("/portable"); }
         cmd.arg(format!("/config:{}", to_wine_windows_path(prefix.as_deref(), ini_path)));
         #[cfg(unix)] { use std::os::unix::process::CommandExt; cmd.process_group(0); }
@@ -224,21 +231,16 @@ mod tests {
         let root = base.join("Application Support");
         let install = root.join("drive_c/Program Files/MetaTrader 5");
         let term_data = root.join("drive_c/users/trader/AppData/Roaming/MetaQuotes/Terminal/ABC123");
-        std::fs::create_dir_all(&install).unwrap();
-        std::fs::create_dir_all(term_data.join("MQL5")).unwrap();
-        let exe = install.join("terminal64.exe");
-        std::fs::write(&exe, b"stub").unwrap();
+        std::fs::create_dir_all(&install).unwrap(); std::fs::create_dir_all(term_data.join("MQL5")).unwrap();
+        let exe = install.join("terminal64.exe"); std::fs::write(&exe, b"stub").unwrap();
         std::fs::write(term_data.join("origin.txt"), b"C:\\Program Files\\MetaTrader 5\r\n").unwrap();
         assert_eq!(detect_wine_prefix(&exe).as_deref(), Some(root.as_path()));
         assert_eq!(resolve_wine_data_dir(&exe).as_deref(), Some(term_data.as_path()));
         let temp_dir = wine_temp_dir_for_exe(&exe).expect("wine temp dir");
         assert!(temp_dir.is_dir());
         assert_eq!(to_wine_windows_path(Some(&root), &temp_dir.join("vexel_mt5_1.ini")), r"C:\windows\temp\vexel_mt5_1.ini");
-        #[cfg(unix)]
-        {
-            let ext = base.join("external");
-            std::fs::create_dir_all(&ext).unwrap();
-            std::fs::create_dir_all(root.join("dosdevices")).unwrap();
+        #[cfg(unix)] {
+            let ext = base.join("external"); std::fs::create_dir_all(&ext).unwrap(); std::fs::create_dir_all(root.join("dosdevices")).unwrap();
             std::os::unix::fs::symlink(&ext, root.join("dosdevices/d:")).unwrap();
             assert_eq!(to_wine_windows_path(Some(&root), &ext.join("cfg.ini")), r"D:\cfg.ini");
         }

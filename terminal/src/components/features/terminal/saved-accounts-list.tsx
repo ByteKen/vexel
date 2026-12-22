@@ -1,5 +1,6 @@
 import { ArrowRightLeft, ExternalLink, EyeOff, Pencil, Play, Power, Trash2 } from 'lucide-react';
 import { StatusDot } from '@/components/ui/status-dot';
+import { isLinuxDesktop } from '@/lib/platform';
 import { formatMoney } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
 import type { BridgeStatus } from '@/lib/market/market.types';
@@ -71,22 +72,24 @@ export function SavedAccountsList({
             </button>
           </div>
 
-          <div className="mt-2 flex items-center gap-1.5 border-t border-bull/20 pt-2">
-            <button
-              type="button"
-              onClick={onShowMt5}
-              className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-surface px-2 text-[9.5px] text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
-            >
-              <ExternalLink className="h-2.5 w-2.5" /> Show MT5
-            </button>
-            <button
-              type="button"
-              onClick={onHideMt5}
-              className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-surface px-2 text-[9.5px] text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
-            >
-              <EyeOff className="h-2.5 w-2.5" /> Hide MT5
-            </button>
-          </div>
+          {!isLinuxDesktop() && (
+            <div className="mt-2 flex items-center gap-1.5 border-t border-bull/20 pt-2">
+              <button
+                type="button"
+                onClick={onShowMt5}
+                className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-surface px-2 text-[9.5px] text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
+              >
+                <ExternalLink className="h-2.5 w-2.5" /> Show MT5
+              </button>
+              <button
+                type="button"
+                onClick={onHideMt5}
+                className="inline-flex h-[22px] items-center gap-1 rounded-[3px] border border-line bg-surface px-2 text-[9.5px] text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
+              >
+                <EyeOff className="h-2.5 w-2.5" /> Hide MT5
+              </button>
+            </div>
+          )}
         </div>
       )}
 
