@@ -57,14 +57,14 @@ Grab the file for your computer from [Releases](https://github.com/ByteKen/vexel
 | System | Recommended download | Other options |
 | :--- | :--- | :--- |
 | **Windows** | `Windows_x64.exe` *(installer)* | `.msi`, portable `.zip` *(no install)* |
-| **macOS** | `MacOS_arm64.dmg` *(M1–M4)* or `MacOS_x64.dmg` *(Intel)* | portable `.app.tar.gz` |
-| **Linux** | `Linux_x86_64.AppImage` *(also `arm64`)* | `.deb`, portable `.tar.gz` |
+| **macOS** *(13.3+)* | `MacOS_arm64.dmg` *(Apple Silicon)* or `MacOS_x64.dmg` *(Intel)* | — |
+| **Linux** | `Linux_x86_64.AppImage` *(also `arm64`, auto-updates)* | `.deb`, portable `.tar.gz` |
 
 > **Seeing a security warning on first launch?**
 > That's normal for free open-source apps that don't pay Apple or Microsoft for a developer certificate:
 > - **Windows:** Click **More info → Run anyway**.
-> - **macOS:** Drag **Vexel** into **Applications**, then open the **Terminal** app once and run: `xattr -cr /Applications/Vexel.app`
-> - **Linux:** Right-click the `.AppImage` → **Properties** → allow running as a program (or run `chmod +x vexel-*_Linux_*.AppImage && ./vexel-*_Linux_*.AppImage`).
+> - **macOS:** Drag **Vexel** into **Applications**. On macOS Sequoia / Sonoma, Gatekeeper may say *"Vexel is damaged and can't be opened"* for ad-hoc signed builds — open **Terminal** once and clear the quarantine flag: `xattr -cr /Applications/Vexel.app`
+> - **Linux:** Make the `.AppImage` executable (`chmod +x vexel-*_Linux_*.AppImage && ./vexel-*_Linux_*.AppImage`). If your distro lacks `libfuse2` (Ubuntu 22.04+), install `libfuse2` or run with `--appimage-extract-and-run`.
 
 ### 2. Connect MetaTrader 5
 
@@ -119,7 +119,7 @@ cargo test --manifest-path engine/Cargo.toml --locked    # Run Rust engine unit 
 
 ```text
 vexel/
-├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.47)
+├── bridge/    # VexelBridge.mq5 source + compiled VexelBridge.ex5 (v1.48)
 ├── docs/      # Documentation & preview screenshots
 ├── engine/    # Rust Tauri v2 desktop backend (MT5 bridge, SQLite, MCP/WS, OS adapters)
 ├── terminal/  # React 19 + TypeScript + Vite 6 + Tailwind v4 UI
