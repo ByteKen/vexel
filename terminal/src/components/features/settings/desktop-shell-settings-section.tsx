@@ -57,10 +57,10 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
   const os = detectDesktopOs();
   const autostartDetail =
     os === 'macos'
-      ? 'Starts silently in menu bar via LaunchAgents plist (release builds)'
+      ? 'Opens Vexel with the boot splash on sign-in via LaunchAgents plist (release builds)'
       : os === 'linux'
-        ? 'Starts silently in tray via XDG autostart entry (release builds)'
-        : 'Starts silently in system tray via HKCU Run registry (release builds)';
+        ? 'Opens Vexel with the boot splash on sign-in via XDG autostart entry (release builds)'
+        : 'Opens Vexel with the boot splash on sign-in via HKCU Run registry (release builds)';
 
   const handleScale = (preset: number) => {
     const applied = applyUiScale(preset, 'user');

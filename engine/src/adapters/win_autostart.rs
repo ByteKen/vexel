@@ -80,6 +80,9 @@ fn clear_startup_approved(hkcu: &winreg::RegKey) {
     }
 }
 
+#[cfg(any(windows, test))]
+pub(crate) fn build_windows_run_command(exe_path: &str) -> String { format!("\"{exe_path}\"") }
+
 #[cfg(windows)]
 impl AutostartPort for WindowsAutostartAdapter {
     fn is_enabled(&self) -> Result<bool, ApiError> {
@@ -97,7 +100,7 @@ impl AutostartPort for WindowsAutostartAdapter {
             .map_err(|e| ApiError::new("AUTOSTART_REG_ERROR", format!("Open Run key failed: {e}")))?;
         if enabled {
             let exe = resolve_autostart_exe()?;
-            let cmd = format!("\"{exe}\" --background");
+            let cmd = build_windows_run_command(&exe);
             run_key.set_value(VALUE_NAME, &cmd).map_err(|e| {
                 ApiError::new("AUTOSTART_WRITE_ERROR", format!("Write Run entry failed: {e}"))
             })?;
@@ -111,12 +114,10 @@ impl AutostartPort for WindowsAutostartAdapter {
 }
 
 impl WindowsAutostartAdapter {
-    /// On release builds, repairs any existing autostart entry whose executable path went stale
-    /// (e.g., leftover `target/debug/vexel.exe`, moved AppImage, or NSIS → MSI switch).
+    /// On release builds, repairs any existing autostart entry whose path or launch args went stale
+    /// (e.g., legacy `--background` flag, leftover `target/debug/vexel.exe`, or moved AppImage).
     pub fn refresh_if_registered(&self) {
-        if cfg!(debug_assertions) {
-            return;
-        }
+        if cfg!(debug_assertions) { return; }
         #[cfg(windows)]
         {
             let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
@@ -124,19 +125,26 @@ impl WindowsAutostartAdapter {
             let Ok(raw): Result<String, _> = run_key.get_value(VALUE_NAME) else { return };
             if !is_approved_in_registry(&hkcu) { return; }
             let Ok(current) = resolve_autostart_exe() else { return };
-            let desired = format!("\"{current}\" --background");
-            if raw.trim() != desired {
+            if raw.trim() != build_windows_run_command(&current) {
                 let _ = self.set_enabled(true);
             }
         }
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         {
             let Some(path) = autostart_file_path() else { return };
             let Ok(existing) = std::fs::read_to_string(&path) else { return };
             let Ok(current) = resolve_autostart_exe() else { return };
-            if !existing.contains(&current) {
-                let _ = self.set_enabled(true);
-            }
+            let expected = build_macos_launch_agent_plist(&current);
+            if existing != expected { let _ = self.set_enabled(true); }
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let Some(path) = autostart_file_path() else { return };
+            let Ok(existing) = std::fs::read_to_string(&path) else { return };
+            if existing.contains("Hidden=true") || existing.contains("X-GNOME-Autostart-enabled=false") { return; }
+            let Ok(current) = resolve_autostart_exe() else { return };
+            let expected = build_linux_desktop_entry(&current);
+            if existing != expected { let _ = self.set_enabled(true); }
         }
     }
 }
@@ -154,18 +162,19 @@ pub(crate) fn build_macos_launch_agent_plist(exe_path: &str) -> String {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
 <plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>com.vexel.terminal</string>\n\
-  <key>ProgramArguments</key>\n  <array>\n    <string>{escaped}</string>\n    <string>--background</string>\n  </array>\n\
+  <key>LimitLoadToSessionType</key>\n  <string>Aqua</string>\n\
+  <key>ProgramArguments</key>\n  <array>\n    <string>{escaped}</string>\n  </array>\n\
   <key>RunAtLoad</key>\n  <true/>\n</dict>\n</plist>\n"
     )
 }
 
 #[cfg(any(target_os = "linux", test))]
 pub(crate) fn build_linux_desktop_entry(exe_path: &str) -> String {
-    let escaped = exe_path.replace('\\', "\\\\").replace('"', "\\\"");
+    let escaped = exe_path.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%");
     format!(
         "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Vexel\n\
-Comment=Low-latency MetaTrader 5 terminal\n\
-Exec=\"{escaped}\" --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+Comment=Low-latency MetaTrader 5 terminal\nIcon=vexel\n\
+Exec=\"{escaped}\"\nTerminal=false\nHidden=false\nX-GNOME-Autostart-enabled=true\n"
     )
 }
 
@@ -185,27 +194,25 @@ fn autostart_file_path() -> Option<PathBuf> {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 impl AutostartPort for WindowsAutostartAdapter {
     fn is_enabled(&self) -> Result<bool, ApiError> {
-        Ok(autostart_file_path().map(|p| p.is_file()).unwrap_or(false))
+        let Some(path) = autostart_file_path() else { return Ok(false); };
+        let Ok(raw) = std::fs::read_to_string(&path) else { return Ok(false); };
+        #[cfg(target_os = "linux")]
+        if raw.contains("Hidden=true") || raw.contains("X-GNOME-Autostart-enabled=false") {
+            return Ok(false);
+        }
+        Ok(!raw.trim().is_empty())
     }
 
     fn set_enabled(&self, enabled: bool) -> Result<(), ApiError> {
-        let path = autostart_file_path()
-            .ok_or_else(|| ApiError::new("AUTOSTART_HOME_MISSING", "Could not resolve user home directory."))?;
-        if !enabled {
-            let _ = std::fs::remove_file(&path);
-            return Ok(());
-        }
+        let path = autostart_file_path().ok_or_else(|| ApiError::new("AUTOSTART_HOME_MISSING", "Could not resolve user home directory."))?;
+        if !enabled { let _ = std::fs::remove_file(&path); return Ok(()); }
         let exe = resolve_autostart_exe()?;
-        #[cfg(target_os = "macos")]
-        let body = build_macos_launch_agent_plist(&exe);
-        #[cfg(target_os = "linux")]
-        let body = build_linux_desktop_entry(&exe);
+        #[cfg(target_os = "macos")] let body = build_macos_launch_agent_plist(&exe);
+        #[cfg(target_os = "linux")] let body = build_linux_desktop_entry(&exe);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| ApiError::new("AUTOSTART_DIR_ERROR", format!("Create autostart dir failed: {e}")))?;
+            std::fs::create_dir_all(parent).map_err(|e| ApiError::new("AUTOSTART_DIR_ERROR", format!("Create autostart dir failed: {e}")))?;
         }
-        std::fs::write(&path, body.as_bytes())
-            .map_err(|e| ApiError::new("AUTOSTART_WRITE_ERROR", format!("Write autostart file failed: {e}")))
+        std::fs::write(&path, body.as_bytes()).map_err(|e| ApiError::new("AUTOSTART_WRITE_ERROR", format!("Write autostart file failed: {e}")))
     }
 }
 
@@ -221,21 +228,20 @@ mod tests {
 
     #[test]
     fn validates_registered_paths_debug_builds_and_startup_approved_flags() {
-        assert_eq!(parse_registered_exe_path(r#""C:\Program Files\Vexel\vexel.exe" --background"#), Some(PathBuf::from(r"C:\Program Files\Vexel\vexel.exe")));
+        let win_cmd = build_windows_run_command(r"C:\Program Files\Vexel\vexel.exe");
+        assert_eq!(win_cmd, r#""C:\Program Files\Vexel\vexel.exe""#);
+        assert_eq!(parse_registered_exe_path(&win_cmd), Some(PathBuf::from(r"C:\Program Files\Vexel\vexel.exe")));
         assert_eq!(parse_registered_exe_path(r#""\\?\C:\Users\me\AppData\Local\Vexel\vexel.exe" --background"#), Some(PathBuf::from(r"C:\Users\me\AppData\Local\Vexel\vexel.exe")));
         assert!(parse_registered_exe_path("   ").is_none());
-        assert!(is_dev_debug_exe(Path::new(r"D:\Projects\Vexel\engine\target\debug\vexel.exe")));
-        assert!(!is_dev_debug_exe(Path::new(r"C:\Program Files\Vexel\vexel.exe")));
-        assert!(is_startup_approved_bytes(&[0x02, 0, 0, 0]));
-        assert!(is_startup_approved_bytes(&[]));
-        assert!(!is_startup_approved_bytes(&[0x03, 0, 0, 0]));
+        assert!(is_dev_debug_exe(Path::new(r"D:\Projects\Vexel\engine\target\debug\vexel.exe")) && !is_dev_debug_exe(Path::new(r"C:\Program Files\Vexel\vexel.exe")));
+        assert!(is_startup_approved_bytes(&[0x02, 0, 0, 0]) && is_startup_approved_bytes(&[]) && !is_startup_approved_bytes(&[0x03, 0, 0, 0]));
     }
 
     #[test]
     fn builds_escaped_macos_plist_and_linux_desktop_entry() {
         let plist = build_macos_launch_agent_plist("/Applications/Vexel & Co.app/Contents/MacOS/vexel");
-        assert!(plist.contains("Vexel &amp; Co.app") && plist.contains("<string>--background</string>"));
-        let desktop = build_linux_desktop_entry("/opt/Vexel \"Nightly\"/vexel");
-        assert!(desktop.contains("Exec=\"/opt/Vexel \\\"Nightly\\\"/vexel\" --background"));
+        assert!(plist.contains("Vexel &amp; Co.app") && plist.contains("<string>Aqua</string>") && !plist.contains("--background"));
+        let desktop = build_linux_desktop_entry("/opt/Vexel \"100%\"/vexel");
+        assert!(desktop.contains("Exec=\"/opt/Vexel \\\"100%%\\\"/vexel\"\n") && desktop.contains("Icon=vexel") && !desktop.contains("--background"));
     }
 }
