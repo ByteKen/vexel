@@ -5,6 +5,7 @@ import {
   concatFloat32Chunks,
   downsampleMono,
   formatBytesMb,
+  formatMicPermissionError,
   formatRecordingTime,
   sampleWaveformBars,
 } from '@/lib/chat/chat-audio-utils';
@@ -41,5 +42,22 @@ describe('chat-audio-utils', () => {
     const bars = sampleWaveformBars(new Uint8Array(64).fill(128), 16);
     expect(bars).toHaveLength(16);
     expect(bars.every((v) => v >= 0.14 && v <= 1)).toBe(true);
+  });
+
+  it('localizes microphone permission errors per OS', () => {
+    const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    const setPlatform = (platform: string) =>
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform, userAgent: platform } });
+    try {
+      const denied = new DOMException('denied', 'NotAllowedError');
+      setPlatform('MacIntel');
+      expect(formatMicPermissionError(denied)).toContain('System Settings');
+      setPlatform('Linux x86_64');
+      expect(formatMicPermissionError(denied)).toContain('PipeWire');
+      setPlatform('Win32');
+      expect(formatMicPermissionError(denied)).toContain('Windows Privacy');
+    } finally {
+      if (origNav) Object.defineProperty(globalThis, 'navigator', origNav);
+    }
   });
 });

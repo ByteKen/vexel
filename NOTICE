@@ -57,7 +57,8 @@ resolved versions):
   Rust engine: tauri (Apache-2.0 OR MIT), tauri-plugin-updater (Apache-2.0 OR MIT),
   tokio (MIT), reqwest (MIT OR Apache-2.0), futures-util (MIT OR Apache-2.0),
   serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),
-  windows-sys (MIT OR Apache-2.0), security-framework (MIT OR Apache-2.0, macOS).
+  windows-sys (MIT OR Apache-2.0), security-framework (MIT OR Apache-2.0, macOS),
+  webkit2gtk (MIT, Linux).
 
 - Notable transitive Rust dependencies & source availability (engine/Cargo.lock):
   - MPL-2.0 (weak file-level copyleft, unmodified — combined into a Larger Work
@@ -90,7 +91,7 @@ External software, fonts, and runtime feeds (not distributed with Vexel)
   bridge/VexelBridge.ex5) is original MQL5 source code with zero external
   #include dependencies. It communicates with the local Vexel desktop process
   over a Windows Named Pipe (importing standard Windows kernel32.dll APIs) or
-  an optional local TCP socket (127.0.0.1:7410).
+  a local TCP socket (127.0.0.1:7410, via ws2_32.dll Winsock or MQL5 Socket*).
 
 - Webfonts (Inter and JetBrains Mono) are NOT bundled in the source tree or
   release installers. The UI references them at runtime from Google Fonts

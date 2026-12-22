@@ -1,3 +1,5 @@
+import { detectDesktopOs } from '@/lib/platform';
+
 export const TARGET_AUDIO_SAMPLE_RATE = 16_000;
 export const MAX_RECORDING_SECONDS = 60;
 export const WAVEFORM_BAR_COUNT = 16;
@@ -114,6 +116,13 @@ export function sampleWaveformBars(freqData: Uint8Array, barCount: number = WAVE
 export function formatMicPermissionError(err: unknown): string {
   const name = err instanceof DOMException ? err.name : '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    const os = detectDesktopOs();
+    if (os === 'macos') {
+      return 'Microphone access blocked. Allow microphone permission for Vexel in System Settings -> Privacy & Security -> Microphone and retry.';
+    }
+    if (os === 'linux') {
+      return 'Microphone access blocked. Allow microphone permission in your desktop audio settings (PipeWire / PulseAudio) and retry.';
+    }
     return 'Microphone access blocked. Allow microphone permission in Windows Privacy settings and retry.';
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
