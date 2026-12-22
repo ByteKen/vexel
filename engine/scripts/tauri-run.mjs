@@ -16,8 +16,13 @@ if (process.platform === 'win32') {
 }
 
 const tauriBin = path.join(rootDir, 'node_modules', '.bin', 'tauri');
+const env = { ...process.env };
+if (process.platform === 'linux' && !env.APPIMAGE_EXTRACT_AND_RUN) {
+  env.APPIMAGE_EXTRACT_AND_RUN = '1';
+}
 const res = spawnSync(tauriBin, args, {
   cwd: path.join(rootDir, 'engine'),
+  env,
   stdio: 'inherit',
 });
 if (res.error) {

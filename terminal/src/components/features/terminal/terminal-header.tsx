@@ -1,9 +1,10 @@
-import { Command, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { AlertsHeaderButton } from '@/components/features/alerts/alerts-header-button';
 import { ReplayHeaderButton } from '@/components/features/replay/replay-header-button';
 import { handleTitlebarMouseDown, MacTrafficLights, WindowControls } from '@/components/shared/window-controls';
 import { StatusDot } from '@/components/ui/status-dot';
 import { VexelMark } from '@/components/ui/vexel-mark';
+import { formatShortcut } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { IndicatorsHeaderButton } from './indicators-header-button';
@@ -21,6 +22,7 @@ export function TerminalHeader() {
 
   return (
     <header
+      data-tauri-drag-region
       onMouseDown={handleTitlebarMouseDown}
       className="flex h-[44px] w-full shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-surface pl-3 pr-0 text-[12px]"
     >
@@ -57,7 +59,7 @@ export function TerminalHeader() {
           <Search className="h-3.5 w-3.5" />
           <span className="hidden xl:inline text-[11.5px]">Search symbols, actions…</span>
           <span className="flex items-center gap-0.5 rounded-[3px] border border-line bg-elevated px-1.5 font-num text-[10px] text-ink-secondary">
-            <Command className="h-2.5 w-2.5" />K
+            {formatShortcut('Ctrl+K')}
           </span>
         </button>
 

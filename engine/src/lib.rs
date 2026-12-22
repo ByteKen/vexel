@@ -15,10 +15,10 @@ use adapters::mt5_listeners::spawn_bridge_listeners;
 use adapters::mt5_log_tail::spawn_log_watcher;
 use adapters::mt5_supervisor::WindowsMt5Supervisor;
 use adapters::mtf_cache::spawn_mtf_prewarm;
-use adapters::single_instance::{acquire_single_instance, SingleInstanceOutcome};
+use adapters::single_instance::{acquire_single_instance, SingleInstanceOutcome, SingleInstanceState};
 use adapters::sqlite_repo::SqliteWorkspaceRepo;
 use adapters::tray::{ensure_main_window, setup_system_tray_with_retry};
-use adapters::whisper_model_http::serve_whisper_model_request;
+use adapters::whisper_model_http::{serve_whisper_model_request, spawn_whisper_model_server};
 use adapters::win_autostart::WindowsAutostartAdapter;
 use adapters::win_credentials::WindowsCredentialStore;
 use adapters::ws_server::spawn_ws_server;
@@ -43,7 +43,7 @@ use handlers::chat_handler::{
     send_ai_chat_message, submit_ai_chat_question_answer, test_ai_connection, ChatRuntimeState,
 };
 use handlers::order_handler::{cancel_broker_order, close_broker_position, modify_broker_position, submit_broker_order, sync_mt5_deals};
-use handlers::terminal_handler::{calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, scan_mt5_folder, set_close_to_tray, set_window_mode, AppState};
+use handlers::terminal_handler::{calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, save_exported_file, scan_mt5_folder, set_close_to_tray, set_window_mode, AppState};
 use handlers::updater_handler::{check_app_update, install_app_update, open_external_url, PendingUpdateState};
 use handlers::voice_handler::{cancel_local_whisper_download, delete_local_whisper_model, download_local_whisper_model, get_local_whisper_status, VoiceDownloadState};
 use handlers::workspace_handler::{clear_symbol_drawings, delete_drawing, delete_journal_entry, insert_trade_history, load_workspace_snapshot, upsert_drawing, upsert_journal_entry};
@@ -85,13 +85,14 @@ pub fn run() {
             // Register system tray icon first so `--background` boot appears in the notification area immediately,
             // before SQLite I/O or Chromium WebView2 initialization.
             setup_system_tray_with_retry(app.handle());
-            if let Some(guard) = instance_guard {
+            let instance_handle = instance_guard.map(|guard| {
                 let wake_handle = app.handle().clone();
                 guard.spawn_listener(move || {
                     let inner = wake_handle.clone();
                     let _ = wake_handle.run_on_main_thread(move || { let _ = ensure_main_window(&inner, true); });
-                });
-            }
+                })
+            });
+            app.manage(SingleInstanceState(Mutex::new(instance_handle)));
 
             let app_dir = app.path().app_data_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
             let repo: Arc<dyn WorkspaceRepositoryPort> = Arc::new(
@@ -166,21 +167,15 @@ pub fn run() {
             let autostart = Arc::new(WindowsAutostartAdapter);
             let bg_autostart = Arc::clone(&autostart);
             std::thread::spawn(move || bg_autostart.refresh_if_registered());
+            let voice_base_url = spawn_whisper_model_server(app_dir.clone());
             app.manage(AppState {
-                app_dir,
-                supervisor,
-                repo,
-                credentials: Arc::new(WindowsCredentialStore),
-                autostart,
-                bridge,
-                agent_hub,
-                risk_guards: Mutex::new(RiskGuardConfig::default()),
-                close_to_tray: AtomicBool::new(true),
+                app_dir, supervisor, repo, credentials: Arc::new(WindowsCredentialStore), autostart,
+                bridge, agent_hub, risk_guards: Mutex::new(RiskGuardConfig::default()), close_to_tray: AtomicBool::new(true),
             });
             app.manage(PendingUpdateState::default());
             app.manage(AlertEngineState(alert_engine));
             app.manage(ChatRuntimeState::default());
-            app.manage(VoiceDownloadState::default());
+            app.manage(VoiceDownloadState::with_base_url(voice_base_url));
 
             if start_hidden {
                 let win_handle = app.handle().clone();
@@ -215,7 +210,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, scan_mt5_folder, set_close_to_tray, set_window_mode,
+            calculate_lot_size, detect_mt5_terminals, pick_mt5_folder, save_exported_file, scan_mt5_folder, set_close_to_tray, set_window_mode,
             check_app_update, install_app_update, open_external_url,
             load_price_alerts, upsert_price_alert, delete_price_alert, toggle_price_alert, clear_alert_logs, test_desktop_alert,
             get_bridge_telemetry, get_mt5_symbols, search_mt5_symbols, fetch_economic_calendar, fetch_mt5_history,

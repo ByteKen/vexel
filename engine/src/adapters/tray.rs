@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::handlers::terminal_handler::AppState;
@@ -9,12 +10,17 @@ use crate::handlers::terminal_handler::AppState;
 const TRAY_ID: &str = "vexel-tray";
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
-/// Creates the `main` WebView2 window lazily on demand (after tray registration) and optionally shows it.
+fn is_local_app_url(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "tauri" | "http" | "https")
+        && matches!(url.host_str(), Some("localhost" | "tauri.localhost" | "127.0.0.1"))
+}
+
+/// Creates the `main` WebView window lazily on demand (after tray registration) and optionally shows it.
 pub fn ensure_main_window(app: &AppHandle, show: bool) -> tauri::Result<()> {
     let win = if let Some(existing) = app.get_webview_window("main") {
         existing
     } else {
-        WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
             .title("Vexel")
             .inner_size(740.0, 456.0)
             .min_inner_size(700.0, 420.0)
@@ -23,8 +29,25 @@ pub fn ensure_main_window(app: &AppHandle, show: bool) -> tauri::Result<()> {
             .decorations(false)
             .visible(false)
             .shadow(true)
+            .disable_drag_drop_handler()
             .background_color(Color(0, 0, 0, 255))
-            .build()?
+            .on_permission_request(|webview, kind| {
+                if matches!(kind, PermissionKind::Microphone)
+                    && webview.url().ok().is_some_and(|u| is_local_app_url(&u))
+                {
+                    return PermissionResponse::Allow;
+                }
+                PermissionResponse::Default
+            })
+            .build()?;
+        #[cfg(target_os = "linux")]
+        let _ = built.with_webview(|wv| {
+            use webkit2gtk::{SettingsExt, WebViewExt};
+            if let Some(settings) = wv.inner().settings() {
+                settings.set_enable_media_stream(true);
+            }
+        });
+        built
     };
     if show {
         let _ = win.unminimize();

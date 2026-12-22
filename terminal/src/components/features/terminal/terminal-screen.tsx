@@ -4,6 +4,7 @@ import { BlotterView } from '@/components/features/blotter/blotter-view';
 import { ChartView } from '@/components/features/chart/chart-view';
 import { DrawingRailView } from '@/components/features/drawing-rail/drawing-rail-view';
 import { TradeDockView } from '@/components/features/trade-dock/trade-dock-view';
+import { WindowResizeHandles } from '@/components/shared/window-resize-handles';
 import { PanelResizer } from '@/components/ui/panel-resizer';
 import { getSymbolSpec } from '@/constants/symbols';
 import { tickBus } from '@/lib/market/tick-bus';
@@ -177,6 +178,7 @@ export function TerminalScreen() {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-void">
+      <WindowResizeHandles />
       <TerminalHeader />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
