@@ -152,6 +152,7 @@ pub fn detect_liquidity_pools(
             let hi = cluster.iter().map(|x| x.swing.price).fold(f64::NEG_INFINITY, f64::max);
             let level = if is_high { hi } else { lo };
             let last_idx = cluster.iter().map(|x| x.bar_index).max().unwrap_or(0);
+            let first_time = cluster.iter().map(|x| x.swing.time).min().unwrap_or(0);
             let last_time = cluster.iter().map(|x| x.swing.time).max().unwrap_or(0);
 
             let mut status = "INTACT";
@@ -184,6 +185,7 @@ pub fn detect_liquidity_pools(
                 cluster_range: [round_prec(lo, precision), round_prec(hi, precision)],
                 touches: cluster.len(),
                 status: status.into(),
+                first_touch_time: first_time,
                 last_touch_time: last_time,
             });
         }

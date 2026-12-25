@@ -5,7 +5,7 @@ use crate::use_cases::market_context::now_iso_utc;
 use crate::use_cases::market_status::utc_weekday_name;
 
 pub const MCP_SERVER_INSTRUCTIONS: &str = "\
-Vexel Read-Only Market Context & Non-Executing Visual Annotation / Ghost Setup Server.\n\
+Tavi Read-Only Market Context & Non-Executing Visual Annotation / Ghost Setup Server.\n\
 Available tools: `get_market_context`, `get_pinned_drawings`, `capture_chart_snapshot`, \
 `get_session_window_stats`, `get_volume_profile`, `draw_chart_plan` (native editable chart annotations), \
 and `propose_ghost_setup` (dashed Ghost Setup for manual review).\n\
@@ -16,7 +16,7 @@ and ground every price level, metric, timestamp, and event in actual tool output
 pub fn mcp_prompt_definitions() -> Value {
     json!([
         {
-            "name": "vexel_stage1_analyst",
+            "name": "tavi_stage1_analyst",
             "description": "Stage 1 — Context & Setup Analyst: grounded HTF-to-LTF narrative producing PROPOSE_SETUP, WAIT_FOR_TRIGGER, or NO_SETUP.",
             "arguments": [
                 { "name": "symbol", "description": "Optional symbol code (e.g. GOLD, XAUUSD, EURUSD)", "required": false },
@@ -24,15 +24,15 @@ pub fn mcp_prompt_definitions() -> Value {
             ]
         },
         {
-            "name": "vexel_stage2_critic",
+            "name": "tavi_stage2_critic",
             "description": "Stage 2 — Adversarial Risk Critic: visual chart audit & context-aware validation before proposing a ghost setup.",
             "arguments": [
                 { "name": "symbol", "description": "Optional symbol code", "required": false }
             ]
         },
         {
-            "name": "vexel_two_stage_analysis",
-            "description": "Full Vexel v2 2-stage trading analysis loop (Analyst + conditional Adversarial Risk Critic + grounded ghost proposal).",
+            "name": "tavi_two_stage_analysis",
+            "description": "Full Tavi v2 2-stage trading analysis loop (Analyst + conditional Adversarial Risk Critic + grounded ghost proposal).",
             "arguments": [
                 { "name": "symbol", "description": "Optional symbol code (e.g. GOLD, EURUSD, NAS100)", "required": false },
                 { "name": "timeframe", "description": "Optional execution timeframe (e.g. 5m, 15m)", "required": false }
@@ -46,7 +46,7 @@ pub fn get_mcp_prompt(name: &str, symbol: Option<&str>, timeframe: Option<&str>)
     let tf = timeframe.filter(|s| !s.trim().is_empty()).unwrap_or("active timeframe");
 
     match name {
-        "vexel_stage1_analyst" => Some(json!({
+        "tavi_stage1_analyst" => Some(json!({
             "description": "Stage 1 — Context & Setup Analyst",
             "messages": [{
                 "role": "user",
@@ -66,7 +66,7 @@ pub fn get_mcp_prompt(name: &str, symbol: Option<&str>, timeframe: Option<&str>)
                 }
             }]
         })),
-        "vexel_stage2_critic" => Some(json!({
+        "tavi_stage2_critic" => Some(json!({
             "description": "Stage 2 — Adversarial Risk Critic",
             "messages": [{
                 "role": "user",
@@ -85,14 +85,14 @@ pub fn get_mcp_prompt(name: &str, symbol: Option<&str>, timeframe: Option<&str>)
                 }
             }]
         })),
-        "vexel_two_stage_analysis" => Some(json!({
-            "description": "Full 2-Stage Vexel v2 Analysis Loop",
+        "tavi_two_stage_analysis" => Some(json!({
+            "description": "Full 2-Stage Tavi v2 Analysis Loop",
             "messages": [{
                 "role": "user",
                 "content": {
                     "type": "text",
                     "text": format!(
-"Execute the Vexel v2 2-Stage Loop for {sym} ({tf}):\n\
+"Execute the Tavi v2 2-Stage Loop for {sym} ({tf}):\n\
 STAGE 1 (Analyst): Fetch `get_market_context(schema_version=\"v2\")` and `get_pinned_drawings`. \
 Build a grounded HTF->LTF narrative citing exact IDs (`fvg_*`, `ob_*`, `liq_*`, `sw_*`, `bos_*`, `choch_*`, `pdh`/`pdl`/session levels, or pinned drawing IDs). \
 Pick `PROPOSE_SETUP`, `WAIT_FOR_TRIGGER`, or `NO_SETUP`. Do not hard-block macro catalysts (NFP/CPI/FOMC) — frame them with `eventContext`.\n\
@@ -119,7 +119,7 @@ pub fn build_chat_system_prompt(cfg: &AiChatConfig, req: &ChatSendRequest) -> St
     };
 
     let mut prompt = format!(
-        "You are Vexel's embedded market analyst and Pine Script v5 assistant.\n\
+        "You are Tavi's embedded market analyst and Pine Script v5 assistant.\n\
 Current wall-clock UTC time: {day_name} {now_iso}.\n\
 Active chart: {symbol} ({timeframe}).{tz_line}\n\
 Safety boundary: You are strictly READ-ONLY + VISUAL/GHOST-ONLY. You can never execute, modify, or close live MT5 orders.\n\n\
@@ -131,7 +131,8 @@ Grounding & accuracy guardrails:\n\
 - Always check `marketStatus` before describing price as live; if `marketStatus.isOpen` is `false` (e.g. `CLOSED_WEEKEND`, `CLOSED_OR_STALE`, or `DISCONNECTED`), note briefly that data reflects last-close context.\n\
 - Ground every price level, metric, timestamp, and news/calendar event in actual tool output or the Active Chart Workspace State below — never invent numbers, news dates, or fills.\n\
 - If plotting higher-timeframe levels or zones on a lower-timeframe chart, label the source timeframe concisely so the chart stays readable.\n\
-- When writing Pine Script, wrap it in a ```pine code fence so Vexel's Script Editor can import it directly. Use valid Pine v5 syntax (`array<T>` / `array.new_box()`, `shorttitle=`, and `box.delete()` when removing objects). Vexel's local runtime supports `indicator`/`strategy`, `input.*`, `ta.*`, `math.*`, `color.*`, `str.*`, `array.*`, `box.*`, `label.*`, `line.*`, `request.security`, `plot`/`hline`/`fill`/`plotshape`/`plotchar`/`bgcolor`/`barcolor`, and `alert`/`alertcondition` (avoid `table.*`, `polyline.*`, `map.*`, and `matrix.*`, which are not implemented locally)."
+- When calling `draw_chart_plan`, anchor every zone, level, and historical shape at the exact formation candle `time` from `get_market_context` (`pois.orderBlocks[].time`, `pois.fvgs[].time`, `pois.liquidityPools[].firstTouchTime`, `structure.swings[].time`, or `recentBars`) even if that candle lies earlier than the current viewport — never drop historical drawings arbitrarily at the latest bar.\n\
+- When writing Pine Script, wrap it in a ```pine code fence so Tavi's Script Editor can import it directly. Use valid Pine v5 syntax (`array<T>` / `array.new_box()`, `shorttitle=`, and `box.delete()` when removing objects). Tavi's local runtime supports `indicator`/`strategy`, `input.*`, `ta.*`, `math.*`, `color.*`, `str.*`, `array.*`, `box.*`, `label.*`, `line.*`, `request.security`, `plot`/`hline`/`fill`/`plotshape`/`plotchar`/`bgcolor`/`barcolor`, and `alert`/`alertcondition` (avoid `table.*`, `polyline.*`, `map.*`, and `matrix.*`, which are not implemented locally)."
     );
     if cfg.enable_tools && cfg.enable_web_search {
         prompt.push_str(

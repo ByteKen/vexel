@@ -148,7 +148,7 @@ impl AgentHub {
         let req_id = self.next_id("snap");
         let rx = self.snapshots.register_waiter(req_id.clone());
         let expected = symbol.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
-        self.emit_ui("vexel://snapshot-req", serde_json::json!({ "reqId": req_id, "symbol": expected }));
+        self.emit_ui("tavi://snapshot-req", serde_json::json!({ "reqId": req_id, "symbol": expected }));
         self.snapshots.await_or_cached(&req_id, expected.as_deref(), rx, timeout).await
     }
 
@@ -156,7 +156,7 @@ impl AgentHub {
         if let Ok(mut g) = self.inner.lock() {
             g.active_chart_plan = plan.clone();
         }
-        self.emit_ui("vexel://ai-chart-plan", serde_json::json!(plan));
+        self.emit_ui("tavi://ai-chart-plan", serde_json::json!(plan));
     }
 
     pub fn active_chart_plan(&self) -> Option<AiChartPlan> {
@@ -165,6 +165,10 @@ impl AgentHub {
 
     pub fn cached_bars(&self, symbol: &str, timeframe: &str) -> Vec<crate::domain::market::Bar> {
         self.inner.lock().map(|g| g.mtf.get_bars(symbol, timeframe)).unwrap_or_default()
+    }
+
+    pub fn cached_htf_bars(&self, symbol: &str) -> std::collections::HashMap<String, Vec<crate::domain::market::Bar>> {
+        self.inner.lock().map(|g| g.mtf.get_htf_map(symbol)).unwrap_or_default()
     }
 
     pub fn init_broker_offset_store(&self, path: PathBuf) {

@@ -1,4 +1,7 @@
 pub mod agent_prompts;
+pub mod ai_chart_plan_anchor;
+#[cfg(test)]
+mod ai_chart_plan_anchor_tests;
 pub mod ai_chart_plan_drawings;
 pub mod ai_chart_plan_parse;
 pub mod chat_agent;

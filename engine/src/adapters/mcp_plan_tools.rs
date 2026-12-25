@@ -2,6 +2,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 pub use crate::adapters::mcp_plan_schemas::plan_tool_definitions;
 use crate::adapters::mcp_server::McpDeps;
+use crate::use_cases::ai_chart_plan_anchor::anchor_chart_plan_to_bars;
 use crate::use_cases::ai_chart_plan_parse::parse_and_validate_chart_plan;
 use crate::use_cases::market_context::now_iso_utc;
 use crate::use_cases::session_window_stats::compute_session_window_stats;
@@ -138,6 +139,10 @@ fn run_draw_plan_tool(deps: &McpDeps, args: &Value) -> Value {
         deps.hub.next_id("plan"), args, &active_sym, tf_hint, last_bar_t, step, now_iso_utc(),
     ) {
         Ok(mut plan) => {
+            let primary_bars = deps.hub.cached_bars(&plan.symbol, &plan.timeframe);
+            let htf_bars = deps.hub.cached_htf_bars(&plan.symbol);
+            let plan_step = timeframe_seconds(&plan.timeframe);
+            anchor_chart_plan_to_bars(&mut plan, &primary_bars, &htf_bars, plan_step);
             if let Some(ref mut tb) = plan.trade_box {
                 if !tb.cited_ids.is_empty() {
                     if let Some(rep) = deps.hub.validate_ghost_citations(&plan.symbol, &tb.cited_ids) {

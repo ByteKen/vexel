@@ -23,7 +23,7 @@ fn drawings_array_schema(pt: &Value) -> Value {
     ];
     json!({
         "type": "array", "maxItems": 8,
-        "description": "Native editable chart tools chosen by your analysis: `frvp` (p1..p2 Fixed Range Volume Profile), `anchored-vp` (p1 Anchored VP), `anchored-vwap` (p1 Anchored VWAP ±1σ), `fib` (p1..p2), `fib-extension` (p1,p2,p3), `parallel-channel` (p1,p2,channel_price), `trendline`, `ray`, `extended-line`, `horizontal`, `horizontal-ray`, `vertical`, `cross-line`, `arrow`, `arrow-mark-up`, `arrow-mark-down`, `forecast` (p1..p2), `price-range`, `date-price-range`, `circle` (p1 center, p2 edge), `ellipse` (p1,p2,opt p3), `triangle` (p1,p2,p3), `polyline` (points[], opt closed), `callout`, `text`.",
+        "description": "Native editable chart tools anchored at exact origin candle timestamps from get_market_context (`swings`, `pois`, `recentBars` — even when off the left of the current viewport, never dropped arbitrarily at the latest bar): `frvp` (p1..p2 Fixed Range Volume Profile), `anchored-vp` (p1 Anchored VP), `anchored-vwap` (p1 Anchored VWAP ±1σ), `fib` (p1..p2), `fib-extension` (p1,p2,p3), `parallel-channel` (p1,p2,channel_price), `trendline`, `ray`, `extended-line`, `horizontal`, `horizontal-ray`, `vertical`, `cross-line`, `arrow`, `arrow-mark-up`, `arrow-mark-down`, `forecast` (p1..p2), `price-range`, `date-price-range`, `circle` (p1 center, p2 edge), `ellipse` (p1,p2,opt p3), `triangle` (p1,p2,p3), `polyline` (points[], opt closed), `callout`, `text`.",
         "items": {
             "type": "object", "required": ["kind", "p1"],
             "properties": {
@@ -67,7 +67,7 @@ pub fn plan_tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "get_volume_profile",
-            "description": "Read-only: computes a 32-bin Volume Profile (POC, VAH, VAL, top HVNs, top LVNs, pricePosition) and Anchored VWAP (±1σ) from live MT5 bars over any range or lookback window, matching Vexel's canvas FRVP / Anchored VP / Anchored VWAP math 1:1.",
+            "description": "Read-only: computes a 32-bin Volume Profile (POC, VAH, VAL, top HVNs, top LVNs, pricePosition) and Anchored VWAP (±1σ) from live MT5 bars over any range or lookback window, matching Tavi's canvas FRVP / Anchored VP / Anchored VWAP math 1:1.",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
             "inputSchema": {
                 "type": "object",
@@ -82,7 +82,7 @@ pub fn plan_tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "draw_chart_plan",
-            "description": "Non-executing: draws a staged, animated, immediately editable visual trading plan onto the live Vexel chart using Vexel's native drawing tools. Maps `time_window` -> Date Range, `levels` -> Horizontal Rays, `zones` -> Order Block/FVG/Rectangle, `paths` -> Path Arrows, `trade_box` -> interactive Long/Short Position R:R tool, and `drawings` -> Fixed Range Volume Profile (`frvp`), Anchored Volume Profile (`anchored-vp`), Anchored VWAP (`anchored-vwap`), Trendline, Ray, Extended Line, Horizontal, Horizontal Ray, Vertical, Cross Line, Arrow, Arrow Mark Up/Down, Parallel Channel, Fib Retracement (`fib`), Fib Extension (`fib-extension`), Forecast, Price Range, Date & Price Range, Circle, Ellipse, Triangle, Polyline, Callout, or Text. NEVER executes a live MT5 order.",
+            "description": "Non-executing: draws a staged, animated, immediately editable visual trading plan onto the live Tavi chart using Tavi's native drawing tools. Maps `time_window` -> Date Range, `levels` -> Horizontal Rays, `zones` -> Order Block/FVG/Rectangle, `paths` -> Path Arrows, `trade_box` -> interactive Long/Short Position R:R tool, and `drawings` -> Fixed Range Volume Profile (`frvp`), Anchored Volume Profile (`anchored-vp`), Anchored VWAP (`anchored-vwap`), Trendline, Ray, Extended Line, Horizontal, Horizontal Ray, Vertical, Cross Line, Arrow, Arrow Mark Up/Down, Parallel Channel, Fib Retracement (`fib`), Fib Extension (`fib-extension`), Forecast, Price Range, Date & Price Range, Circle, Ellipse, Triangle, Polyline, Callout, or Text. NEVER executes a live MT5 order.",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "inputSchema": {
                 "type": "object",
@@ -94,6 +94,7 @@ pub fn plan_tool_definitions() -> Vec<Value> {
                     "bias": { "type": "string", "enum": ["BULLISH", "BEARISH", "NEUTRAL"] },
                     "verdict": { "type": "string", "enum": ["SETUP", "WAIT", "NO_SETUP"] },
                     "summary": { "type": "string", "description": "1-2 sentence plain-English plan summary." },
+                    "replace_existing": { "type": "boolean", "description": "Clear previous unlocked AI drawings on this symbol before drawing (default true). Pass false only when explicitly asked to layer onto existing AI drawings." },
                     "bull_case": { "type": "string", "description": "Concise strongest bull argument." },
                     "bear_case": { "type": "string", "description": "Concise strongest bear/invalidation argument." },
                     "time_window": {
@@ -110,6 +111,7 @@ pub fn plan_tool_definitions() -> Vec<Value> {
                             "type": "object", "required": ["price", "label"],
                             "properties": {
                                 "price": { "type": "number" },
+                                "start_time": { "type": "integer", "description": "Origin candle Unix timestamp (`swings[].time`, `liquidityPools[].firstTouchTime`, `recentSweeps[].time`, or `recentBars` timestamp) where this level formed." },
                                 "label": { "type": "string", "description": "Concise label (<=45 chars). Prefix HTF levels with source timeframe (e.g. '1H EQH BSL', '1D PDH')." },
                                 "kind": { "type": "string", "enum": ["support", "resistance", "liquidity", "trigger"] },
                                 "timeframe": { "type": "string", "description": "Source timeframe if from HTF/LTF (e.g. '1D', '4H', '1H', '15m')." }
@@ -121,7 +123,8 @@ pub fn plan_tool_definitions() -> Vec<Value> {
                         "items": {
                             "type": "object", "required": ["low", "high", "label"],
                             "properties": {
-                                "start_time": { "type": "integer" }, "end_time": { "type": "integer" },
+                                "start_time": { "type": "integer", "description": "Origin candle Unix timestamp where this OB/FVG/zone formed (`pois.orderBlocks[].time` or `pois.fvgs[].time`, even if earlier than the current viewport)." },
+                                "end_time": { "type": "integer", "description": "Optional right edge Unix timestamp (omit to extend forward through current price)." },
                                 "low": { "type": "number" }, "high": { "type": "number" },
                                 "label": { "type": "string", "description": "Concise zone label prefixed with source timeframe when from HTF (e.g. '1H Bearish OB', '4H Bullish FVG')." },
                                 "kind": { "type": "string", "enum": ["demand", "supply", "fvg", "poi"] },

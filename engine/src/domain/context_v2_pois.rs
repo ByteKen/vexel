@@ -38,6 +38,7 @@ pub struct LiquidityPoolPoi {
     pub cluster_range: [f64; 2],
     pub touches: usize,
     pub status: String, // "INTACT" | "SWEPT" | "SWEPT_AND_BROKEN"
+    pub first_touch_time: i64,
     pub last_touch_time: i64,
 }
 

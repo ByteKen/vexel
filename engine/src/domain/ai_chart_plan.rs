@@ -16,6 +16,8 @@ pub struct AiPriceLevel {
     pub label: String,
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_time: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeframe: Option<String>,
 }
 
@@ -30,6 +32,10 @@ pub struct AiPriceZone {
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeframe: Option<String>,
+    #[serde(skip)]
+    pub start_time_explicit: bool,
+    #[serde(skip)]
+    pub end_time_explicit: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -92,6 +98,8 @@ pub struct AiExtraDrawing {
     pub closed: bool,
 }
 
+fn default_replace_existing() -> bool { true }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiChartPlan {
@@ -111,5 +119,7 @@ pub struct AiChartPlan {
     #[serde(default)]
     pub drawings: Vec<AiExtraDrawing>,
     pub trade_box: Option<AiTradeBox>,
+    #[serde(default = "default_replace_existing")]
+    pub replace_existing: bool,
     pub created_at_utc: String,
 }

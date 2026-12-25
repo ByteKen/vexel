@@ -11,7 +11,7 @@ pub use crate::domain::context_v2_structure::{
     StructureEventV2, StructureQuality, StructureV2, SwingScope, SwingV2,
 };
 
-pub const MARKET_CONTEXT_V2_SCHEMA: &str = "vexel.market_context.v2";
+pub const MARKET_CONTEXT_V2_SCHEMA: &str = "tavi.market_context.v2";
 pub const MIN_BARS_FOR_READY: usize = 30;
 pub const HTF_TIMEFRAMES: [&str; 4] = ["1D", "4H", "1H", "15m"];
 pub const CORE_MTF_TIMEFRAMES: [&str; 5] = ["5m", "15m", "1H", "4H", "1D"];
@@ -27,8 +27,8 @@ pub enum ContextSchemaVersion {
 impl ContextSchemaVersion {
     pub fn parse_opt(raw: Option<&str>) -> Option<Self> {
         match raw.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
-            Some("v1" | "1" | "vexel.market_context.v1") => Some(Self::V1),
-            Some("v2" | "2" | "vexel.market_context.v2") => Some(Self::V2),
+            Some("v1" | "1" | "tavi.market_context.v1") => Some(Self::V1),
+            Some("v2" | "2" | "tavi.market_context.v2") => Some(Self::V2),
             _ => None,
         }
     }

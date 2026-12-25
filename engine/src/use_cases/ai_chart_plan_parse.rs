@@ -123,9 +123,10 @@ pub fn parse_and_validate_chart_plan(
                 let kind = match v.get("kind").and_then(Value::as_str).unwrap_or("support").to_ascii_lowercase().as_str() {
                     "resistance" => "resistance", "liquidity" => "liquidity", "trigger" => "trigger", _ => "support",
                 };
+                let start_time = read_time(v, &["start_time", "startTime", "time", "t"]);
                 let timeframe = parse_item_tf(v);
                 let label = prefix_tf(clean_str(v.get("label").and_then(Value::as_str), 64, "Level"), timeframe.as_deref());
-                AiPriceLevel { price, label, kind: kind.into(), timeframe }
+                AiPriceLevel { price, label, kind: kind.into(), start_time, timeframe }
             })
         }).take(MAX_LEVELS).collect()
     }).unwrap_or_default();
@@ -134,15 +135,22 @@ pub fn parse_and_validate_chart_plan(
         arr.iter().filter_map(|z| {
             let (a, b) = (read_num(z, &["low", "bottom", "min"])?, read_num(z, &["high", "top", "max"])?);
             if !valid_price(a) || !valid_price(b) { return None; }
-            let st = read_time(z, &["start_time", "startTime"]).unwrap_or(def_start.saturating_sub(step * 12));
-            let en = read_time(z, &["end_time", "endTime"]).filter(|&t| t > st)
+            let explicit_st = read_time(z, &["start_time", "startTime", "time", "t"]);
+            let st = explicit_st.unwrap_or(def_start.saturating_sub(step * 12));
+            let explicit_en = read_time(z, &["end_time", "endTime"]).filter(|&t| t > st);
+            let en = explicit_en
                 .unwrap_or_else(|| time_window.as_ref().map_or(def_end, |tw| tw.end_time).max(st + step * 4));
             let kind = match z.get("kind").and_then(Value::as_str).unwrap_or("poi").to_ascii_lowercase().as_str() {
                 "demand" => "demand", "supply" => "supply", "fvg" => "fvg", _ => "poi",
             };
             let timeframe = parse_item_tf(z);
             let label = prefix_tf(clean_str(z.get("label").and_then(Value::as_str), 64, "Zone"), timeframe.as_deref());
-            Some(AiPriceZone { start_time: st, end_time: en, low: a.min(b), high: a.max(b), label, kind: kind.into(), timeframe })
+            Some(AiPriceZone {
+                start_time: st, end_time: en, low: a.min(b), high: a.max(b),
+                label, kind: kind.into(), timeframe,
+                start_time_explicit: explicit_st.is_some(),
+                end_time_explicit: explicit_en.is_some(),
+            })
         }).take(MAX_ZONES).collect()
     }).unwrap_or_default();
 
@@ -168,12 +176,17 @@ pub fn parse_and_validate_chart_plan(
     if time_window.is_none() && levels.is_empty() && zones.is_empty() && paths.is_empty() && drawings.is_empty() && trade_box.is_none() {
         return Err(ApiError::new("PLAN_EMPTY", "Provide at least one visual element (time_window, levels, zones, paths, drawings, or trade_box)."));
     }
+    let replace_existing = args
+        .get("replace_existing")
+        .or_else(|| args.get("replaceExisting"))
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     Ok(AiChartPlan {
         id, symbol, timeframe, title, bias, verdict,
         summary: clean_str(args.get("summary").and_then(Value::as_str), 220, ""),
         bull_case: clean_opt(args.get("bull_case").or_else(|| args.get("bullCase")).and_then(Value::as_str), 240),
         bear_case: clean_opt(args.get("bear_case").or_else(|| args.get("bearCase")).and_then(Value::as_str), 240),
-        time_window, levels, zones, paths, drawings, trade_box, created_at_utc,
+        time_window, levels, zones, paths, drawings, trade_box, replace_existing, created_at_utc,
     })
 }
 
@@ -206,6 +219,12 @@ mod tests {
         assert_eq!(ok.drawings.len(), 5);
         assert_eq!(ok.drawings[1].kind, "frvp");
         assert_eq!(ok.drawings[3].points.as_ref().unwrap().len(), 3);
+        assert!(ok.replace_existing);
+        let layered = parse_and_validate_chart_plan("plan-layer".into(), &json!({
+            "replace_existing": false,
+            "levels": [{ "price": 3720.0, "label": "PDH" }]
+        }), "GOLD", "15m", 1765000000, 900, "2026-12-14T00:00:00Z".into()).unwrap();
+        assert!(!layered.replace_existing);
         let bad = parse_and_validate_chart_plan("plan-2".into(), &json!({
             "trade_box": { "side": "LONG", "entry": 3725.0, "sl": 3735.0, "tp": 3750.0 }
         }), "GOLD", "15m", 1765000000, 900, "2026-12-14T00:00:00Z".into());
