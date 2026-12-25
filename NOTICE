@@ -49,11 +49,18 @@ resolved versions):
   Copyright (c) Lucide Contributors 2022. Portions of Lucide are held by
   Cole Bemis 2013-2022 as part of Feather (MIT License).
 
+- Twemoji COLR Font (twemoji-colr-font)
+  https://github.com/mrdrogdrog/twemoji-color-font
+  Font software licensed under the SIL Open Font License 1.1 (OFL-1.1);
+  emoji visual artwork from Twemoji (https://github.com/twitter/twemoji)
+  licensed under CC-BY-4.0. Full license text is shipped in
+  THIRD_PARTY_LICENSES/OFL-1.1-twemoji.txt.
+
 - Other direct runtime dependencies:
   Frontend: @tauri-apps/api (Apache-2.0 OR MIT), @huggingface/transformers
   (Apache-2.0; includes onnxruntime-web under MIT), React & React DOM (MIT),
   Zustand (MIT), Motion (MIT), clsx (MIT), tailwind-merge (MIT),
-  emojibase-data (MIT).
+  emojibase-data (MIT), uqr (MIT).
   Rust engine: tauri (Apache-2.0 OR MIT), tauri-plugin-updater (Apache-2.0 OR MIT),
   tokio (MIT), reqwest (MIT OR Apache-2.0), futures-util (MIT OR Apache-2.0),
   serde & serde_json (Apache-2.0 OR MIT), winreg (MIT),

@@ -64,6 +64,7 @@
     "resources": {
       "../LICENSE": "LICENSE",
       "../NOTICE": "NOTICE",
+      "../THIRD_PARTY_LICENSES/OFL-1.1-twemoji.txt": "THIRD_PARTY_LICENSES/OFL-1.1-twemoji.txt",
       "../bridge/LICENSE": "bridge/LICENSE",
       "../bridge/TaviBridge.ex5": "bridge/TaviBridge.ex5",
       "../bridge/TaviBridge.mq5": "bridge/TaviBridge.mq5"
