@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { getSymbolSpec } from '@/constants/symbols';
 import { getMarketDataset, subscribeMarketDataset } from '@/hooks/use-market-stream';
 import { tradesToCsv } from '@/lib/backtest/backtest-metrics';
@@ -14,6 +15,7 @@ import { BacktestOverviewView } from './backtest-overview-view';
 import { BacktestSettingsPanel } from './backtest-settings-panel';
 import { BacktestToolbar } from './backtest-toolbar';
 import { BacktestTradesTable } from './backtest-trades-table';
+import { computeDateCoverage, resolveEffectiveBarCount } from './backtest-view-utils';
 import type { BacktestSubTab } from './backtest-toolbar';
 
 export function StrategyTesterView() {
@@ -26,22 +28,17 @@ export function StrategyTesterView() {
   const selectScript = useScriptStore((s) => s.selectScript);
   const setScriptEnabled = useScriptStore((s) => s.setScriptEnabled);
 
-  const config = useBacktestStore((s) => s.config);
-  const dataSource = useBacktestStore((s) => s.dataSource);
-  const csvDataset = useBacktestStore((s) => s.csvDataset);
-  const selectedScriptId = useBacktestStore((s) => s.selectedScriptId);
-  const report = useBacktestStore((s) => s.report);
-  const loadingHistory = useBacktestStore((s) => s.loadingHistory);
-  const historyProgress = useBacktestStore((s) => s.historyProgress);
-  const updateConfig = useBacktestStore((s) => s.updateConfig);
-  const resetConfig = useBacktestStore((s) => s.resetConfig);
-  const setSelectedScriptId = useBacktestStore((s) => s.setSelectedScriptId);
-  const setCsvDataset = useBacktestStore((s) => s.setCsvDataset);
-  const clearCsvDataset = useBacktestStore((s) => s.clearCsvDataset);
-  const runBacktest = useBacktestStore((s) => s.runBacktest);
-  const clearReport = useBacktestStore((s) => s.clearReport);
-  const loadMoreHistory = useBacktestStore((s) => s.loadMoreHistory);
-  const requestJumpToTime = useBacktestStore((s) => s.requestJumpToTime);
+  const {
+    config, dataSource, csvDataset, selectedScriptId, report, loadingHistory, historyProgress,
+  } = useBacktestStore(useShallow((s) => ({
+    config: s.config, dataSource: s.dataSource, csvDataset: s.csvDataset,
+    selectedScriptId: s.selectedScriptId, report: s.report,
+    loadingHistory: s.loadingHistory, historyProgress: s.historyProgress,
+  })));
+  const {
+    updateConfig, resetConfig, setSelectedScriptId, setCsvDataset, clearCsvDataset,
+    runBacktest, clearReport, loadMoreHistory, loadHistoryUntilDate, requestJumpToTime,
+  } = useBacktestStore.getState();
 
   const [subTab, setSubTab] = useState<BacktestSubTab>('overview');
   const [datasetVersion, setDatasetVersion] = useState(0);
@@ -83,6 +80,34 @@ export function StrategyTesterView() {
   const spec = getSymbolSpec(symbol);
   const liveBars = getMarketDataset(symbol, timeframe).bars;
   const activeBars = dataSource === 'csv' && csvDataset ? csvDataset.bars : liveBars;
+  const loadedBars = activeBars.length;
+  const dateCoverage = useMemo(
+    () => computeDateCoverage(activeBars, config.fromDate, config.toDate),
+    [activeBars, config.fromDate, config.toDate],
+  );
+  const effectiveBars = dateCoverage.dateRangeActive
+    ? dateCoverage.matchedBars
+    : resolveEffectiveBarCount(loadedBars, config.maxBars);
+
+  const handleSelectBarWindow = (target: number | null) => {
+    if (target === null) { updateConfig({ maxBars: null }); return; }
+    const clamped = Math.max(50, Math.round(target));
+    if (clamped <= loadedBars) {
+      updateConfig({ maxBars: clamped === loadedBars ? null : clamped });
+      return;
+    }
+    if (dataSource === 'csv' || !connected) { updateConfig({ maxBars: null }); return; }
+    const capped = Math.min(20_000, clamped);
+    if (!dateCoverage.dateRangeActive) updateConfig({ maxBars: capped });
+    void loadMoreHistory(symbol, timeframe, capped).then((finalCount) => {
+      if (!dateCoverage.dateRangeActive && finalCount < capped) updateConfig({ maxBars: null });
+    });
+  };
+
+  const handleFetchToFromDate = () => {
+    if (dateCoverage.fromTime === null || dataSource === 'csv' || !connected) return;
+    void loadHistoryUntilDate(symbol, timeframe, dateCoverage.fromTime);
+  };
 
   const triggerRunFlash = (ms: number) => {
     setJustRanMs(ms);
@@ -136,37 +161,26 @@ export function StrategyTesterView() {
     void exportTextFile(csv, `tavi_backtest_${report.symbol}_${report.timeframe}.csv`, 'text/csv;charset=utf-8');
   };
 
+  const openScriptEditor = (id: string) => { selectScript(id); setScriptModalOpen(true); };
+  const isCsv = dataSource === 'csv' && csvDataset !== null;
+
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface-deep">
       <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" className="hidden" onChange={(e) => void handleCsvUpload(e)} />
 
       <BacktestToolbar
-        scripts={strategyScripts}
-        activeScript={activeScript}
-        subTab={subTab}
-        hasReport={hasReport}
-        tradeCount={report?.trades.length ?? 0}
-        barCount={activeBars.length}
-        dataSource={dataSource}
-        csvName={csvDataset?.name ?? null}
-        symbol={symbol}
-        timeframe={timeframe}
-        connected={connected}
-        loadingHistory={loadingHistory}
-        historyProgress={historyProgress}
-        canExport={Boolean(report && report.trades.length > 0)}
-        onChartVisible={Boolean(activeScript?.enabled)}
-        justRanMs={justRanMs}
-        onSelectScript={handleSelectScript}
-        onEditScript={(id) => { selectScript(id); setScriptModalOpen(true); }}
-        onSelectSubTab={setSubTab}
-        onLoadMore={() => void loadMoreHistory(symbol, timeframe, Math.min(20_000, liveBars.length + 5_000))}
-        onImportCsvClick={() => fileRef.current?.click()}
-        onClearCsv={clearCsvDataset}
-        onExportCsv={handleExportCsv}
+        scripts={strategyScripts} activeScript={activeScript} subTab={subTab} hasReport={hasReport}
+        tradeCount={report?.trades.length ?? 0} loadedBars={loadedBars} effectiveBars={effectiveBars}
+        maxBars={config.maxBars} dateCoverage={dateCoverage} dataSource={dataSource}
+        csvName={csvDataset?.name ?? null} symbol={symbol} timeframe={timeframe} connected={connected}
+        loadingHistory={loadingHistory} historyProgress={historyProgress}
+        canExport={Boolean(report && report.trades.length > 0)} onChartVisible={Boolean(activeScript?.enabled)}
+        justRanMs={justRanMs} onSelectScript={handleSelectScript} onEditScript={openScriptEditor}
+        onSelectSubTab={setSubTab} onSelectBarWindow={handleSelectBarWindow}
+        onFetchToFromDate={handleFetchToFromDate} onClearDateRange={() => updateConfig({ fromDate: '', toDate: '' })}
+        onImportCsvClick={() => fileRef.current?.click()} onClearCsv={clearCsvDataset}
+        onExportCsv={handleExportCsv} onRun={handleRun} onCloseBacktest={handleCloseBacktest}
         onToggleChartOverlay={() => activeScript && setScriptEnabled(activeScript.id, !activeScript.enabled)}
-        onRun={handleRun}
-        onCloseBacktest={handleCloseBacktest}
       />
 
       {csvErr && (
@@ -178,15 +192,30 @@ export function StrategyTesterView() {
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {subTab === 'settings' ? (
-          <BacktestSettingsPanel config={config} onChange={updateConfig} onReset={resetConfig} />
+          <BacktestSettingsPanel
+            config={config}
+            loadedBars={loadedBars}
+            dateCoverage={dateCoverage}
+            connected={connected}
+            isCsv={isCsv}
+            loadingHistory={loadingHistory}
+            onChange={updateConfig}
+            onFetchToFromDate={handleFetchToFromDate}
+            onReset={resetConfig}
+          />
         ) : !report ? (
           <BacktestIdleState
             scriptName={activeScript?.name ?? null}
+            scriptBuiltin={Boolean(activeScript?.builtin)}
             scriptEnabledOnChart={Boolean(activeScript?.enabled)}
-            barCount={activeBars.length}
-            sourceLabel={dataSource === 'csv' && csvDataset ? csvDataset.name : `${symbol} ${timeframe}`}
-            initialCapital={config.initialCapital}
+            barCount={effectiveBars}
+            loadedBarCount={loadedBars}
+            dateRangeActive={dateCoverage.dateRangeActive}
+            sourceLabel={isCsv ? csvDataset.name : `${symbol} · ${timeframe}`}
+            isCsvSource={isCsv}
+            config={config}
             onRun={handleRun}
+            onEditScript={() => { if (activeScript) openScriptEditor(activeScript.id); }}
             onHideChartVisuals={() => activeScript && setScriptEnabled(activeScript.id, false)}
             onImportCsv={() => fileRef.current?.click()}
             onOpenSettings={() => setSubTab('settings')}
@@ -194,11 +223,15 @@ export function StrategyTesterView() {
         ) : report.error ? (
           <BacktestErrorState
             message={report.error}
+            dateRangeActive={dateCoverage.dateRangeActive}
+            canFetchToDate={dateCoverage.needsEarlierHistory && connected && !isCsv}
+            onClearDateRange={() => updateConfig({ fromDate: '', toDate: '' })}
+            onFetchToFromDate={handleFetchToFromDate}
             onImportCsv={() => fileRef.current?.click()}
             onOpenScriptEditor={() => setScriptModalOpen(true)}
           />
         ) : subTab === 'overview' ? (
-          <BacktestOverviewView report={report} />
+          <BacktestOverviewView report={report} onJumpToTime={requestJumpToTime} />
         ) : (
           <BacktestTradesTable trades={report.trades} precision={spec.precision} onJumpToTime={requestJumpToTime} />
         )}

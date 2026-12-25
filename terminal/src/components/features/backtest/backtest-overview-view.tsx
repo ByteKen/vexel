@@ -5,103 +5,172 @@ import type { BacktestReport } from '@/lib/backtest/backtest.types';
 
 interface BacktestOverviewViewProps {
   report: BacktestReport;
+  onJumpToTime: (unixSec: number) => void;
 }
 
-export function BacktestOverviewView({ report }: BacktestOverviewViewProps) {
+export function BacktestOverviewView({ report, onJumpToTime }: BacktestOverviewViewProps) {
   const m = report.metrics;
   const pfLabel = m.grossLoss === 0 && m.grossProfit > 0 ? '∞' : m.profitFactor.toFixed(2);
   const payoffLabel = m.avgLoss === 0 && m.avgWin > 0 ? '∞' : `${m.payoffRatio.toFixed(2)}×`;
+  const grossTotal = m.grossProfit + Math.abs(m.grossLoss);
+  const grossWinPct = grossTotal > 0 ? Math.min(100, Math.max(0, (m.grossProfit / grossTotal) * 100)) : 50;
+  const winBarPct = m.totalTrades > 0 ? Math.min(100, Math.max(0, m.winRatePct)) : 0;
+  const longSharePct = m.totalTrades > 0 ? (m.longTrades / m.totalTrades) * 100 : 50;
+  const ddBarPct = Math.min(100, Math.max(0, m.maxDrawdownPct * 4));
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-auto p-2.5">
-      <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-8">
-        <KpiTile
-          label="Net Profit"
-          value={formatSignedMoney(m.netProfit)}
-          sub={formatSignedPct(m.netProfitPct)}
-          tone={m.netProfit >= 0 ? 'bull' : 'bear'}
-        />
-        <KpiTile
-          label="Win Rate"
-          value={`${m.winRatePct.toFixed(1)}%`}
-          sub={`${m.winningTrades}W · ${m.losingTrades}L`}
-          tone={m.winRatePct >= 50 ? 'bull' : 'neutral'}
-        />
-        <KpiTile
-          label="Profit Factor"
-          value={pfLabel}
-          sub={`Payoff ${payoffLabel}`}
-          tone={m.profitFactor >= 1.5 ? 'bull' : m.profitFactor < 1 ? 'bear' : 'neutral'}
-        />
-        <KpiTile
-          label="Max Drawdown"
-          value={`-${formatMoney(m.maxDrawdownUsd)}`}
-          sub={`-${m.maxDrawdownPct.toFixed(2)}%`}
-          tone={m.maxDrawdownPct > 10 ? 'bear' : 'neutral'}
-        />
-        <KpiTile
-          label="Trades"
-          value={`${m.totalTrades}`}
-          sub={`L:${m.longTrades} (${m.longWinRatePct.toFixed(0)}%) · S:${m.shortTrades}`}
-          tone="neutral"
-        />
-        <KpiTile
-          label="Avg Win / Loss"
-          value={formatMoney(m.avgWin)}
-          sub={`Loss -${formatMoney(m.avgLoss)}`}
-          tone="neutral"
-        />
-        <KpiTile
-          label="Expectancy"
-          value={formatSignedMoney(m.expectancyUsd)}
-          sub={m.avgRMultiple !== 0 ? `Avg ${m.avgRMultiple.toFixed(2)}R · Sh ${m.sharpeRatio.toFixed(2)}` : `Sharpe ${m.sharpeRatio.toFixed(2)}`}
-          tone={m.expectancyUsd >= 0 ? 'bull' : 'bear'}
-        />
-        <KpiTile
-          label="Costs / Streaks"
-          value={`-${formatMoney(m.totalCommission)}`}
-          sub={`+${m.maxConsecutiveWins}W / -${m.maxConsecutiveLosses}L`}
-          tone="neutral"
-        />
-      </div>
+    <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-auto bg-surface-deep/45 p-1.5 lg:flex-row lg:overflow-hidden">
+      <div className="flex w-full shrink-0 flex-col gap-1.5 lg:w-[348px] xl:w-[376px] lg:overflow-y-auto">
+        <div className="rounded-[6px] border border-line bg-surface px-2.5 py-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[9px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
+              Net Profit
+            </span>
+            <span className="font-num text-[9.5px] text-ink-muted">
+              Eq <span className="text-ink-secondary">{formatMoney(m.finalEquity)}</span>
+            </span>
+          </div>
 
-      <div className="min-h-[112px] flex-1">
-        <EquityCurveChart points={report.equityCurve} initialCapital={m.initialCapital} />
-      </div>
+          <div className="mt-0.5 flex items-baseline justify-between gap-2">
+            <span
+              className={cn(
+                'font-num text-[15px] font-semibold leading-none tracking-tight',
+                m.netProfit >= 0 ? 'text-bull-bright' : 'text-bear-bright',
+              )}
+            >
+              {formatSignedMoney(m.netProfit)}
+            </span>
+            <span
+              className={cn(
+                'rounded-[4px] border px-1.5 py-0.5 font-num text-[9.5px] font-semibold leading-none',
+                m.netProfit >= 0
+                  ? 'border-bull/35 bg-bull/12 text-bull-bright'
+                  : 'border-bear/35 bg-bear/12 text-bear-bright',
+              )}
+            >
+              {formatSignedPct(m.netProfitPct)}
+            </span>
+          </div>
 
-      {report.openPosition && (
-        <div className="flex shrink-0 items-center justify-between rounded-[4px] border border-amber-500/35 bg-amber-500/8 px-2.5 py-1 font-num text-[10px] text-amber-200">
-          <span>
-            Open at end of sample: <strong>{report.openPosition.side}</strong> {report.openPosition.lots.toFixed(2)} @ {report.openPosition.entryPrice.toFixed(2)}
-          </span>
-          <span className={report.openPosition.unrealizedPnl >= 0 ? 'text-bull-bright' : 'text-bear-bright'}>
-            Unrealized {formatSignedMoney(report.openPosition.unrealizedPnl)}
-          </span>
+          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-bear/45">
+            <div className="h-full bg-bull transition-[width]" style={{ width: `${grossWinPct}%` }} />
+          </div>
+          <div className="mt-1 flex items-center justify-between font-num text-[9px] text-ink-muted">
+            <span className="text-bull-bright/90">+{formatMoney(m.grossProfit)}</span>
+            <span>Comm -{formatMoney(m.totalCommission)}</span>
+            <span className="text-bear-bright/90">-{formatMoney(Math.abs(m.grossLoss))}</span>
+          </div>
         </div>
-      )}
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <MetricCard
+            label="Win Rate"
+            value={`${m.winRatePct.toFixed(1)}%`}
+            sub={`${m.winningTrades}W · ${m.losingTrades}L${m.breakevenTrades > 0 ? ` · ${m.breakevenTrades}BE` : ''}`}
+            tone={m.winRatePct >= 50 ? 'bull' : 'neutral'}
+            barPct={winBarPct}
+            barTone="bull"
+          />
+          <MetricCard
+            label="Profit Factor"
+            value={pfLabel}
+            sub={`Payoff ${payoffLabel} · ${formatMoney(m.avgWin)} / -${formatMoney(m.avgLoss)}`}
+            tone={m.profitFactor >= 1.5 ? 'bull' : m.profitFactor < 1 ? 'bear' : 'neutral'}
+          />
+          <MetricCard
+            label="Max Drawdown"
+            value={`-${formatMoney(m.maxDrawdownUsd)}`}
+            sub={`-${m.maxDrawdownPct.toFixed(2)}% · Sharpe ${m.sharpeRatio.toFixed(2)}`}
+            tone={m.maxDrawdownPct > 10 ? 'bear' : 'neutral'}
+            barPct={ddBarPct}
+            barTone="bear"
+          />
+          <MetricCard
+            label="Expectancy"
+            value={formatSignedMoney(m.expectancyUsd)}
+            sub={
+              m.avgRMultiple !== 0
+                ? `Avg ${m.avgRMultiple >= 0 ? '+' : ''}${m.avgRMultiple.toFixed(2)}R · +${m.maxConsecutiveWins}W/-${m.maxConsecutiveLosses}L`
+                : `Streaks +${m.maxConsecutiveWins}W / -${m.maxConsecutiveLosses}L`
+            }
+            tone={m.expectancyUsd >= 0 ? 'bull' : 'bear'}
+          />
+        </div>
+
+        <div className="rounded-[6px] border border-line bg-surface px-2.5 py-1">
+          <div className="flex items-center justify-between gap-2 font-num text-[9.5px]">
+            <span className="text-bull-bright">
+              LONG {m.longTrades} <span className="text-ink-muted">({m.longWinRatePct.toFixed(0)}%)</span>
+            </span>
+            <span className="text-[9px] font-sans uppercase tracking-[0.06em] text-ink-muted">
+              {m.totalTrades} trades
+            </span>
+            <span className="text-bear-bright">
+              <span className="text-ink-muted">({m.shortWinRatePct.toFixed(0)}%)</span> SHORT {m.shortTrades}
+            </span>
+          </div>
+          <div className="mt-1 flex h-[3px] w-full overflow-hidden rounded-full bg-surface-deep">
+            <div className="h-full bg-bull/75" style={{ width: `${longSharePct}%` }} />
+            <div className="h-full bg-bear/75" style={{ width: `${100 - longSharePct}%` }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="min-h-[168px] min-w-0 flex-1">
+        <EquityCurveChart
+          points={report.equityCurve}
+          initialCapital={m.initialCapital}
+          evaluatedBars={report.evaluatedBars}
+          tradeCount={m.totalTrades}
+          openPosition={report.openPosition}
+          onJumpToTime={onJumpToTime}
+        />
+      </div>
     </div>
   );
 }
 
-function KpiTile({
-  label, value, sub, tone,
+function MetricCard({
+  label,
+  value,
+  sub,
+  tone,
+  barPct,
+  barTone,
 }: {
-  label: string; value: string; sub: string; tone: 'bull' | 'bear' | 'neutral';
+  label: string;
+  value: string;
+  sub: string;
+  tone: 'bull' | 'bear' | 'neutral';
+  barPct?: number;
+  barTone?: 'bull' | 'bear';
 }) {
   return (
-    <div className="flex flex-col justify-between rounded-[4px] border border-line-muted bg-surface-deep px-2 py-1.5">
-      <span className="font-sans text-[9px] font-semibold uppercase tracking-[0.06em] text-ink-muted truncate">
-        {label}
-      </span>
+    <div className="flex flex-col justify-between rounded-[6px] border border-line bg-surface px-2.5 py-1.5">
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="text-[9px] font-semibold uppercase tracking-[0.07em] text-ink-muted truncate">
+          {label}
+        </span>
+        {barPct !== undefined && (
+          <div className="h-[3px] w-8 shrink-0 overflow-hidden rounded-full bg-surface-deep">
+            <div
+              className={cn('h-full transition-[width]', barTone === 'bear' ? 'bg-bear/80' : 'bg-bull/85')}
+              style={{ width: `${barPct}%` }}
+            />
+          </div>
+        )}
+      </div>
       <span
         className={cn(
-          'mt-0.5 font-num text-[12px] font-semibold truncate',
+          'mt-0.5 font-num text-[12.5px] font-semibold leading-none truncate',
           tone === 'bull' ? 'text-bull-bright' : tone === 'bear' ? 'text-bear-bright' : 'text-ink',
         )}
       >
         {value}
       </span>
-      <span className="font-num text-[9px] text-ink-muted truncate">{sub}</span>
+      <span className="mt-0.5 font-num text-[9px] text-ink-muted truncate" title={sub}>
+        {sub}
+      </span>
     </div>
   );
 }

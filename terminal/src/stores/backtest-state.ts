@@ -27,6 +27,9 @@ function loadConfig(): BacktestConfig {
       slippagePips: typeof parsed.slippagePips === 'number' && parsed.slippagePips >= 0 ? parsed.slippagePips : DEFAULT_BACKTEST_CONFIG.slippagePips,
       fromDate: typeof parsed.fromDate === 'string' ? parsed.fromDate : '',
       toDate: typeof parsed.toDate === 'string' ? parsed.toDate : '',
+      maxBars: typeof parsed.maxBars === 'number' && Number.isFinite(parsed.maxBars) && parsed.maxBars >= 50
+        ? Math.round(parsed.maxBars)
+        : null,
     };
   } catch {
     return { ...DEFAULT_BACKTEST_CONFIG };
@@ -67,6 +70,7 @@ interface BacktestStore {
   }) => BacktestReport;
   clearReport: () => void;
   loadMoreHistory: (symbol: SymbolCode, timeframe: Timeframe, targetBars: number) => Promise<number>;
+  loadHistoryUntilDate: (symbol: SymbolCode, timeframe: Timeframe, targetUnixSec: number) => Promise<number>;
   requestJumpToTime: (unixSec: number) => void;
 }
 
@@ -137,6 +141,28 @@ export const useBacktestStore = create<BacktestStore>((set, get) => ({
         const curLen = getMarketDataset(symbol, timeframe).bars.length;
         if (curLen >= cap) break;
         set({ historyProgress: `Loaded ${curLen.toLocaleString()} / ${cap.toLocaleString()} bars…` });
+        const added = await loadMoreMarketHistory(symbol, timeframe, 1500);
+        if (added <= 0) break;
+      }
+      return getMarketDataset(symbol, timeframe).bars.length;
+    } finally {
+      set({ loadingHistory: false, historyProgress: null });
+    }
+  },
+
+  loadHistoryUntilDate: async (symbol, timeframe, targetUnixSec) => {
+    if (get().loadingHistory) return getMarketDataset(symbol, timeframe).bars.length;
+    set({ loadingHistory: true, historyProgress: 'Fetching history to From Date…' });
+    try {
+      for (let page = 0; page < 14; page += 1) {
+        const bars = getMarketDataset(symbol, timeframe).bars;
+        if (bars.length >= MAX_CACHED_BARS) break;
+        const warmupIdx = Math.min(200, Math.max(0, bars.length - 1));
+        if (bars.length > 0 && bars[warmupIdx].time <= targetUnixSec) break;
+        const earliestLabel = bars.length > 0
+          ? new Date(bars[0].time * 1000).toISOString().slice(0, 10)
+          : '';
+        set({ historyProgress: earliestLabel ? `${bars.length.toLocaleString()} bars (to ${earliestLabel})…` : 'Loading…' });
         const added = await loadMoreMarketHistory(symbol, timeframe, 1500);
         if (added <= 0) break;
       }

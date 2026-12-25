@@ -30,10 +30,14 @@ function parseIsoBoundary(dateStr: string, endOfDay: boolean): number | null {
 }
 
 export function runStrategyBacktest(params: RunStrategyBacktestParams): BacktestReport {
-  const { scriptId, scriptName, code, inputOverrides, bars, symbol, timeframe, spec, dataSourceLabel, config } = params;
-  const mintick = Number((1 / Math.pow(10, spec.precision)).toFixed(spec.precision));
+  const { scriptId, scriptName, code, inputOverrides, bars: rawBars, symbol, timeframe, spec, dataSourceLabel, config } = params;
   const fromTime = parseIsoBoundary(config.fromDate, false);
   const toTime = parseIsoBoundary(config.toDate, true);
+  const hasDateRange = fromTime !== null || toTime !== null;
+  const bars = !hasDateRange && config.maxBars !== null && config.maxBars > 0 && rawBars.length > config.maxBars
+    ? rawBars.slice(-config.maxBars)
+    : rawBars;
+  const mintick = Number((1 / Math.pow(10, spec.precision)).toFixed(spec.precision));
   const pnlPerPriceUnit = config.sizingMode === 'lots' && spec.pipSize > 0
     ? spec.pipValuePerLot / spec.pipSize
     : 1;
@@ -57,6 +61,37 @@ export function runStrategyBacktest(params: RunStrategyBacktestParams): Backtest
       config, metrics: emptyMetrics, trades: [], equityCurve: [], openPosition: null,
       durationMs: 0, error: 'Load MT5 history or import a CSV file with at least 2 bars to backtest.',
     };
+  }
+
+  if (fromTime !== null && toTime !== null && fromTime > toTime) {
+    return {
+      scriptId, scriptName, symbol, timeframe, dataSourceLabel,
+      totalBars: bars.length, evaluatedBars: 0, fromTime: bars[0].time, toTime: bars[bars.length - 1].time,
+      config, metrics: emptyMetrics, trades: [], equityCurve: [], openPosition: null,
+      durationMs: 0, error: 'Invalid date window: From Date cannot be later than To Date.',
+    };
+  }
+
+  if (hasDateRange) {
+    let matched = 0;
+    for (const b of bars) {
+      if (fromTime !== null && b.time < fromTime) continue;
+      if (toTime !== null && b.time > toTime) continue;
+      matched += 1;
+    }
+    if (matched < 2) {
+      const startIso = new Date(bars[0].time * 1000).toISOString().slice(0, 10);
+      const endIso = new Date(bars[bars.length - 1].time * 1000).toISOString().slice(0, 10);
+      const msg = toTime !== null && toTime < bars[0].time
+        ? `No loaded candles in selected dates (loaded range: ${startIso} to ${endIso}). Click Fetch to Date or adjust Settings.`
+        : `No candles found in selected date window (loaded range: ${startIso} to ${endIso}). Adjust or clear dates in Settings.`;
+      return {
+        scriptId, scriptName, symbol, timeframe, dataSourceLabel,
+        totalBars: bars.length, evaluatedBars: matched, fromTime: bars[0].time, toTime: bars[bars.length - 1].time,
+        config, metrics: emptyMetrics, trades: [], equityCurve: [], openPosition: null,
+        durationMs: 0, error: msg,
+      };
+    }
   }
 
   const res = evaluateScript(code, bars, { symbol, timeframe, mintick, inputOverrides, strategyCosts });

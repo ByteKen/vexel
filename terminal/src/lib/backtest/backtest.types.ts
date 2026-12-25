@@ -14,6 +14,7 @@ export interface BacktestConfig {
   slippagePips: number;
   fromDate: string;
   toDate: string;
+  maxBars: number | null;
 }
 
 export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
@@ -25,6 +26,7 @@ export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
   slippagePips: 0.2,
   fromDate: '',
   toDate: '',
+  maxBars: null,
 };
 
 export interface SimulatedTrade {
