@@ -14,6 +14,7 @@ import { ConnectMt5Modal } from '@/components/features/terminal/connect-mt5-moda
 import { IndicatorsModal } from '@/components/features/terminal/indicators-modal';
 import { TerminalScreen } from '@/components/features/terminal/terminal-screen';
 import { UpdateChangelogModal } from '@/components/features/terminal/update-changelog-modal';
+import { EditableContextMenu } from '@/components/shared/editable-context-menu';
 import { useAgentBridge } from '@/hooks/use-agent-bridge';
 import { useAlertEngine } from '@/hooks/use-alert-engine';
 import { useChatWatchEngine } from '@/hooks/use-chat-watch-engine';
@@ -33,6 +34,7 @@ import { workspaceStorage } from '@/lib/persistence/workspace-storage';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useUpdateStore } from '@/stores/update-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import type { EditableContextMenuState, EditableElement } from '@/components/shared/editable-context-menu';
 
 const NON_TEXT_INPUT_TYPES = new Set([
   'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
@@ -42,6 +44,7 @@ export function RootLayout() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const [scaleToast, setScaleToast] = useState<string | null>(null);
+  const [editableMenu, setEditableMenu] = useState<EditableContextMenuState | null>(null);
 
   useMarketStream(symbol, timeframe);
   useAgentBridge(symbol, timeframe);
@@ -69,9 +72,10 @@ export function RootLayout() {
       }
     };
     const onContextMenu = (e: MouseEvent) => {
-      if (!e.defaultPrevented && !isEditableContextTarget(e.target)) {
-        e.preventDefault();
-      }
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      const editable = resolveEditableContextTarget(e.target);
+      setEditableMenu(editable ? { x: e.clientX, y: e.clientY, target: editable } : null);
     };
     window.addEventListener('keydown', onZoomKey);
     window.addEventListener('contextmenu', onContextMenu);
@@ -142,6 +146,15 @@ export function RootLayout() {
         <BootSplashOverlay />
 
         <AnimatePresence>
+          {editableMenu && (
+            <EditableContextMenu
+              menu={editableMenu}
+              onClose={() => setEditableMenu(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
           {scaleToast && (
             <motion.div
               initial={{ opacity: 0, y: 6 }}
@@ -159,11 +172,12 @@ export function RootLayout() {
   );
 }
 
-function isEditableContextTarget(target: EventTarget | null): boolean {
+function resolveEditableContextTarget(target: EventTarget | null): EditableElement | null {
   const el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
-  const editable = el?.closest('textarea, input, [contenteditable]');
-  if (!editable) return false;
-  if (editable instanceof HTMLTextAreaElement) return !editable.disabled;
-  if (editable instanceof HTMLInputElement) return !editable.disabled && !NON_TEXT_INPUT_TYPES.has(editable.type);
-  return editable instanceof HTMLElement && editable.isContentEditable;
+  const editable = el?.closest('textarea, input');
+  if (editable instanceof HTMLTextAreaElement && !editable.disabled) return editable;
+  if (editable instanceof HTMLInputElement && !editable.disabled && !NON_TEXT_INPUT_TYPES.has(editable.type)) {
+    return editable;
+  }
+  return null;
 }

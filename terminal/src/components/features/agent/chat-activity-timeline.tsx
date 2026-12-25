@@ -120,7 +120,7 @@ export function ChatActivityTimeline({
                 transition={spring}
                 className="overflow-hidden pt-1.5"
               >
-                <div className="space-y-1.5 rounded-[12px] border border-white/[0.09] bg-surface-deep px-3 py-2.5">
+                <div className="space-y-1.5 rounded-[10px] border border-line bg-surface-deep px-3 py-2.5">
                   {steps.map((step) => {
                     const dur = formatStepDuration(step.durationMs);
                     return (
@@ -133,7 +133,7 @@ export function ChatActivityTimeline({
                         ) : step.status === 'pending' ? (
                           <Circle className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                         ) : (
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6e8f80]" />
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ink-secondary/80" />
                         )}
                         <span
                           className={cn(

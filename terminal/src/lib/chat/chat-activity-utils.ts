@@ -98,6 +98,14 @@ function formatToolStepLabel(tool: ChatToolTrace): string {
       return running ? `Computing ${sum ? `${sum} ` : ''}volume profile` : `Computed ${sum ? `${sum} ` : ''}volume profile`;
     case 'get_session_window_stats':
       return running ? `Checking ${sum ? `${sum} ` : ''}window stats` : `Checked ${sum ? `${sum} ` : ''}window stats`;
+    case 'get_trade_history_analytics':
+      return running ? `Auditing ${sum ? `${sum} ` : ''}trade history` : `Audited ${sum ? `${sum} ` : ''}trade history`;
+    case 'validate_pine_script':
+      return running ? `Validating Pine script${sum ? ` (${sum})` : ''}` : `Validated Pine script${sum ? ` (${sum})` : ''}`;
+    case 'get_multi_symbol_context':
+      return running ? `Checking SMT & correlation${sum ? ` (${sum})` : ''}` : `Checked SMT & correlation${sum ? ` (${sum})` : ''}`;
+    case 'get_economic_calendar':
+      return running ? `Checking economic calendar${sum ? ` (${sum})` : ''}` : `Checked economic calendar${sum ? ` (${sum})` : ''}`;
     case 'draw_chart_plan':
       return running ? `Drawing ${sum || 'plan'} on chart` : `Drew ${sum || 'plan'} on chart`;
     case 'propose_ghost_setup':

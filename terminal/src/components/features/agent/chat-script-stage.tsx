@@ -32,7 +32,7 @@ function highlightCodeLine(line: string, lineKey: string) {
       return <span key={`${lineKey}-${idx}`} className="text-amber-200">{part}</span>;
     }
     if (/^\d+(?:\.\d+)?$/.test(part)) return <span key={`${lineKey}-${idx}`} className="text-emerald-300">{part}</span>;
-    if (CODE_KEYWORDS.has(part)) return <span key={`${lineKey}-${idx}`} className="text-sky-300">{part}</span>;
+    if (CODE_KEYWORDS.has(part)) return <span key={`${lineKey}-${idx}`} className="font-medium text-white">{part}</span>;
     return <span key={`${lineKey}-${idx}`}>{part}</span>;
   });
 }
@@ -172,13 +172,13 @@ export function ChatScriptStreamStage({
                 isLast ? 'bg-white/[0.055] text-ink' : 'text-ink-secondary',
               )}
             >
-              <span className={cn('w-[24px] shrink-0 select-none text-right text-[10px]', isLast ? 'text-[#d8e6f8]' : 'text-ink-muted')}>
+              <span className={cn('w-[24px] shrink-0 select-none text-right text-[10px]', isLast ? 'text-ink' : 'text-ink-muted')}>
                 {lineNum}
               </span>
               <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-pre">
                 {highlightCodeLine(line || ' ', `l-${lineNum}`)}
                 {isLast && (
-                  <span className="chat-caret-blink ml-0.5 inline-block h-[11px] w-[1.5px] translate-y-[1.5px] bg-sky-300/95 align-baseline" />
+                  <span className="chat-caret-blink ml-0.5 inline-block h-[11px] w-[1.5px] translate-y-[1.5px] bg-white/85 align-baseline" />
                 )}
               </span>
             </div>

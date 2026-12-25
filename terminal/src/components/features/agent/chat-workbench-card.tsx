@@ -30,11 +30,11 @@ const ACTIVE_PILL_SPRING = { type: 'spring' as const, stiffness: 420, damping: 3
 const STEP_EASE = { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
 function StepIcon({ status, reducedMotion }: { status: ChatActivityStep['status']; reducedMotion: boolean }) {
-  if (status === 'running') return <Loader2 className={cn('h-3.5 w-3.5 shrink-0 text-sky-300', !reducedMotion && 'animate-spin')} />;
+  if (status === 'running') return <Loader2 className={cn('h-3.5 w-3.5 shrink-0 text-ink', !reducedMotion && 'animate-spin')} />;
   if (status === 'error') return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-bear-bright" />;
   if (status === 'skipped') return <MinusCircle className="h-3.5 w-3.5 shrink-0 text-ink-muted" />;
   if (status === 'pending') return <Circle className="h-3.5 w-3.5 shrink-0 text-ink-muted" />;
-  return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6e8f80]" />;
+  return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ink-secondary/80" />;
 }
 
 function sliceActiveWindow(steps: ChatActivityStep[], maxCount = 5): ChatActivityStep[] {
@@ -109,8 +109,8 @@ export function ChatWorkbenchCard({
   const pillLayoutId = reducedMotion ? undefined : `wb-active-${message.id}`;
 
   return (
-    <div className="w-full overflow-hidden rounded-[12px] border border-white/[0.11] bg-surface-deep shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-      <div className="relative flex h-[34px] items-center justify-between gap-2 border-b border-white/[0.06] bg-elevated px-3">
+    <div className="w-full overflow-hidden rounded-[10px] border border-line bg-surface-deep shadow-[0_8px_24px_rgba(0,0,0,0.42)]">
+      <div className="relative flex h-[32px] items-center justify-between gap-2 border-b border-line-muted bg-elevated px-3">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${isCodeMode ? 'code' : headerLeaf}-${headerRoot}`}
@@ -133,7 +133,7 @@ export function ChatWorkbenchCard({
             !reducedMotion && <div className="chat-progress-indeterminate h-full w-2/5 rounded-full" />
           ) : (
             <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-sky-400/50 via-sky-300/80 to-sky-200/90"
+              className="h-full rounded-full bg-gradient-to-r from-white/25 via-white/60 to-white/95"
               initial={false}
               animate={{ width: `${progressPct}%` }}
               transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 28 }}
@@ -170,7 +170,7 @@ export function ChatWorkbenchCard({
                     transition={ACTIVE_PILL_SPRING}
                     className="pointer-events-none absolute inset-0 rounded-[7px] bg-white/[0.045] ring-1 ring-inset ring-white/[0.08]"
                   />
-                  <Loader2 className={cn('relative z-10 h-3.5 w-3.5 shrink-0 text-sky-300', !reducedMotion && 'animate-spin')} />
+                  <Loader2 className={cn('relative z-10 h-3.5 w-3.5 shrink-0 text-ink', !reducedMotion && 'animate-spin')} />
                   <span className="relative z-10 truncate font-medium">{initialLabel}</span>
                 </div>
                 {!thoughtActive && (
@@ -229,7 +229,7 @@ export function ChatWorkbenchCard({
         </div>
       )}
 
-      <div className="flex h-[34px] items-center justify-between gap-2 border-t border-white/[0.06] bg-elevated px-3 text-[11.5px]">
+      <div className="flex h-[32px] items-center justify-between gap-2 border-t border-line-muted bg-elevated px-3 text-[11px]">
         <div className="flex min-w-0 items-center gap-2">
           <span className="chat-status-orb" aria-hidden="true" />
           <span className="chat-shimmer-text truncate font-medium">

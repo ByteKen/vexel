@@ -23,7 +23,6 @@ export function RailIconBtn({
       onClick={onClick}
       aria-label={label}
       aria-pressed={active}
-      title={shortcut ? `${label} (${shortcut})` : label}
       className={cn(
         'group/btn relative flex h-[36px] w-[36px] items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
         active ? 'bg-active text-accent-bright' : 'text-ink-secondary hover:bg-hover hover:text-ink',
@@ -65,7 +64,6 @@ export function RailToolSlot({
       <button
         type="button"
         onClick={(e) => onPrimaryClick(e.currentTarget)}
-        title={shortcut ? `${label} (${shortcut})` : label}
         aria-label={label}
         aria-pressed={active}
         className={cn(

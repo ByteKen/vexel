@@ -74,7 +74,7 @@ export function ChatThoughtStrip({ messageId, reducedMotion, onModeChange }: Cha
           animate={{ opacity: 1, height: 'auto' }}
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
           transition={reducedMotion ? { duration: 0.08 } : STRIP_EASE}
-          className="overflow-hidden border-t border-white/[0.06] bg-elevated/85"
+          className="overflow-hidden border-t border-line-muted bg-surface/55"
         >
           <div className="px-3 py-2">
             <div className="mb-1 flex items-center gap-1.5">
@@ -82,8 +82,8 @@ export function ChatThoughtStrip({ messageId, reducedMotion, onModeChange }: Cha
                 aria-hidden="true"
                 className={
                   reducedMotion
-                    ? 'h-1.5 w-1.5 rounded-full bg-sky-300/80'
-                    : 'h-1.5 w-1.5 rounded-full bg-sky-300/90 animate-heartbeat'
+                    ? 'h-1.5 w-1.5 rounded-full bg-white/70'
+                    : 'h-1.5 w-1.5 rounded-full bg-white/80 animate-heartbeat'
                 }
               />
               <span className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-muted">
@@ -93,7 +93,7 @@ export function ChatThoughtStrip({ messageId, reducedMotion, onModeChange }: Cha
             <div ref={scrollRef} className="chat-mask-top max-h-[44px] overflow-hidden">
               <p className="whitespace-pre-wrap break-words pt-0.5 pb-0.5 text-[11.5px] leading-[1.46] text-ink-secondary">
                 {displayText}
-                <span className="chat-caret-blink ml-0.5 inline-block h-[10px] w-[1.5px] translate-y-[1px] bg-sky-300/85 align-baseline" />
+                <span className="chat-caret-blink ml-0.5 inline-block h-[10px] w-[1.5px] translate-y-[1px] bg-white/80 align-baseline" />
               </p>
             </div>
           </div>

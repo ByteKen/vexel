@@ -155,7 +155,6 @@ export function DrawingRailView() {
           type="button"
           onClick={() => clearSymbol(symbol)}
           aria-label={`Remove unlocked ${symbol} drawings`}
-          title={`Remove unlocked ${symbol} drawings`}
           className="group/btn relative flex h-[34px] w-[36px] items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-bear/14 hover:text-bear-bright focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer"
         >
           <Trash2 className="h-[16px] w-[16px]" />
@@ -169,7 +168,6 @@ export function DrawingRailView() {
           onClick={toggleFavoritesBar}
           aria-label={showFavoritesBar ? 'Hide favorite bar' : 'Show favorite bar'}
           aria-pressed={showFavoritesBar}
-          title={showFavoritesBar ? 'Hide favorite bar (Hold Q for radial menu)' : 'Show favorite bar (Hold Q for radial menu)'}
           className={cn(
             'group/btn relative flex h-[34px] w-[36px] items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
             showFavoritesBar

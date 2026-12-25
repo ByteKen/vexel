@@ -162,7 +162,6 @@ function RightRailButton({ label, shortcut, active, badge, dot, onClick, childre
       onClick={onClick}
       aria-label={label}
       aria-pressed={active}
-      title={shortcut ? `${label} (${shortcut})` : label}
       className={cn(
         'group/btn relative flex h-[36px] w-[36px] items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
         active

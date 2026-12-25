@@ -195,7 +195,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
         )}
 
         {isRevealing && blocks.length > 0 && (
-          <span className="chat-caret-blink ml-0.5 inline-block h-[13px] w-[2px] translate-y-[2px] rounded-full bg-sky-300/90 align-baseline" />
+          <span className="chat-caret-blink ml-0.5 inline-block h-[13px] w-[2px] translate-y-[2px] rounded-full bg-white/80 align-baseline" />
         )}
 
         {message.error && (
