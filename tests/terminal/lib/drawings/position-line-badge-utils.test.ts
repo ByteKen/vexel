@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { shouldPositionHitPreemptDrawing } from '@/components/features/chart/position-bar-state';
 import { getSymbolSpec } from '@/constants/symbols';
 import {
   buildPositionBadgeInputs,
@@ -88,5 +89,28 @@ describe('position-line-badge-utils', () => {
     expect(list).toHaveLength(2);
     expect(list[0]).toMatchObject({ id: 'p1', selected: true, hovered: false, sl: 3622.0, slStaged: true, tpStaged: false });
     expect(list[1]).toMatchObject({ id: 'p2', selected: false, hovered: true, sl: p2.sl, slStaged: false });
+  });
+
+  it('lets drawings win over passive entry lines while preserving direct pill and SL/TP drag priority', () => {
+    const entryHit = { kind: 'entry' as const, positionId: 'pos-1' };
+    const slDragHit = {
+      kind: 'drag' as const,
+      drag: { positionId: 'pos-1', field: 'sl' as const, price: 3624.67, y: 200, entry: 3630.92, lots: 0.47, side: 'LONG' as const, isDraft: true },
+    };
+    const entryBadge = { positionId: 'pos-1', kind: 'entry' as const, x: 500, y: 140, w: 120, h: 22 };
+
+    // Drawing handle or body on the same Y as the entry line beats the passive entry line.
+    expect(shouldPositionHitPreemptDrawing(null, entryHit, { drawingId: 'd1', handle: 'p2' }, null)).toBe(false);
+    expect(shouldPositionHitPreemptDrawing(null, entryHit, { drawingId: 'd1', handle: 'body' }, null)).toBe(false);
+
+    // Clicking empty space on the entry line (no drawing) or directly on the BUY/SL/TP pill wins.
+    expect(shouldPositionHitPreemptDrawing(null, entryHit, null, null)).toBe(true);
+    expect(shouldPositionHitPreemptDrawing(entryBadge, entryHit, { drawingId: 'd1', handle: 'p2' }, 'd1')).toBe(true);
+
+    // Selected position SL/TP drag beats an unselected drawing body (e.g. background OB),
+    // but yields to drawing handles or the currently selected drawing.
+    expect(shouldPositionHitPreemptDrawing(null, slDragHit, { drawingId: 'd1', handle: 'body' }, null)).toBe(true);
+    expect(shouldPositionHitPreemptDrawing(null, slDragHit, { drawingId: 'd1', handle: 'p2' }, null)).toBe(false);
+    expect(shouldPositionHitPreemptDrawing(null, slDragHit, { drawingId: 'd1', handle: 'body' }, 'd1')).toBe(false);
   });
 });

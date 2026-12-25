@@ -111,6 +111,25 @@ export type PositionPointerHit =
   | { kind: 'drag'; drag: ActiveSlTpDrag }
   | { kind: 'entry'; positionId: string };
 
+/**
+ * Decides whether a position pointer hit should take priority over a drawing under the cursor:
+ * direct pill clicks always win; otherwise drawings beat passive entry lines, and drawing handles
+ * or the currently selected drawing beat even an active SL/TP drag line.
+ */
+export function shouldPositionHitPreemptDrawing(
+  badgeHit: PositionBadgeHitBox | null,
+  posHit: PositionPointerHit | null,
+  drawingHit: { drawingId: string; handle: string } | null,
+  selectedDrawingId: string | null,
+): boolean {
+  if (!posHit) return false;
+  if (!drawingHit || badgeHit !== null) return true;
+  if (posHit.kind === 'drag') {
+    return drawingHit.drawingId !== selectedDrawingId && drawingHit.handle === 'body';
+  }
+  return false;
+}
+
 /** Unified hit-test across inline position capsules and horizontal entry/SL/TP lines. */
 export function resolvePositionPointerHit(
   positions: readonly Position[],

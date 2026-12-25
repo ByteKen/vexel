@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { getMarketDataset } from '@/hooks/use-market-stream';
 import { hitTestDrawing, snapPriceToOhlc } from '@/lib/drawings/drawing-geometry-utils';
-import { isEditableLabelKind } from '@/lib/drawings/drawing-label-utils';
-import { isDrawingVisibleOnTimeframe, isFibOrGannKind } from '@/lib/drawings/fib-presets';
+import { isDrawingVisibleOnTimeframe } from '@/lib/drawings/fib-presets';
 import { isMultiPointTool, isPolyClickTool } from '@/lib/drawings/shape-geometry-utils';
+import { isInlineTextKind } from '@/lib/drawings/text-geometry-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
 import { isSecondaryClick } from '@/lib/platform';
 import { useAgentStore } from '@/stores/agent-state';
@@ -14,7 +14,7 @@ import { useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { computeDrawingMovePatch, createDraftItem, cursorForHandle, isFreehandTool, isSingleClickTool } from './drawing-drag-utils';
 import { advanceMultiPointDraft, finalizeCreatedDrawing, finalizePolyDraft, updateDraftWithPoint } from './multi-point-draft-utils';
-import { resolvePositionPointerHit, usePositionBarStore } from './position-bar-state';
+import { resolvePositionPointerHit, shouldPositionHitPreemptDrawing, usePositionBarStore } from './position-bar-state';
 import { nearestBarAtX, pointToScreen, projectDrawing, screenToPoint, shiftTimeByLogicalDelta } from './primitives/chart-coord-utils';
 import { resolveDrawingRevealProgress } from './primitives/drawing-reveal-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
@@ -74,10 +74,8 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       const raw = screenToPoint(ctx, x, y);
       if (!raw) return null;
       if (!disableSnap && useWorkspaceStore.getState().magnetSnap !== shiftKey) {
-        const snap = snapPriceToOhlc(raw.price, y, nearestBarAtX(ctx, x), (p) => {
-          const c = series.priceToCoordinate(p);
-          return c !== null ? Number(c) : null;
-        });
+        const priceToY = (p: number) => { const c = series.priceToCoordinate(p); return c !== null ? Number(c) : null; };
+        const snap = snapPriceToOhlc(raw.price, y, nearestBarAtX(ctx, x), priceToY);
         if (snap.snapped && snap.anchorType) {
           const sp = pointToScreen(ctx, { time: raw.time, price: snap.price });
           primitive.updateState({ snapHint: sp ? { point: sp, label: snap.anchorType } : null });
@@ -124,14 +122,14 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
         return;
       }
 
-      const activeKind: DrawingKind | null = e.shiftKey && ws.activeTool === 'crosshair'
-        ? 'measure' : ws.activeTool === 'crosshair' ? null : ws.activeTool;
+      const activeKind: DrawingKind | null = e.shiftKey && ws.activeTool === 'crosshair' ? 'measure' : ws.activeTool === 'crosshair' ? null : ws.activeTool;
 
       if (activeKind) {
         useAgentStore.getState().finishReveal();
         const pt = resolvePoint(x, y, e.shiftKey && ws.activeTool !== 'crosshair');
         if (!pt) return;
-        const draft = createDraftItem(activeKind, ws.symbol, ws.timeframe, pt, spec, ctx.stepSec);
+        const pRange = chart.priceScale('right').getVisibleRange(); const lRange = chart.timeScale().getVisibleLogicalRange();
+        const draft = createDraftItem(activeKind, ws.symbol, ws.timeframe, pt, spec, ctx.stepSec, { priceSpan: pRange ? Math.abs(pRange.to - pRange.from) : undefined, visibleBars: lRange ? Math.abs(lRange.to - lRange.from) : undefined });
         if (isSingleClickTool(activeKind)) { ds.addDrawing(draft); if (activeKind === 'text') ds.startEditingText(draft.id); primitive.updateState({ snapHint: null }); maybeResetTool(activeKind); return; }
         const clickMode = isMultiPointTool(activeKind);
         sessionRef.current = { type: 'create', draft, downX: x, downY: y, clickMode };
@@ -139,20 +137,19 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
         return;
       }
 
-      const posBar = usePositionBarStore.getState();
-      const posHit = resolvePositionPointerHit(getLivePositions(), ws.symbol, series, y, primitive.hitTestPositionBadge(x, y), posBar);
-      if (posHit?.kind === 'drag') { sessionRef.current = { type: 'position', drag: posHit.drag }; setSlTpDrag(posHit.drag); setCursorStyle('ns-resize'); lockChart(true); return; }
-      if (posHit?.kind === 'entry') { ds.selectDrawing(null); posBar.select(posHit.positionId); return; }
-
+      const posBar = usePositionBarStore.getState(); const badgeHit = primitive.hitTestPositionBadge(x, y);
+      const posHit = resolvePositionPointerHit(getLivePositions(), ws.symbol, series, y, badgeHit, posBar);
       const found = ws.drawingsVisible ? findTopHit(ctx, x, y, width, height, ws.symbol) : null;
+      if (posHit && shouldPositionHitPreemptDrawing(badgeHit, posHit, found?.hit ?? null, ds.selectedId)) {
+        if (posHit.kind === 'drag') { sessionRef.current = { type: 'position', drag: posHit.drag }; setSlTpDrag(posHit.drag); setCursorStyle('ns-resize'); lockChart(true); return; }
+        ds.selectDrawing(null); posBar.select(posHit.positionId); return;
+      }
       if (found) {
-        useAgentStore.getState().finishReveal();
-        posBar.clear(); ds.selectDrawing(found.item.id);
+        useAgentStore.getState().finishReveal(); posBar.clear(); ds.selectDrawing(found.item.id);
         if (!ws.drawingsLocked && !found.item.locked) {
           const origin = screenToPoint(ctx, x, y);
           if (origin) {
-            const rawLog = chart.timeScale().coordinateToLogical(x);
-            ds.snapshotForUndo();
+            const rawLog = chart.timeScale().coordinateToLogical(x); ds.snapshotForUndo();
             sessionRef.current = { type: 'drawing', id: found.item.id, handle: found.hit.handle, origin, originLogical: rawLog !== null ? Number(rawLog) : null, snapshot: found.item };
             setCursorStyle(cursorForHandle(found.hit.handle, true, found.item.kind)); lockChart(true);
           }
@@ -187,24 +184,25 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
         if (pt) {
           const ctx = getCoordCtx(); const curLog = chart.timeScale().coordinateToLogical(x);
           const shiftT = sess.originLogical !== null && curLog !== null ? (t: number) => shiftTimeByLogicalDelta(ctx.bars, ctx.stepSec, t, Number(curLog) - sess.originLogical!) : undefined;
-          useDrawingStore.getState().updateDrawing(sess.snapshot.id, computeDrawingMovePatch(sess.snapshot, sess.handle, sess.origin, pt, spec.precision, emojiResize ? { center: pointToScreen(ctx, sess.snapshot.p1), cursor: { x, y } } : undefined, shiftT));
+          useDrawingStore.getState().updateDrawing(sess.snapshot.id, computeDrawingMovePatch(sess.snapshot, sess.handle, sess.origin, pt, spec.precision, emojiResize ? { center: pointToScreen(ctx, sess.snapshot.p1), cursor: { x, y }, snapDeg: e.shiftKey ? 15 : 0 } : undefined, shiftT));
         }
         return;
       }
 
       const inPane = x >= 0 && y >= 0 && x <= width && y <= height;
       const onAxis = x > width && y >= 0 && y <= height;
-      const ws = useWorkspaceStore.getState();
-      const posBar = usePositionBarStore.getState();
+      const ws = useWorkspaceStore.getState(); const posBar = usePositionBarStore.getState();
       if (ws.activeTool !== 'crosshair') { posBar.setHovered(null); if (inPane) resolvePoint(x, y, e.shiftKey); else primitive.updateState({ snapHint: null }); setCursorStyle(onAxis ? 'ns-resize' : 'crosshair'); return; }
-      const posHover = inPane ? resolvePositionPointerHit(getLivePositions(), ws.symbol, series, y, primitive.hitTestPositionBadge(x, y), posBar) : null;
-      if (posHover) { posBar.setHovered(posHover.kind === 'drag' ? posHover.drag.positionId : posHover.positionId); setCursorStyle(posHover.kind === 'drag' ? 'ns-resize' : 'pointer'); primitive.updateState({ hoveredId: null, snapHint: null }); return; }
+      const hoverBadge = inPane ? primitive.hitTestPositionBadge(x, y) : null;
+      const posHover = inPane ? resolvePositionPointerHit(getLivePositions(), ws.symbol, series, y, hoverBadge, posBar) : null;
+      const found = inPane && ws.drawingsVisible ? findTopHit(getCoordCtx(), x, y, width, height, ws.symbol) : null;
+      if (posHover && shouldPositionHitPreemptDrawing(hoverBadge, posHover, found?.hit ?? null, useDrawingStore.getState().selectedId)) {
+        posBar.setHovered(posHover.kind === 'drag' ? posHover.drag.positionId : posHover.positionId); setCursorStyle(posHover.kind === 'drag' ? 'ns-resize' : 'pointer'); primitive.updateState({ hoveredId: null, snapHint: null }); return;
+      }
       posBar.setHovered(null);
-      if (inPane && ws.drawingsVisible) {
-        const found = findTopHit(getCoordCtx(), x, y, width, height, ws.symbol);
-        const locked = found ? ws.drawingsLocked || found.item.locked : false;
-        primitive.updateState({ hoveredId: found?.hit.drawingId ?? null, snapHint: null });
-        setCursorStyle(found ? (locked ? 'default' : cursorForHandle(found.hit.handle, false, found.item.kind)) : 'crosshair');
+      if (found) {
+        primitive.updateState({ hoveredId: found.hit.drawingId, snapHint: null });
+        setCursorStyle(ws.drawingsLocked || found.item.locked ? 'default' : cursorForHandle(found.hit.handle, false, found.item.kind));
       } else { primitive.updateState({ hoveredId: null, snapHint: null }); setCursorStyle(onAxis ? 'ns-resize' : 'crosshair'); }
     };
 
@@ -229,8 +227,9 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       if (ws.activeTool !== 'crosshair' || !ws.drawingsVisible) return;
       const { x, y, width, height } = localXY(e);
       const found = findTopHit(getCoordCtx(), x, y, width, height, ws.symbol);
-      if (found && isFibOrGannKind(found.item.kind)) useFibTemplatesStore.getState().openSettings(found.item.id);
-      else if (found && isEditableLabelKind(found.item.kind) && !ws.drawingsLocked && !found.item.locked) useDrawingStore.getState().startEditingText(found.item.id);
+      if (!found) return;
+      if (isInlineTextKind(found.item.kind) && !ws.drawingsLocked && !found.item.locked) useDrawingStore.getState().startEditingText(found.item.id);
+      else useFibTemplatesStore.getState().openSettings(found.item.id);
     };
     const onContext = (e: MouseEvent) => { if (useWorkspaceStore.getState().activeTool !== 'crosshair' || sessionRef.current?.type === 'create') e.preventDefault(); };
     const onKey = (e: KeyboardEvent) => {
