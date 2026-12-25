@@ -4,8 +4,8 @@ import { loadAutoBootMt5 } from '@/lib/persistence/mt5-accounts-storage';
 import {
   checkLatestGithubRelease,
   compareSemver,
-  VEXEL_FALLBACK_VERSION,
-  VEXEL_GITHUB_REPO,
+  TAVI_FALLBACK_VERSION,
+  TAVI_GITHUB_REPO,
 } from '@/lib/updates/update-check-utils';
 import {
   checkNativeAppUpdate,
@@ -71,7 +71,7 @@ export function resolveNativeAvailableUpdate(
   enriched?: { notes?: string; publishedAt?: string | null; url?: string },
 ): AvailableUpdateInfo & { status: 'update-available' } {
   const latest = native.latestVersion ?? fallbackCurrent;
-  const url = enriched?.url || native.releaseUrl || `https://github.com/${VEXEL_GITHUB_REPO}/releases/tag/v${latest}`;
+  const url = enriched?.url || native.releaseUrl || `https://github.com/${TAVI_GITHUB_REPO}/releases/tag/v${latest}`;
   return {
     status: 'update-available',
     current: native.currentVersion || fallbackCurrent,
@@ -96,7 +96,7 @@ export function shouldAutoPromptUpdate(
 }
 
 export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
-  appVersion: VEXEL_FALLBACK_VERSION,
+  appVersion: TAVI_FALLBACK_VERSION,
   tauriVersion: null,
   checking: false,
   outcome: null,
@@ -130,7 +130,7 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
     }
     set({ checking: true });
     let current = get().appVersion;
-    if (isTauriRuntime() && current === VEXEL_FALLBACK_VERSION && get().tauriVersion === null) {
+    if (isTauriRuntime() && current === TAVI_FALLBACK_VERSION && get().tauriVersion === null) {
       current = await get().initRuntimeVersions();
     }
 
@@ -144,7 +144,7 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
         if (native?.status === 'update_available' && native.latestVersion) {
           let notes = (native.notes ?? '').trim();
           let publishedAt = native.publishedAt;
-          let url = native.releaseUrl ?? `https://github.com/${VEXEL_GITHUB_REPO}/releases/tag/v${native.latestVersion}`;
+          let url = native.releaseUrl ?? `https://github.com/${TAVI_GITHUB_REPO}/releases/tag/v${native.latestVersion}`;
           // Enrich changelog from GitHub Releases API if latest.json carried empty notes
           if (!notes) {
             const gh = await checkLatestGithubRelease(current).catch(() => null);

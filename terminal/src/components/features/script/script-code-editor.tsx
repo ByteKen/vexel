@@ -89,12 +89,12 @@ export function ScriptCodeEditor({
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#080808] font-num text-[11.5px] leading-[19px]">
+    <div className="relative flex min-h-0 flex-1 overflow-hidden bg-surface-deep font-num text-[11.5px] leading-[19px]">
       {/* Line number gutter */}
       <div
         ref={gutterRef}
         aria-hidden="true"
-        className="w-[38px] shrink-0 overflow-hidden border-r border-line bg-[#0c0c0c] py-2 text-right select-none"
+        className="w-[38px] shrink-0 overflow-hidden border-r border-line bg-surface-deep py-2 text-right select-none"
       >
         {lines.map((_, i) => {
           const ln = i + 1;
@@ -104,7 +104,7 @@ export function ScriptCodeEditor({
               key={ln}
               className={cn(
                 'h-[19px] pr-2 text-[10px] leading-[19px]',
-                isErr ? 'bg-bear/25 font-semibold text-bear-bright' : 'text-[#52525b]',
+                isErr ? 'bg-bear/25 font-semibold text-bear-bright' : 'text-ink-muted',
               )}
             >
               {ln}

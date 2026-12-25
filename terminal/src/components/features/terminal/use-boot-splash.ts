@@ -12,7 +12,7 @@ import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { Mt5AccountProfile, Mt5TerminalInfo } from '@/lib/market/market.types';
 import type { BootSplashStage } from './boot-liquid-canvas';
 
-export const PREVIEW_SPLASH_EVENT = 'vexel:preview-splash';
+export const PREVIEW_SPLASH_EVENT = 'tavi:preview-splash';
 
 export function dispatchSplashPreview(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(PREVIEW_SPLASH_EVENT));
@@ -100,7 +100,7 @@ export function useBootSplash() {
         saveMt5Profile({ ...cur, terminalPath: first.executablePath, isolatedPortable: Boolean(first.isPortable), transport: defaultMt5Transport() });
         setVisible(false); setConnectModalOpen(true); return;
       }
-      if (staleEa) appendLog('INFO', `Upgrading VexelBridge EA v${tel?.eaVersion ?? '?'} → v${tel?.bundledEaVersion}…`);
+      if (staleEa) appendLog('INFO', `Upgrading TaviBridge EA v${tel?.eaVersion ?? '?'} → v${tel?.bundledEaVersion}…`);
       await bootProfile(target);
     } catch (err) { setBootError(extractErrorMessage(err)); setStage('error'); }
   }, [appendLog, bootProfile, saveMt5Profile, setConnectModalOpen]);

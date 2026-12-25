@@ -11,7 +11,7 @@ import type { EconomicCalendarEvent } from '@/lib/bridge/mt5-mappers';
 
 const IMPACT_META = {
   high: { label: 'HIGH', cls: 'bg-bear/18 text-bear-bright border border-bear/35' },
-  medium: { label: 'MED', cls: 'bg-white/12 text-ink border border-line' },
+  medium: { label: 'MED', cls: 'bg-amber-400/14 text-amber-300 border border-amber-400/35' },
   low: { label: 'LOW', cls: 'bg-elevated text-ink-muted border border-line-muted' },
   holiday: { label: 'HOL', cls: 'bg-elevated text-ink-muted border border-line-muted' },
 } as const;

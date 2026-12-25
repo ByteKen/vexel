@@ -90,7 +90,7 @@ export function WindowControls() {
         aria-label="Minimize window"
         title="Minimize"
         onClick={() => invokeWin('min')}
-        className="flex h-full w-[38px] items-center justify-center text-ink-secondary transition-colors hover:bg-hover hover:text-ink cursor-pointer"
+        className="flex h-full w-[38px] items-center justify-center text-ink-secondary transition-colors hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus cursor-pointer"
       >
         <Minus className="h-3.5 w-3.5 stroke-[1.6]" />
       </button>
@@ -99,16 +99,16 @@ export function WindowControls() {
         aria-label={maximized ? 'Restore window' : 'Maximize window'}
         title={maximized ? 'Restore' : 'Maximize'}
         onClick={() => invokeWin('max')}
-        className="flex h-full w-[38px] items-center justify-center text-ink-secondary transition-colors hover:bg-hover hover:text-ink cursor-pointer"
+        className="flex h-full w-[38px] items-center justify-center text-ink-secondary transition-colors hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus cursor-pointer"
       >
         {maximized ? <RestoreIcon /> : <Square className="h-[11px] w-[11px] stroke-[1.6]" />}
       </button>
       <button
         type="button"
-        aria-label="Close Vexel"
-        title="Close Vexel"
+        aria-label="Close Tavi"
+        title="Close Tavi"
         onClick={() => invokeWin('close')}
-        className="flex h-full w-[42px] items-center justify-center text-ink-secondary transition-colors hover:bg-[#f23645] hover:text-white cursor-pointer"
+        className="flex h-full w-[42px] items-center justify-center text-ink-secondary transition-colors hover:bg-[#f23645] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus cursor-pointer"
       >
         <X className="h-3.5 w-3.5 stroke-[1.7]" />
       </button>
@@ -138,7 +138,7 @@ export function MacTrafficLights() {
     <div data-no-drag="true" className="group mr-1.5 flex shrink-0 items-center gap-[7px]">
       <button
         type="button"
-        aria-label="Close Vexel"
+        aria-label="Close Tavi"
         title="Close"
         onClick={() => invokeWin('close')}
         className="flex h-[12px] w-[12px] items-center justify-center rounded-full bg-[#ff5f57]/90 text-[8px] font-bold leading-none text-black/0 transition-colors hover:bg-[#ff5f57] group-hover:text-black/75 cursor-pointer"

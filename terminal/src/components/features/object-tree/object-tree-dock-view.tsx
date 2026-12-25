@@ -21,7 +21,7 @@ export function ObjectTreeDockView() {
         <div
           role="tablist"
           aria-label="Object tree and data window"
-          className="grid grid-cols-2 gap-0.5 rounded-[8px] border border-white/[0.08] bg-[#121216] p-[3px]"
+          className="grid grid-cols-2 gap-0.5 rounded-[8px] border border-line bg-surface-deep p-[3px]"
         >
           {TABS.map((t) => {
             const active = subTab === t.id;
@@ -34,14 +34,14 @@ export function ObjectTreeDockView() {
                 onClick={() => setSubTab(t.id)}
                 className={cn(
                   'relative h-[28px] rounded-[6px] text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer',
-                  active ? 'font-medium text-white' : 'text-[#9296a6] hover:text-[#e2e4ec]',
+                  active ? 'font-medium text-white' : 'text-ink-muted hover:text-ink',
                 )}
               >
                 {active && (
                   <motion.span
                     layoutId={reducedMotion ? undefined : 'object-tree-subtab-pill'}
                     transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    className="pointer-events-none absolute inset-0 rounded-[6px] bg-[#2a2b32] ring-1 ring-inset ring-white/[0.1]"
+                    className="pointer-events-none absolute inset-0 rounded-[6px] bg-active ring-1 ring-inset ring-white/[0.1]"
                   />
                 )}
                 <span className="relative z-10">{t.label}</span>

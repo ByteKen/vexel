@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { BLANK_SCRIPT_CODE, SCRIPT_TEMPLATES } from '@/lib/script/script-templates';
 import type { SavedScript, ScriptEvalError, ScriptInputDef, ScriptInputValue } from '@/lib/script/script.types';
 
-const STORAGE_KEY = 'vexel.scripts.v1';
+const STORAGE_KEY = 'tavi.scripts.v1';
 
 export interface ScriptPlotMeta {
   id: string; title: string; color: string; linewidth: number; visible: boolean; lastValue: number | null;

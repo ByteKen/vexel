@@ -101,7 +101,7 @@ export function AlertModal() {
     setTesting(true); setTestNotice(null);
     const labelPrice = validPrice ? formatPrice(parsedPrice, modal.precision) : priceStr;
     try {
-      const t = name.trim() ? `Vexel · ${name.trim()}` : `Vexel · ${modal.symbol} ${conditionLabel(condition)}`;
+      const t = name.trim() ? `Tavi · ${name.trim()}` : `Tavi · ${modal.symbol} ${conditionLabel(condition)}`;
       await sendTestNotification(t, `${modal.symbol} test alert at ${labelPrice}${message.trim() ? ` — ${message.trim()}` : ''}`, sound);
       setTestNotice('Desktop alert sent');
     } catch { setTestNotice('OS blocked'); }
@@ -118,30 +118,30 @@ export function AlertModal() {
         role="dialog"
         aria-modal="true"
         aria-label={modal.editingId ? 'Edit alert' : `Create alert on ${modal.symbol}`}
-        className="w-[428px] max-w-[calc(100vw-24px)] overflow-hidden rounded-[8px] border border-[#2f2f2f] bg-[#111111] shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
+        className="w-[428px] max-w-[calc(100vw-24px)] overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_24px_64px_rgba(0,0,0,0.68)]"
       >
-        <div className="flex items-center justify-between border-b border-[#242424] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="flex items-center gap-2">
             <AlarmClockPlus className="h-4 w-4 text-[#e5b84b]" />
             <h2 className="text-[14.5px] font-semibold text-white">
               {modal.editingId ? `Edit alert · ${modal.symbol}` : `Create alert on ${modal.symbol}`}
             </h2>
           </div>
-          <button type="button" onClick={closeModal} aria-label="Close" className="flex h-7 w-7 items-center justify-center rounded-[5px] text-ink-secondary hover:bg-[#222222] hover:text-white cursor-pointer">
+          <button type="button" onClick={closeModal} aria-label="Close" className="flex h-7 w-7 items-center justify-center rounded-[5px] text-ink-secondary hover:bg-hover hover:text-white cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-3.5 px-5 py-4 text-[12px] text-[#d6d6d6]">
+        <div className="space-y-3.5 px-5 py-4 text-[12px] text-ink">
           <div className="grid grid-cols-[96px_1fr] items-center gap-2.5">
             <span className="text-ink-secondary">Condition</span>
             <select
               value={condition}
               onChange={(e) => setCondition(e.target.value as AlertCondition)}
-              className="h-[32px] rounded-[5px] border border-[#323232] bg-[#161616] px-2.5 text-[12px] text-ink outline-none focus:border-[#2962ff] cursor-pointer"
+              className="h-[32px] rounded-[5px] border border-line bg-elevated px-2.5 text-[12px] text-ink outline-none focus:border-buy cursor-pointer"
             >
               {ALERT_CONDITION_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value} className="bg-[#121212]">{o.label}</option>
+                <option key={o.value} value={o.value} className="bg-elevated">{o.label}</option>
               ))}
             </select>
           </div>
@@ -155,7 +155,7 @@ export function AlertModal() {
                 autoFocus
                 value={priceStr}
                 onChange={(e) => { setPriceStr(e.target.value); setError(null); }}
-                className="h-[32px] w-full rounded-[5px] border border-[#323232] bg-[#161616] px-2.5 font-num text-[12.5px] font-medium text-white outline-none focus:border-[#2962ff]"
+                className="h-[32px] w-full rounded-[5px] border border-line bg-elevated px-2.5 font-num text-[12.5px] font-medium text-white outline-none focus:border-buy"
               />
               {deltaPips !== null && deltaPct !== null && (
                 <p className="mt-1 font-num text-[10px] text-ink-muted">
@@ -181,7 +181,7 @@ export function AlertModal() {
                     'h-[28px] rounded-[5px] border px-2 text-[11px] font-medium transition-colors cursor-pointer',
                     frequency === opt.value
                       ? 'border-white bg-white text-black'
-                      : 'border-[#2c2c2c] bg-[#151515] text-ink-secondary hover:border-[#4a4a4a] hover:text-white',
+                      : 'border-line bg-elevated text-ink-secondary hover:border-line-focus hover:text-white',
                   )}
                 >
                   {opt.label}
@@ -199,7 +199,7 @@ export function AlertModal() {
                   type="datetime-local"
                   value={expiresStr}
                   onChange={(e) => setExpiresStr(e.target.value)}
-                  className="h-[28px] min-w-0 flex-1 rounded-[5px] border border-[#323232] bg-[#161616] px-2 font-num text-[11px] text-ink outline-none focus:border-[#2962ff] [color-scheme:dark]"
+                  className="h-[28px] min-w-0 flex-1 rounded-[5px] border border-line bg-elevated px-2 font-num text-[11px] text-ink outline-none focus:border-buy [color-scheme:dark]"
                 />
               )}
             </div>
@@ -207,11 +207,11 @@ export function AlertModal() {
 
           <div className="grid grid-cols-[96px_1fr] items-center gap-2.5">
             <span className="text-ink-secondary">Alert name</span>
-            <input type="text" value={name} placeholder={`${modal.symbol} ${conditionLabel(condition).toLowerCase()}`} onChange={(e) => setName(e.target.value)} className="h-[30px] rounded-[5px] border border-[#323232] bg-[#161616] px-2.5 text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-[#2962ff]" />
+            <input type="text" value={name} placeholder={`${modal.symbol} ${conditionLabel(condition).toLowerCase()}`} onChange={(e) => setName(e.target.value)} className="h-[30px] rounded-[5px] border border-line bg-elevated px-2.5 text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-buy" />
           </div>
           <div className="grid grid-cols-[96px_1fr] items-start gap-2.5">
             <span className="pt-1.5 text-ink-secondary">Message</span>
-            <textarea rows={2} value={message} placeholder="Optional note shown in the desktop notification…" onChange={(e) => setMessage(e.target.value)} className="resize-none rounded-[5px] border border-[#323232] bg-[#161616] px-2.5 py-1.5 text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-[#2962ff]" />
+            <textarea rows={2} value={message} placeholder="Optional note shown in the desktop notification…" onChange={(e) => setMessage(e.target.value)} className="resize-none rounded-[5px] border border-line bg-elevated px-2.5 py-1.5 text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-buy" />
           </div>
 
           <AlertNotifySection
@@ -227,8 +227,8 @@ export function AlertModal() {
           {error && <p className="text-[11px] text-bear-bright">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#242424] px-5 py-3">
-          <button type="button" onClick={closeModal} className="h-[32px] rounded-[5px] border border-[#444444] px-4 text-[12px] font-medium text-white hover:bg-[#1f1f1f] cursor-pointer">Cancel</button>
+        <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+          <button type="button" onClick={closeModal} className="h-[32px] rounded-[5px] border border-line-focus px-4 text-[12px] font-medium text-white hover:bg-hover cursor-pointer">Cancel</button>
           <button type="submit" className="h-[32px] rounded-[5px] bg-white px-4 text-[12px] font-semibold text-black hover:bg-neutral-200 cursor-pointer">{modal.editingId ? 'Save' : 'Create'}</button>
         </div>
       </form>

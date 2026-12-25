@@ -154,8 +154,9 @@ export function DrawingRailView() {
         <button
           type="button"
           onClick={() => clearSymbol(symbol)}
+          aria-label={`Remove unlocked ${symbol} drawings`}
           title={`Remove unlocked ${symbol} drawings`}
-          className="group/btn relative flex h-[34px] w-[36px] items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-bear/14 hover:text-bear-bright cursor-pointer"
+          className="group/btn relative flex h-[34px] w-[36px] items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-bear/14 hover:text-bear-bright focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer"
         >
           <Trash2 className="h-[16px] w-[16px]" />
           <RailTooltip label={`Remove ${symbol} Drawings`} />
@@ -166,15 +167,17 @@ export function DrawingRailView() {
         <button
           type="button"
           onClick={toggleFavoritesBar}
+          aria-label={showFavoritesBar ? 'Hide favorite bar' : 'Show favorite bar'}
+          aria-pressed={showFavoritesBar}
           title={showFavoritesBar ? 'Hide favorite bar (Hold Q for radial menu)' : 'Show favorite bar (Hold Q for radial menu)'}
           className={cn(
-            'group/btn relative flex h-[34px] w-[36px] items-center justify-center rounded-[5px] transition-colors cursor-pointer',
+            'group/btn relative flex h-[34px] w-[36px] items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
             showFavoritesBar
-              ? 'bg-white text-black hover:bg-neutral-200'
-              : 'text-ink-muted hover:bg-hover hover:text-white',
+              ? 'bg-active text-accent-bright ring-1 ring-inset ring-line-focus/70 hover:bg-hover'
+              : 'text-ink-muted hover:bg-hover hover:text-ink',
           )}
         >
-          <Star className={cn('h-[16px] w-[16px]', showFavoritesBar && 'fill-black')} />
+          <Star className={cn('h-[16px] w-[16px]', showFavoritesBar && 'fill-current')} />
           <RailTooltip label={showFavoritesBar ? 'Hide Favorites Bar (Q = Radial)' : 'Show Favorites Bar (Q = Radial)'} />
         </button>
       </div>

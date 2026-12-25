@@ -13,8 +13,8 @@ export function AlertToggleCheck({
   icon?: React.ReactNode;
 }) {
   return (
-    <button type="button" onClick={onToggle} className="flex items-center gap-2 text-left text-[11.5px] text-[#d6d6d6] cursor-pointer select-none">
-      <span className={cn('flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[3px] border', checked ? 'border-white bg-white text-black' : 'border-[#4a4a4a] text-transparent')}>
+    <button type="button" onClick={onToggle} className="flex items-center gap-2 text-left text-[11.5px] text-ink cursor-pointer select-none">
+      <span className={cn('flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[3px] border', checked ? 'border-white bg-white text-black' : 'border-line-focus text-transparent')}>
         <Check className="h-[10px] w-[10px]" strokeWidth={3} />
       </span>
       {icon}
@@ -43,7 +43,7 @@ export function AlertNotifySection({
   onTest,
 }: AlertNotifySectionProps) {
   return (
-    <div className="space-y-2 rounded-[6px] border border-[#242424] bg-[#0c0c0c] px-3 py-2.5">
+    <div className="space-y-2 rounded-[6px] border border-line bg-surface-deep px-3 py-2.5">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Notifications</span>
         <div className="flex items-center gap-2">
@@ -52,7 +52,7 @@ export function AlertNotifySection({
             type="button"
             disabled={testing}
             onClick={onTest}
-            className="rounded-[4px] border border-[#333333] bg-[#161616] px-2 py-0.5 text-[10.5px] text-ink-secondary transition-colors hover:border-[#555555] hover:text-white cursor-pointer"
+            className="rounded-[4px] border border-line bg-elevated px-2 py-0.5 text-[10.5px] text-ink-secondary transition-colors hover:border-line-focus hover:text-white cursor-pointer"
           >
             {testing ? 'Sending…' : 'Test desktop toast'}
           </button>

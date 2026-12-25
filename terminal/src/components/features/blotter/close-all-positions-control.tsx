@@ -168,7 +168,7 @@ export function CloseAllPositionsControl({
           role="menu"
           aria-label="Bulk close positions"
           style={{ right: menuPos.right, bottom: menuPos.bottom }}
-          className="fixed z-[90] w-[204px] overflow-hidden rounded-[6px] border border-line-focus bg-[#111111] py-1 text-left shadow-[0_18px_44px_rgba(0,0,0,0.95)]"
+          className="fixed z-[90] w-[204px] overflow-hidden rounded-[6px] border border-line-focus bg-elevated py-1 text-left shadow-[0_18px_44px_rgba(0,0,0,0.95)]"
         >
           <ScopeRow label="Close All Positions" count={counts.all} tone="bear" onClick={() => runScope('all')} />
           <ScopeRow label={`Close ${activeSymbol} Only`} count={counts.symbol} onClick={() => runScope('symbol')} />
@@ -204,7 +204,7 @@ function ScopeRow({
         'flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] transition-colors',
         disabled
           ? 'text-ink-muted/40 cursor-default'
-          : 'text-ink-secondary hover:bg-[#1f1f1f] hover:text-ink cursor-pointer',
+          : 'text-ink-secondary hover:bg-hover hover:text-ink cursor-pointer',
       )}
     >
       <span className="truncate">{label}</span>

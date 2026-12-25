@@ -133,11 +133,11 @@ export function StrategyTesterView() {
   const handleExportCsv = () => {
     if (!report || report.trades.length === 0) return;
     const csv = tradesToCsv(report.trades, report.symbol, spec.precision);
-    void exportTextFile(csv, `vexel_backtest_${report.symbol}_${report.timeframe}.csv`, 'text/csv;charset=utf-8');
+    void exportTextFile(csv, `tavi_backtest_${report.symbol}_${report.timeframe}.csv`, 'text/csv;charset=utf-8');
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#080808]">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface-deep">
       <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" className="hidden" onChange={(e) => void handleCsvUpload(e)} />
 
       <BacktestToolbar

@@ -3,19 +3,17 @@ import { AlertsHeaderButton } from '@/components/features/alerts/alerts-header-b
 import { ReplayHeaderButton } from '@/components/features/replay/replay-header-button';
 import { handleTitlebarMouseDown, MacTrafficLights, WindowControls } from '@/components/shared/window-controls';
 import { StatusDot } from '@/components/ui/status-dot';
-import { VexelMark } from '@/components/ui/vexel-mark';
+import { TaviMark } from '@/components/ui/tavi-mark';
 import { formatShortcut } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { IndicatorsHeaderButton } from './indicators-header-button';
-import { SymbolPickerView } from './symbol-picker-view';
+import { HeaderClockView } from './header-clock-view';
 import { TimeframePickerView } from './timeframe-picker-view';
 
 export function TerminalHeader() {
-  const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const bridge = useWorkspaceStore((s) => s.bridge);
-  const setSymbol = useWorkspaceStore((s) => s.setSymbol);
   const setTimeframe = useWorkspaceStore((s) => s.setTimeframe);
   const setConnectModalOpen = useWorkspaceStore((s) => s.setConnectModalOpen);
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
@@ -26,18 +24,14 @@ export function TerminalHeader() {
       onMouseDown={handleTitlebarMouseDown}
       className="flex h-[44px] w-full shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-surface pl-3 pr-0 text-[12px]"
     >
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <MacTrafficLights />
         <div className="flex shrink-0 items-center gap-1.5 pr-1">
-          <VexelMark className="h-[17px] w-[17px]" />
+          <TaviMark className="h-[17px] w-[17px]" />
           <span className="text-[13px] font-semibold tracking-[0.14em] text-ink whitespace-nowrap">
-            VEXEL
+            TAVI
           </span>
         </div>
-
-        <Divider />
-
-        <SymbolPickerView symbol={symbol} onSelect={setSymbol} />
 
         <Divider />
 
@@ -54,7 +48,8 @@ export function TerminalHeader() {
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
-          className="flex h-[30px] items-center gap-2 rounded-[4px] border border-line bg-surface-deep px-3 text-ink-muted transition-colors hover:border-line-focus hover:text-ink-secondary whitespace-nowrap cursor-pointer"
+          aria-label={`Search symbols and actions (${formatShortcut('Ctrl+K')})`}
+          className="flex h-[30px] items-center gap-2 rounded-[4px] border border-line bg-surface-deep px-3 text-ink-muted transition-colors hover:border-line-focus hover:text-ink-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus whitespace-nowrap cursor-pointer"
         >
           <Search className="h-3.5 w-3.5" />
           <span className="hidden xl:inline text-[11.5px]">Search symbols, actions…</span>
@@ -62,6 +57,8 @@ export function TerminalHeader() {
             {formatShortcut('Ctrl+K')}
           </span>
         </button>
+
+        <HeaderClockView />
 
         {(() => {
           const brokerOffline = bridge.connected && Boolean(bridge.supervisorError?.startsWith('Broker offline:'));
@@ -76,7 +73,7 @@ export function TerminalHeader() {
                   : 'Configure managed MT5 account & multi-account switcher')
               }
               className={cn(
-                'flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2.5 font-num text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer',
+                'flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2.5 font-num text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus whitespace-nowrap cursor-pointer',
                 bridge.supervisorState === 'ERROR'
                   ? 'border-bear/70 bg-bear/14 text-bear-bright'
                   : brokerOffline

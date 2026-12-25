@@ -1,28 +1,28 @@
 :root {
-  /* Crisp TradingView Monochrome Black & White Darkroom */
-  --bg-void: #141414;
-  --bg-chart-top: #202020;
-  --bg-chart-bottom: #121212;
-  --bg-grid: rgba(255, 255, 255, 0.038);
-  --bg-surface: #000000;
-  --bg-surface-deep: #090909;
-  --bg-elevated: #141414;
-  --bg-hover: #222222;
-  --bg-active: #2a2a2a;
-  --bg-glass: rgba(14, 14, 14, 0.9);
+  /* Soft-Dark Workstation Surfaces (Antigravity-calibrated charcoal ladder) */
+  --bg-void: #141416;
+  --bg-chart-top: #151517;
+  --bg-chart-bottom: #111113;
+  --bg-grid: rgba(255, 255, 255, 0.036);
+  --bg-surface: #181818;
+  --bg-surface-deep: #131315;
+  --bg-elevated: #202022;
+  --bg-hover: #28282c;
+  --bg-active: #313136;
+  --bg-glass: rgba(26, 26, 29, 0.92);
 
-  /* Crisp Neutral Hairline Borders */
-  --border-subtle: #242424;
-  --border-muted: #191919;
-  --border-focus: #6a6a72;
+  /* Soft Neutral Hairline Borders */
+  --border-subtle: #2b2b30;
+  --border-muted: #232327;
+  --border-focus: #5a5a64;
 
-  /* Monochrome White & Silver Accents (zero eye-strain tint) */
-  --accent-primary: #ffffff;
-  --accent-bright: #ffffff;
-  --accent-ice: #c8c8c8;
-  --accent-tint: rgba(255, 255, 255, 0.1);
-  --accent-tint-strong: rgba(255, 255, 255, 0.18);
-  --accent-border: rgba(255, 255, 255, 0.45);
+  /* Restrained Off-White & Silver Accents (zero 21:1 glare) */
+  --accent-primary: #e4e4e7;
+  --accent-bright: #f4f4f6;
+  --accent-ice: #c4c4cc;
+  --accent-tint: rgba(255, 255, 255, 0.08);
+  --accent-tint-strong: rgba(255, 255, 255, 0.14);
+  --accent-border: rgba(255, 255, 255, 0.36);
 
   /* TradingView Reference Candlesticks & Semantic Market Colors ONLY */
   --candle-bull: #089981;
@@ -30,30 +30,30 @@
   --candle-bull-tint: rgba(8, 153, 129, 0.14);
   --candle-bull-border: rgba(8, 153, 129, 0.5);
   --candle-bear: #f23645;
-  --candle-bear-bright: #f5505e;
+  --candle-bear-bright: #f55b68;
   --candle-bear-tint: rgba(242, 54, 69, 0.14);
   --candle-bear-border: rgba(242, 54, 69, 0.5);
   --vol-bull: rgba(8, 153, 129, 0.2);
   --vol-bear: rgba(242, 54, 69, 0.2);
 
-  /* Execution CTAs matching TradingView Screenshot (Blue BUY / Red SELL) */
+  /* Execution CTAs matching TradingView (Blue BUY / Red SELL) */
   --cta-buy: #2962ff;
   --cta-buy-hover: #1e53e5;
-  --cta-buy-tint: rgba(41, 98, 255, 0.1);
+  --cta-buy-tint: rgba(41, 98, 255, 0.12);
   --cta-buy-border: #2962ff;
   --cta-sell: #f23645;
   --cta-sell-hover: #d82938;
-  --cta-sell-tint: rgba(242, 54, 69, 0.1);
+  --cta-sell-tint: rgba(242, 54, 69, 0.12);
   --cta-sell-border: #f23645;
 
-  /* Pure Neutral Typography Hierarchy (WCAG AA >= 4.5:1 on surface/surface-deep/elevated) */
-  --text-primary: #f0f0f0;
-  --text-secondary: #a2a2aa;
-  --text-muted: #808088;
-  --watermark-color: rgba(255, 255, 255, 0.075);
+  /* Soft Neutral Typography Hierarchy (WCAG AA >= 4.5:1 on all surface layers) */
+  --text-primary: #e2e2e6;
+  --text-secondary: #a6a6b0;
+  --text-muted: #9898a2;
+  --watermark-color: rgba(255, 255, 255, 0.06);
 
   /* Status & Telemetry */
-  --status-warn: #d4d4d4;
+  --status-warn: #d4d4d8;
   --status-warn-tint: rgba(255, 255, 255, 0.08);
 
   /* Radii & Layout Metrics */

@@ -77,10 +77,10 @@ export function DataWindowView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 text-[12px]">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="truncate font-semibold text-[#f0f1f6]">
-          {spec.code} <span className="font-normal text-[#8a8e9c]">· {timeframe}</span>
+        <span className="truncate font-semibold text-ink">
+          {spec.code} <span className="font-normal text-ink-muted">· {timeframe}</span>
         </span>
-        <span className="shrink-0 rounded-[4px] border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-num text-[9.5px] uppercase tracking-[0.06em] text-[#9ea2b2]">
+        <span className="shrink-0 rounded-[4px] border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-num text-[9.5px] uppercase tracking-[0.06em] text-ink-secondary">
           {isHovered ? 'Crosshair' : replayActive ? 'Replay' : 'Live'}
         </span>
       </div>
@@ -170,7 +170,7 @@ function DataSection({ title, children }: { title?: string; children: React.Reac
   return (
     <div className="border-t border-white/[0.06] py-2 first:border-t-0 first:pt-0">
       {title && (
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7c808e]">
+        <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
           {title}
         </div>
       )}
@@ -186,13 +186,13 @@ function DataRow({
 }) {
   return (
     <div className="flex h-[24px] items-center justify-between gap-2 rounded-[4px] px-1 hover:bg-white/[0.03]">
-      <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-[#9498a6]">
+      <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-muted">
         {dotColor && <span aria-hidden="true" style={{ backgroundColor: dotColor }} className="h-1.5 w-1.5 shrink-0 rounded-full" />}
         <span className="truncate">{label}</span>
       </span>
       <span
         style={valueColor ? { color: valueColor } : undefined}
-        className={strong ? 'shrink-0 font-num text-[11.5px] font-semibold text-white' : 'shrink-0 font-num text-[11.5px] text-[#e2e4ec]'}
+        className={strong ? 'shrink-0 font-num text-[11.5px] font-semibold text-white' : 'shrink-0 font-num text-[11.5px] text-ink'}
       >
         {value}
       </span>

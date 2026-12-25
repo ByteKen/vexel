@@ -4,7 +4,7 @@ import type { ScriptBoxOutput, ScriptLabelOutput, ScriptLineOutput } from './scr
 export type { ScriptBoxOutput, ScriptLabelOutput, ScriptLineOutput } from './script-objects.types';
 
 /**
- * Pure domain types for Vexel's clean-room local indicator Script engine
+ * Pure domain types for Tavi's clean-room local indicator Script engine
  * (compatible with common Pine Script v5 indicator syntax; strictly read-only).
  */
 

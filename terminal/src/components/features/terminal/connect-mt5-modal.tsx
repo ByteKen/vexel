@@ -106,13 +106,13 @@ export function ConnectMt5Modal() {
   };
 
   const handleInstallEa = async () => {
-    if (!mt5Client.isNative()) { setFeedback('Run the desktop app to install VexelBridge.ex5.'); return; }
+    if (!mt5Client.isNative()) { setFeedback('Run the desktop app to install TaviBridge.ex5.'); return; }
     const targetPath = activeTerminal?.executablePath || sanitizeMt5TerminalPath(form.terminalPath);
     if (!targetPath) { setFeedback('Locate your MetaTrader 5 folder first.'); return; }
     setBusy(true);
     try {
       const dst = await mt5Client.installEa(targetPath);
-      setFeedback(`Installed EA → ${dst}`); appendLog('INFO', `Installed VexelBridge.ex5 at ${dst}`); await scanTerminals(false);
+      setFeedback(`Installed EA → ${dst}`); appendLog('INFO', `Installed TaviBridge.ex5 at ${dst}`); await scanTerminals(false);
     } catch (err) { setFeedback(extractErrorMessage(err)); } finally { setBusy(false); }
   };
 
@@ -170,7 +170,7 @@ export function ConnectMt5Modal() {
             initial={{ opacity: 0, scale: 0.97, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[440px] overflow-visible rounded-[8px] border border-line-focus bg-surface shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
+            className="w-full max-w-[440px] overflow-visible rounded-[8px] border border-line bg-surface shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
           >
             <ConnectMt5Header
               viewMode={viewMode} showPicker={showPicker} canGoBack={canGoBack}

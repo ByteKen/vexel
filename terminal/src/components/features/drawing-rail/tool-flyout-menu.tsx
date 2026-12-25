@@ -44,10 +44,10 @@ export function ToolFlyoutMenu({
       exit={{ opacity: 0, x: -4 }}
       transition={{ duration: 0.12 }}
       style={{ top: clampedTop }}
-      className="fixed left-[52px] z-[90] max-h-[calc(100vh-16px)] w-[268px] overflow-y-auto rounded-[6px] border border-[#2b2b2b] bg-[#121212] py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.94)]"
+      className="fixed left-[52px] z-[90] max-h-[calc(100vh-16px)] w-[268px] overflow-y-auto rounded-[6px] border border-line bg-elevated py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.94)]"
     >
       {sections.map((sec, sIdx) => (
-        <div key={sec.name} className={cn(sIdx > 0 && 'mt-1 border-t border-[#242424] pt-1')}>
+        <div key={sec.name} className={cn(sIdx > 0 && 'mt-1 border-t border-line pt-1')}>
           <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
             {sec.name}
           </div>
@@ -59,7 +59,7 @@ export function ToolFlyoutMenu({
                 key={item.id}
                 className={cn(
                   'group flex items-center justify-between px-2 py-0.5 transition-colors',
-                  active ? 'bg-white/12 text-white' : 'text-ink-secondary hover:bg-[#1f1f1f] hover:text-white',
+                  active ? 'bg-white/12 text-white' : 'text-ink-secondary hover:bg-hover hover:text-white',
                 )}
               >
                 <button

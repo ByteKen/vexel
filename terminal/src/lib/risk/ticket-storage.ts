@@ -1,6 +1,6 @@
 import { roundLots } from './risk-utils';
 
-const TICKET_LOTS_KEY = 'vexel.ticket.lots.v1';
+const TICKET_LOTS_KEY = 'tavi.ticket.lots.v1';
 export const DEFAULT_MANUAL_LOTS = 0.01;
 
 export function loadTicketLots(): number {

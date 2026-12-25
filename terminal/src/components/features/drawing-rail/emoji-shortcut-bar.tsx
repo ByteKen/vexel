@@ -50,7 +50,7 @@ export function EmojiShortcutBar({
   onJump,
 }: EmojiShortcutBarProps) {
   return (
-    <div className="grid grid-cols-10 border-b border-[#242424] bg-[#0f0f0f] px-1 pt-1">
+    <div className="grid grid-cols-10 border-b border-line bg-elevated px-1 pt-1">
       {SHORTCUT_TABS.map(({ id, label, Icon }) => {
         const disabled = id === 'recent' && !hasRecents;
         const active = !isSearching && activeSection === id;
@@ -98,7 +98,7 @@ export function EmojiSearchHeader({
   onToggleFavorite,
 }: EmojiSearchHeaderProps) {
   return (
-    <div className="flex items-center gap-1.5 border-b border-[#222222] px-2.5 py-2">
+    <div className="flex items-center gap-1.5 border-b border-line px-2.5 py-2">
       <div className="relative flex flex-1 items-center">
         <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-ink-muted" />
         <input
@@ -107,7 +107,7 @@ export function EmojiSearchHeader({
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder={placeholder}
           aria-label="Search emojis"
-          className="h-[28px] w-full rounded-[4px] border border-[#2b2b2b] bg-[#191919] pl-7 pr-6 text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-white/40"
+          className="h-[28px] w-full rounded-[4px] border border-line bg-elevated pl-7 pr-6 text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-white/40"
         />
         {query && (
           <button
@@ -130,7 +130,7 @@ export function EmojiSearchHeader({
             'flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
             starred
               ? 'border-white/40 bg-white/10 text-white'
-              : 'border-[#2b2b2b] bg-[#191919] text-ink-muted hover:text-white',
+              : 'border-line bg-elevated text-ink-muted hover:text-white',
           )}
         >
           <Star className={cn('h-3.5 w-3.5', starred && 'fill-white')} />
@@ -171,7 +171,7 @@ export const EmojiGridRow = memo(function EmojiGridRow({
             onClick={() => onPick(item.glyph)}
             className={cn(
               'flex h-[34px] w-[34px] items-center justify-center rounded-[5px] text-[20px] leading-none transition-colors cursor-pointer',
-              active ? 'bg-white/15 ring-1 ring-white/75' : 'hover:bg-[#232323]',
+              active ? 'bg-white/15 ring-1 ring-white/75' : 'hover:bg-hover',
             )}
           >
             {item.glyph}

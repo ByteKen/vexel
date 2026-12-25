@@ -149,7 +149,7 @@ export function HistoryCalendarModal() {
             {eaOutdated && (
               <div className="flex items-center justify-between gap-2 border-b border-line bg-hover/60 px-4 py-1.5 text-[10.5px] text-ink-secondary">
                 <span>
-                  Running VexelBridge EA <span className="font-num text-ink">v{bridge.eaVersion}</span>. Update &amp; reconnect MT5 to load <span className="font-num text-ink">v{bridge.bundledEaVersion ?? '1.47'}</span> for automatic closed-deal &amp; pending-order sync.
+                  Running TaviBridge EA <span className="font-num text-ink">v{bridge.eaVersion}</span>. Update &amp; reconnect MT5 to load <span className="font-num text-ink">v{bridge.bundledEaVersion ?? '1.47'}</span> for automatic closed-deal &amp; pending-order sync.
                 </span>
                 <button
                   type="button"

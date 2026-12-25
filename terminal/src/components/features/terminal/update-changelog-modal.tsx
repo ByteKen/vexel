@@ -22,7 +22,7 @@ function phaseCaption(phase: UpdateInstallPhase, downloaded: number, total: numb
   }
   if (phase === 'verifying') return 'Verifying Ed25519 signature…';
   if (phase === 'installing') return 'Stopping managed MT5 & running in-place upgrade…';
-  if (phase === 'restarting') return 'Restarting Vexel…';
+  if (phase === 'restarting') return 'Restarting Tavi…';
   return '';
 }
 
@@ -87,13 +87,13 @@ export function UpdateChangelogModal() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={`Vexel v${update.latest} update available`}
+            aria-label={`Tavi v${update.latest} update available`}
             initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 8 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[min(600px,84vh)] w-full max-w-[540px] flex-col overflow-hidden rounded-[8px] border border-line-focus bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
+            className="flex max-h-[min(600px,84vh)] w-full max-w-[540px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
           >
             <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-line bg-surface-deep px-4">
               <div className="flex items-center gap-2">
@@ -139,8 +139,8 @@ export function UpdateChangelogModal() {
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-secondary" />
                 <span>
                   {update.canInstallInApp
-                    ? 'Verified Ed25519 in-place upgrade — updates Vexel and VexelBridge.ex5 automatically without wiping drawings, journal, trade history, or MT5 credentials.'
-                    : update.updaterNote ?? 'Running the installer upgrades Vexel in-place — drawings, journal, trade history, and MT5 credentials are preserved.'}
+                    ? 'Verified Ed25519 in-place upgrade — updates Tavi and TaviBridge.ex5 automatically without wiping drawings, journal, trade history, or MT5 credentials.'
+                    : update.updaterNote ?? 'Running the installer upgrades Tavi in-place — drawings, journal, trade history, and MT5 credentials are preserved.'}
                 </span>
               </div>
 

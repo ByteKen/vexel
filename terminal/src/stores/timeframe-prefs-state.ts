@@ -8,7 +8,7 @@ import {
 import type { TimeframeUnit } from '@/lib/market/timeframe-utils';
 import type { Timeframe } from '@/lib/market/market.types';
 
-const STORAGE_KEY = 'vexel.timeframes.v1';
+const STORAGE_KEY = 'tavi.timeframes.v1';
 
 interface StoredTimeframePrefs {
   favorites?: string[];

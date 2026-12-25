@@ -7,8 +7,14 @@ import type { Position } from '@/lib/market/market.types';
 
 export interface BlotterSummarySnapshot {
   equityText: string;
+  balanceText: string;
   dayPnlText: string;
+  dayPnlAmountText: string;
+  dayPnlPctText: string;
   dayPnlColor: string;
+  floatingText: string;
+  floatingColor: string;
+  openLotsText: string;
   ddLabelText: string;
   ddBarWidthPct: number;
 }
@@ -39,16 +45,30 @@ export function computeBlotterSummary(params: {
   maxDd: number;
 }): BlotterSummarySnapshot {
   const { replayActive, replayPaper, positions, balance, liveEquity, connected, realizedDayPnl, maxDd } = params;
+  const totalLots = positions.reduce((acc, p) => acc + p.lots, 0);
+  const openLotsText = totalLots > 0 ? `${totalLots.toFixed(2)} lots` : 'Flat';
+
   if (replayActive) {
     const net = replayPaper.equity - replayPaper.initialCapital;
+    const floating = replayPaper.equity - replayPaper.balance;
     const pct = replayPaper.initialCapital > 0 ? (net / replayPaper.initialCapital) * 100 : 0;
     const usedDd = pct < 0 ? Math.min(maxDd, Math.abs(pct)) : 0;
+    const dayColor = net >= 0 ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)';
+    const floatColor = Math.abs(floating) < 0.005
+      ? 'var(--text-muted)'
+      : floating > 0 ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)';
     return {
       equityText: formatMoney(replayPaper.equity),
+      balanceText: formatMoney(replayPaper.balance),
       dayPnlText: `${formatSignedMoney(net)} (${formatSignedPct(pct)})`,
-      dayPnlColor: net >= 0 ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)',
+      dayPnlAmountText: formatSignedMoney(net),
+      dayPnlPctText: formatSignedPct(pct),
+      dayPnlColor: dayColor,
+      floatingText: positions.length > 0 ? formatSignedMoney(floating) : '$0.00',
+      floatingColor: floatColor,
+      openLotsText,
       ddLabelText: `${usedDd.toFixed(1)}% / ${maxDd.toFixed(1)}%`,
-      ddBarWidthPct: Math.min(100, (usedDd / maxDd) * 100),
+      ddBarWidthPct: maxDd > 0 ? Math.min(100, (usedDd / maxDd) * 100) : 0,
     };
   }
 
@@ -63,12 +83,24 @@ export function computeBlotterSummary(params: {
   const dayPnl = realizedDayPnl + floating;
   const dayPct = balance > 0 ? (dayPnl / balance) * 100 : 0;
   const usedDd = dayPct < 0 ? Math.min(maxDd, Math.abs(dayPct)) : 0;
+  const dayColor = !hasAcct
+    ? 'var(--text-muted)'
+    : dayPnl >= 0 ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)';
+  const floatColor = !hasAcct || positions.length === 0 || Math.abs(floating) < 0.005
+    ? 'var(--text-muted)'
+    : floating > 0 ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)';
 
   return {
     equityText: hasAcct ? formatMoney(equity) : '—',
+    balanceText: hasAcct ? formatMoney(balance) : '—',
     dayPnlText: hasAcct ? `${formatSignedMoney(dayPnl)} (${formatSignedPct(dayPct)})` : '—',
-    dayPnlColor: !hasAcct ? 'var(--ink-muted)' : dayPnl >= 0 ? 'var(--candle-bull-bright)' : 'var(--candle-bear-bright)',
+    dayPnlAmountText: hasAcct ? formatSignedMoney(dayPnl) : '—',
+    dayPnlPctText: hasAcct ? formatSignedPct(dayPct) : '—',
+    dayPnlColor: dayColor,
+    floatingText: hasAcct ? (positions.length > 0 ? formatSignedMoney(floating) : '$0.00') : '—',
+    floatingColor: floatColor,
+    openLotsText,
     ddLabelText: `${usedDd.toFixed(1)}% / ${maxDd.toFixed(1)}%`,
-    ddBarWidthPct: Math.min(100, (usedDd / maxDd) * 100),
+    ddBarWidthPct: maxDd > 0 ? Math.min(100, (usedDd / maxDd) * 100) : 0,
   };
 }

@@ -90,7 +90,7 @@ export function ReplayControlBar() {
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute bottom-8 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-500/55 bg-[#0a0a0a]/96 px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.9)] backdrop-blur-md select-none"
+      className="pointer-events-auto absolute bottom-8 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-500/55 bg-elevated/96 px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.9)] backdrop-blur-md select-none"
     >
       <input ref={fileRef} type="file" accept=".csv,.tsv,.txt" className="hidden" onChange={(e) => void handleCsvUpload(e)} />
 
@@ -144,7 +144,7 @@ export function ReplayControlBar() {
         className="h-[26px] rounded-full border border-line bg-elevated px-2 font-num text-[10px] font-medium text-ink outline-none hover:border-line-focus cursor-pointer"
       >
         {SPEEDS.map((sp) => (
-          <option key={sp} value={sp} className="bg-[#121212] text-ink">
+          <option key={sp} value={sp} className="bg-elevated text-ink">
             {sp}×
           </option>
         ))}

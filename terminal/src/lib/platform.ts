@@ -83,5 +83,5 @@ export function mt5ScanNotice(): string {
   if (os === 'linux') {
     return 'Checked ~/.mt5, ~/.wine, Bottles, and Wine prefixes — select your prefix or attach external MT5 over TCP 127.0.0.1:7410.';
   }
-  return 'Checked Program Files, MetaQuotes AppData, and Windows Registry — point Vexel to your MT5 folder below.';
+  return 'Checked Program Files, MetaQuotes AppData, and Windows Registry — point Tavi to your MT5 folder below.';
 }

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   handleSplashDragMouseDown, handleTitlebarMouseDown, MacTrafficLights, WindowControls,
 } from '@/components/shared/window-controls';
-import { VexelMark } from '@/components/ui/vexel-mark';
+import { TaviMark } from '@/components/ui/tavi-mark';
 import { isTauriRuntime } from '@/lib/bridge/mt5-client';
 import { isMacDesktop } from '@/lib/platform';
 import { cn } from '@/lib/utils';
@@ -22,7 +22,7 @@ const STAGE_COPY: Record<BootSplashStage, { caption: string; pct: number }> = {
   detecting: { caption: 'Locating MetaTrader 5…', pct: 28 },
   locate: { caption: 'MetaTrader 5 not found automatically', pct: 32 },
   launching: { caption: 'Starting MetaTrader 5…', pct: 58 },
-  handshake: { caption: 'Syncing VexelBridge…', pct: 84 },
+  handshake: { caption: 'Syncing TaviBridge…', pct: 84 },
   ready: { caption: 'Workspace ready', pct: 100 },
   error: { caption: 'Startup connection interrupted', pct: 100 },
 };
@@ -81,12 +81,12 @@ export function BootSplashOverlay() {
                   isCompactHero ? 'h-[52px] w-[52px]' : 'h-[68px] w-[68px]',
                 )}
               >
-                <VexelMark className={cn('transition-all duration-300', isCompactHero ? 'h-7 w-7' : 'h-9 w-9')} />
+                <TaviMark className={cn('transition-all duration-300', isCompactHero ? 'h-7 w-7' : 'h-9 w-9')} />
               </motion.div>
 
               <div className={cn('flex items-baseline gap-2', isCompactHero ? 'mt-3' : 'mt-4')}>
                 <h1 className={cn('font-semibold tracking-[0.14em] text-white uppercase', isCompactHero ? 'text-[17px]' : 'text-[20px]')}>
-                  Vexel
+                  Tavi
                 </h1>
                 <span className="font-num text-[10px] tracking-[0.06em] text-white/45">v{appVersion}</span>
               </div>
@@ -188,7 +188,7 @@ export function BootSplashOverlay() {
                   <button
                     type="button"
                     onClick={boot.continueWithoutMt5}
-                    title="Open Vexel workspace for offline charts or external MT5 over TCP 127.0.0.1:7410"
+                    title="Open Tavi workspace for offline charts or external MT5 over TCP 127.0.0.1:7410"
                     className="inline-flex items-center gap-1 font-medium text-white hover:text-sky-200 cursor-pointer"
                   >
                     <span>Continue without MT5</span>
@@ -224,7 +224,7 @@ function SplashWindowControls() {
   if (isMacDesktop()) {
     return (
       <div data-no-drag="true" className="group absolute left-3 top-2.5 z-20 flex items-center gap-[7px]">
-        <button type="button" aria-label="Close Vexel" title="Close" onClick={() => invokeWin('close')} className="flex h-[12px] w-[12px] items-center justify-center rounded-full bg-[#ff5f57]/90 text-[8px] font-bold leading-none text-black/0 transition-colors hover:bg-[#ff5f57] group-hover:text-black/75 cursor-pointer">×</button>
+        <button type="button" aria-label="Close Tavi" title="Close" onClick={() => invokeWin('close')} className="flex h-[12px] w-[12px] items-center justify-center rounded-full bg-[#ff5f57]/90 text-[8px] font-bold leading-none text-black/0 transition-colors hover:bg-[#ff5f57] group-hover:text-black/75 cursor-pointer">×</button>
         <button type="button" aria-label="Minimize window" title="Minimize" onClick={() => invokeWin('min')} className="flex h-[12px] w-[12px] items-center justify-center rounded-full bg-[#febc2e]/90 text-[8px] font-bold leading-none text-black/0 transition-colors hover:bg-[#febc2e] group-hover:text-black/75 cursor-pointer">−</button>
       </div>
     );
@@ -232,7 +232,7 @@ function SplashWindowControls() {
   return (
     <div data-no-drag="true" className="absolute right-0 top-0 z-20 flex items-stretch">
       <button type="button" aria-label="Minimize window" title="Minimize" onClick={() => invokeWin('min')} className="flex h-[30px] w-[36px] items-center justify-center text-white/60 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"><Minus className="h-3.5 w-3.5 stroke-[1.6]" /></button>
-      <button type="button" aria-label="Close Vexel" title="Close Vexel" onClick={() => invokeWin('close')} className="flex h-[30px] w-[38px] items-center justify-center text-white/60 transition-colors hover:bg-[#f23645] hover:text-white cursor-pointer"><X className="h-3.5 w-3.5 stroke-[1.7]" /></button>
+      <button type="button" aria-label="Close Tavi" title="Close Tavi" onClick={() => invokeWin('close')} className="flex h-[30px] w-[38px] items-center justify-center text-white/60 transition-colors hover:bg-[#f23645] hover:text-white cursor-pointer"><X className="h-3.5 w-3.5 stroke-[1.7]" /></button>
     </div>
   );
 }

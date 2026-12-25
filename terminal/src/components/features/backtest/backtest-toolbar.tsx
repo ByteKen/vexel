@@ -45,16 +45,16 @@ export function BacktestToolbar(props: BacktestToolbarProps) {
   } = props;
 
   return (
-    <div className="flex h-[30px] shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-line bg-[#0e0e0e] px-2">
+    <div className="flex h-[30px] shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-line bg-surface px-2">
       <div className="flex shrink-0 items-center gap-1.5">
         <select
           aria-label="Strategy script"
           value={activeScript?.id ?? ''}
           onChange={(e) => onSelectScript(e.target.value)}
-          className="h-[22px] max-w-[170px] truncate rounded-[3px] border border-line bg-[#141414] px-1.5 text-[10.5px] font-medium text-ink outline-none hover:border-line-focus cursor-pointer"
+          className="h-[22px] max-w-[170px] truncate rounded-[3px] border border-line bg-elevated px-1.5 text-[10.5px] font-medium text-ink outline-none hover:border-line-focus cursor-pointer"
         >
           {scripts.map((s) => (
-            <option key={s.id} value={s.id} className="bg-[#121212]">
+            <option key={s.id} value={s.id} className="bg-elevated">
               {s.name}{s.builtin ? ' (Built-in)' : ''}
             </option>
           ))}

@@ -100,7 +100,7 @@ export function ScriptSwitcherMenu({
           <button
             type="button"
             onClick={() => { onCreateBlank(); setOpen(false); }}
-            className="flex w-full items-center gap-1.5 border-t border-line bg-black/45 px-2.5 py-1.5 text-[10.5px] font-medium text-ink-secondary hover:bg-hover hover:text-ink cursor-pointer"
+            className="flex w-full items-center gap-1.5 border-t border-line bg-surface-deep px-2.5 py-1.5 text-[10.5px] font-medium text-ink-secondary hover:bg-hover hover:text-ink cursor-pointer"
           >
             <Plus className="h-3 w-3" />
             <span>New blank script</span>

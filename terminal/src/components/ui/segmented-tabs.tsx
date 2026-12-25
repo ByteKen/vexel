@@ -48,7 +48,7 @@ export function SegmentedTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.id)}
             className={cn(
-              'relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer',
+              'relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
               variant === 'underline'
                 ? 'px-2.5 py-2 text-[11px] font-medium'
                 : 'flex-1 rounded-[3px] px-2 py-1 text-[11px] font-medium',

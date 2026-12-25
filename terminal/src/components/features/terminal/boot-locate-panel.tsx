@@ -94,7 +94,7 @@ export function BootLocatePanel({
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-num text-[9px]">
                     <StatusCheck ok label="terminal64.exe" />
                     <StatusCheck ok={Boolean(term.dataDir)} label={term.dataDir ? (term.isPortable ? 'MQL5 (Portable)' : 'MQL5 Data') : 'Open MT5 once'} />
-                    <StatusCheck ok={term.eaInstalled} label={term.eaInstalled ? 'VexelBridge.ex5' : 'EA auto-install'} muted={!term.eaInstalled} />
+                    <StatusCheck ok={term.eaInstalled} label={term.eaInstalled ? 'TaviBridge.ex5' : 'EA auto-install'} muted={!term.eaInstalled} />
                     {term.metaeditorPath && <StatusCheck ok label="metaeditor64.exe" muted />}
                     {canAutoBoot && (
                       <span className="text-ink-secondary">

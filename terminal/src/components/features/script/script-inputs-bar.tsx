@@ -13,14 +13,14 @@ interface ScriptInputsBarProps {
 export function ScriptInputsBar({ inputs, hasOverrides, onChange, onReset }: ScriptInputsBarProps) {
   if (inputs.length === 0) {
     return (
-      <div className="border-b border-line bg-[#0d0d0d] px-3 py-1.5 text-[10px] text-ink-muted">
+      <div className="border-b border-line bg-surface-deep px-3 py-1.5 text-[10px] text-ink-muted">
         No <code className="font-num text-ink-secondary">input.*()</code> parameters declared in this script.
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-[#0d0d0d] px-3 py-1.5 text-[10px]">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface-deep px-3 py-1.5 text-[10px]">
       {inputs.map((inp) => (
         <label key={inp.id} className="inline-flex items-center gap-1.5 text-ink-secondary">
           <span className="max-w-[110px] truncate text-[9.5px] text-ink-muted" title={inp.title}>
@@ -37,7 +37,7 @@ export function ScriptInputsBar({ inputs, hasOverrides, onChange, onReset }: Scr
                 const n = Number(e.target.value);
                 if (Number.isFinite(n)) onChange(inp.id, inp.kind === 'int' ? Math.round(n) : n);
               }}
-              className="h-[21px] w-[58px] rounded-[3px] border border-line bg-[#161616] px-1.5 font-num text-[10px] text-ink outline-none focus:border-line-focus"
+              className="h-[21px] w-[58px] rounded-[3px] border border-line bg-elevated px-1.5 font-num text-[10px] text-ink outline-none focus:border-line-focus"
             />
           )}
           {inp.kind === 'bool' && (
@@ -60,7 +60,7 @@ export function ScriptInputsBar({ inputs, hasOverrides, onChange, onReset }: Scr
             <select
               value={String(inp.value)}
               onChange={(e) => onChange(inp.id, e.target.value)}
-              className="h-[21px] rounded-[3px] border border-line bg-[#161616] px-1 font-num text-[10px] text-ink outline-none focus:border-line-focus"
+              className="h-[21px] rounded-[3px] border border-line bg-elevated px-1 font-num text-[10px] text-ink outline-none focus:border-line-focus"
             >
               {(inp.options ?? []).map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -72,7 +72,7 @@ export function ScriptInputsBar({ inputs, hasOverrides, onChange, onReset }: Scr
               type="text"
               value={String(inp.value)}
               onChange={(e) => onChange(inp.id, e.target.value)}
-              className="h-[21px] w-[88px] rounded-[3px] border border-line bg-[#161616] px-1.5 text-[10px] text-ink outline-none focus:border-line-focus"
+              className="h-[21px] w-[88px] rounded-[3px] border border-line bg-elevated px-1.5 text-[10px] text-ink outline-none focus:border-line-focus"
             />
           )}
         </label>
@@ -92,7 +92,7 @@ export function ScriptInputsBar({ inputs, hasOverrides, onChange, onReset }: Scr
 
 export function ScriptSyntaxRefBar() {
   return (
-    <div className="max-h-[120px] overflow-y-auto border-b border-line bg-[#0d0d0d] px-3 py-2 text-[9.5px] leading-relaxed text-ink-muted">
+    <div className="max-h-[120px] overflow-y-auto border-b border-line bg-surface-deep px-3 py-2 text-[9.5px] leading-relaxed text-ink-muted">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[9.5px] text-ink-secondary">
         <span className="font-semibold">Quick Reference · Read-only local indicator interpreter</span>
         <span className="text-[9px] text-ink-muted">Compatible with common Pine Script v5 syntax (independent of TradingView)</span>

@@ -20,7 +20,7 @@ export function AlertToastStack() {
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: 18, scale: 0.96 }}
             transition={{ duration: 0.16 }}
-            className="pointer-events-auto flex items-start gap-2.5 rounded-[7px] border border-[#e5b84b]/55 bg-[#0d0d0d]/96 px-3.5 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.92)] backdrop-blur-md"
+            className="pointer-events-auto flex items-start gap-2.5 rounded-[7px] border border-[#e5b84b]/55 bg-elevated/96 px-3.5 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.92)] backdrop-blur-md"
           >
             <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-[#e5b84b]" />
             <button

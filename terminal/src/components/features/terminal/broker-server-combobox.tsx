@@ -115,7 +115,7 @@ export function BrokerServerCombobox({
       </div>
 
       {open && (
-        <div role="listbox" className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 overflow-hidden rounded-[6px] border border-line-focus bg-[#0d0d0d] shadow-[0_16px_40px_rgba(0,0,0,0.92)]">
+        <div role="listbox" className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 overflow-hidden rounded-[6px] border border-line-focus bg-surface-deep shadow-[0_16px_40px_rgba(0,0,0,0.92)]">
           <div className="max-h-[210px] overflow-y-auto py-1">
             {trimmedQuery.length > 0 && !hasExactMatch && (
               <button
@@ -148,7 +148,7 @@ export function BrokerServerCombobox({
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-line bg-black/60 px-2.5 py-1.5 text-[9.5px] text-ink-muted">
+          <div className="flex items-center justify-between border-t border-line bg-surface-deep px-2.5 py-1.5 text-[9.5px] text-ink-muted">
             <span>New broker? Type exact server name</span>
             {onOpenMt5 && (
               <button type="button" onMouseDown={(e) => { e.preventDefault(); onOpenMt5(); }} className="inline-flex items-center gap-1 text-ink-secondary hover:text-ink cursor-pointer">

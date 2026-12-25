@@ -30,7 +30,7 @@ export function NewsCalendarModal() {
             exit={{ opacity: 0, scale: 0.985, y: 6 }}
             transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[min(700px,86vh)] w-full max-w-[1040px] flex-col overflow-hidden rounded-[8px] border border-line-focus bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
+            className="flex h-[min(700px,86vh)] w-full max-w-[1040px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
           >
             <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-line bg-surface-deep px-4">
               <div className="flex items-center gap-2">
@@ -61,7 +61,7 @@ export function NewsCalendarModal() {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-auto bg-surface">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface">
               <EconomicCalendarView activeSymbol={symbol} />
             </div>
           </motion.div>

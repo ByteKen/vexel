@@ -13,7 +13,7 @@ interface PersistedChecklist {
   collapsed: boolean;
 }
 
-const LS_KEY = 'vexel.preTradeChecklist.v1';
+const LS_KEY = 'tavi.preTradeChecklist.v1';
 const MAX_LABEL_LEN = 120;
 
 export const DEFAULT_CHECKLIST_ITEMS: readonly Omit<ChecklistItem, 'checked'>[] = [

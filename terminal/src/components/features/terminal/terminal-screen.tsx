@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { useEffect } from 'react';
 import { BlotterView } from '@/components/features/blotter/blotter-view';
 import { ChartView } from '@/components/features/chart/chart-view';
 import { DrawingRailView } from '@/components/features/drawing-rail/drawing-rail-view';
@@ -9,10 +8,13 @@ import { PanelResizer } from '@/components/ui/panel-resizer';
 import { getSymbolSpec } from '@/constants/symbols';
 import { tickBus } from '@/lib/market/tick-bus';
 import { loadTicketLots } from '@/lib/risk/ticket-storage';
+import { useAgentStore } from '@/stores/agent-state';
 import { useAlertStore } from '@/stores/alert-state';
+import { useChartTabsStore } from '@/stores/chart-tabs-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { ChartTabsBar } from './chart-tabs-bar';
 import { RightSidebarRail } from './right-sidebar-rail';
 import { TerminalHeader } from './terminal-header';
 import {
@@ -21,8 +23,6 @@ import {
   resolveInstantOrderSide,
 } from './terminal-shortcuts-utils';
 
-const DOCK_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38, mass: 0.7 };
-
 export function TerminalScreen() {
   const rightDockTab = useWorkspaceStore((s) => s.rightDockTab);
   const rightDockOpen = useWorkspaceStore((s) => s.rightDockOpen);
@@ -30,7 +30,6 @@ export function TerminalScreen() {
   const setRightDockWidth = useWorkspaceStore((s) => s.setRightDockWidth);
   const blotterOpen = useWorkspaceStore((s) => s.blotterOpen);
   const setBlotterHeight = useWorkspaceStore((s) => s.setBlotterHeight);
-  const [resizingDock, setResizingDock] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -58,11 +57,18 @@ export function TerminalScreen() {
         return;
       }
 
+      if (event.ctrlKey && event.key === 'Tab') {
+        event.preventDefault();
+        useChartTabsStore.getState().cycleTab(event.shiftKey ? -1 : 1);
+        return;
+      }
+
       if (event.key === 'Escape') {
         const store = useWorkspaceStore.getState();
         const alerts = useAlertStore.getState();
         const replay = useReplayStore.getState();
         if (replay.status === 'picking') replay.cancelPickMode();
+        else if (useAgentStore.getState().ghostModalOpen) useAgentStore.getState().closeGhostModal();
         else if (alerts.modal) alerts.closeModal();
         else if (alerts.panelOpen) alerts.setPanelOpen(false);
         else if (store.commandPaletteOpen) store.setCommandPaletteOpen(false);
@@ -173,7 +179,6 @@ export function TerminalScreen() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const effectiveDockWidth = rightDockOpen ? rightDockWidth : 0;
   const defaultDockWidth = rightDockTab === 'agent' ? 368 : 304;
 
   return (
@@ -182,30 +187,35 @@ export function TerminalScreen() {
       <TerminalHeader />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <DrawingRailView />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <ChartTabsBar />
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="relative min-h-0 flex-1 overflow-hidden">
-            <ChartView />
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <DrawingRailView />
+
+            <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              <div className="relative min-h-0 flex-1 overflow-hidden">
+                <ChartView />
+              </div>
+
+              {blotterOpen && (
+                <PanelResizer
+                  onResize={(deltaY) => {
+                    const cur = useWorkspaceStore.getState().blotterHeight;
+                    setBlotterHeight(cur + deltaY);
+                  }}
+                  onDoubleClick={() => setBlotterHeight(176)}
+                />
+              )}
+
+              <BlotterView />
+            </main>
           </div>
-
-          {blotterOpen && (
-            <PanelResizer
-              onResize={(deltaY) => {
-                const cur = useWorkspaceStore.getState().blotterHeight;
-                setBlotterHeight(cur + deltaY);
-              }}
-              onDoubleClick={() => setBlotterHeight(176)}
-            />
-          )}
-
-          <BlotterView />
-        </main>
+        </div>
 
         {rightDockOpen && (
           <PanelResizer
             orientation="vertical"
-            onDragStateChange={setResizingDock}
             onResize={(deltaX) => {
               const maxAllowed = Math.max(300, Math.min(680, window.innerWidth - 360));
               const cur = useWorkspaceStore.getState().rightDockWidth;
@@ -215,16 +225,19 @@ export function TerminalScreen() {
           />
         )}
 
-        <motion.aside
-          animate={{ width: effectiveDockWidth, opacity: rightDockOpen ? 1 : 0 }}
-          transition={resizingDock ? { duration: 0 } : DOCK_SPRING}
+        <aside
           aria-hidden={!rightDockOpen}
-          className={rightDockOpen ? 'flex h-full shrink-0 flex-col overflow-hidden bg-surface' : 'pointer-events-none flex h-full shrink-0 flex-col overflow-hidden bg-surface'}
+          style={{ width: rightDockOpen ? rightDockWidth : 0 }}
+          className={
+            rightDockOpen
+              ? 'flex h-full shrink-0 flex-col overflow-hidden bg-surface opacity-100 transition-opacity duration-150'
+              : 'pointer-events-none flex h-full shrink-0 flex-col overflow-hidden bg-surface opacity-0'
+          }
         >
           <div style={{ width: rightDockWidth }} className="flex h-full shrink-0 flex-col overflow-hidden">
             <TradeDockView />
           </div>
-        </motion.aside>
+        </aside>
 
         <RightSidebarRail />
       </div>

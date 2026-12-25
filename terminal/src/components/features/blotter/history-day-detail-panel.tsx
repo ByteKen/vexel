@@ -195,7 +195,7 @@ export function HistoryDayDetailPanel({
                         <img
                           src={j.screenshotDataUrl}
                           alt={`${j.symbol} journal screenshot`}
-                          className="mt-1.5 h-[76px] w-full rounded-[3px] border border-line bg-black object-cover"
+                          className="mt-1.5 h-[76px] w-full rounded-[3px] border border-line bg-surface-deep object-cover"
                         />
                       )}
                       {j.title?.trim() && <div className="mt-1 font-medium text-ink">{j.title.trim()}</div>}

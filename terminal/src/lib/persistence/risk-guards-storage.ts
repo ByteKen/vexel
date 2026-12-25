@@ -1,6 +1,6 @@
 import type { RiskGuardConfig } from '@/lib/market/market.types';
 
-const LS_KEY = 'vexel.risk-guards.v1';
+const LS_KEY = 'tavi.risk-guards.v1';
 
 export function loadPersistedRiskGuards(): RiskGuardConfig | null {
   if (typeof window === 'undefined') return null;

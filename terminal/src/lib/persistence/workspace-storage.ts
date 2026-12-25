@@ -6,7 +6,7 @@ import type {
 } from '@/lib/drawings/drawing.types';
 import type { SymbolCode } from '@/lib/market/market.types';
 
-const LS_KEY = 'vexel.workspace.snapshot.v2';
+const LS_KEY = 'tavi.workspace.snapshot.v2';
 
 // Strict FIFO queue + per-drawing sequence map prevents stale drag upserts from resurrecting deleted drawings.
 let drawingQueue: Promise<void> = Promise.resolve();

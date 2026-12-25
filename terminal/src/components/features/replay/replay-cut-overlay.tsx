@@ -111,7 +111,7 @@ export function ReplayCutOverlay({ chart }: ReplayCutOverlayProps) {
           {hoverLabel && (
             <div
               style={{ left: Math.max(8, hoverX - 96) }}
-              className="pointer-events-none absolute bottom-10 rounded-[4px] border border-amber-500/60 bg-black/95 px-2 py-0.5 font-num text-[10px] text-amber-300 shadow-lg whitespace-nowrap"
+              className="pointer-events-none absolute bottom-10 rounded-[4px] border border-amber-500/60 bg-elevated/95 px-2 py-0.5 font-num text-[10px] text-amber-300 shadow-lg whitespace-nowrap"
             >
               {hoverLabel}
             </div>
@@ -122,7 +122,7 @@ export function ReplayCutOverlay({ chart }: ReplayCutOverlayProps) {
       {/* Top instruction pill */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="absolute top-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-500/65 bg-black/92 px-3.5 py-1.5 text-[11px] text-amber-200 shadow-xl backdrop-blur-md"
+        className="absolute top-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-500/65 bg-elevated/95 px-3.5 py-1.5 text-[11px] text-amber-200 shadow-xl backdrop-blur-md"
       >
         <Scissors className="h-3.5 w-3.5 text-amber-400" />
         <span className="font-medium">Click any candle to start Bar Replay</span>

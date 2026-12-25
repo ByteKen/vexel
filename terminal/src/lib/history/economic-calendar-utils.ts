@@ -3,7 +3,7 @@ import { formatClock12h } from '@/lib/market/chart-time-utils';
 import type { EconomicCalendarEvent, EconomicCalendarResponse } from '@/lib/bridge/mt5-mappers';
 
 export const ECON_CACHE_TTL_MS = 15 * 60_000;
-const STORAGE_PREFIX = 'vexel.econ.calendar.v2.';
+const STORAGE_PREFIX = 'tavi.econ.calendar.v2.';
 
 export const ECON_CURRENCIES = [
   'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'CNY',

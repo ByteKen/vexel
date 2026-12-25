@@ -23,7 +23,7 @@ export function IndicatorsHeaderButton() {
       aria-expanded={open}
       title="Indicators & Scripts (My Scripts, Favorites, Library)"
       className={cn(
-        'flex h-[29px] shrink-0 items-center gap-1.5 rounded-[4px] border px-2 text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer',
+        'flex h-[29px] shrink-0 items-center gap-1.5 rounded-[4px] border px-2 text-[11.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
         open
           ? 'border-line-focus bg-elevated text-ink'
           : 'border-transparent text-ink-secondary hover:border-line hover:bg-elevated hover:text-ink',

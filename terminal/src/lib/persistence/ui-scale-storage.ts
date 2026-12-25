@@ -1,6 +1,6 @@
 import { isTauriRuntime } from '@/lib/bridge/mt5-client';
 
-const UI_SCALE_KEY = 'vexel.uiScale.v1';
+const UI_SCALE_KEY = 'tavi.uiScale.v1';
 
 export const UI_SCALE_DEFAULT = 1.0;
 export const UI_SCALE_MIN = 0.85;

@@ -45,9 +45,15 @@ body,
   padding: 0;
   background-color: var(--bg-surface);
   color: var(--text-primary);
+  caret-color: var(--accent-bright);
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.4;
+}
+
+::selection {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--accent-bright);
 }
 
 .chart-canvas-bg {
@@ -76,12 +82,12 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2b2b2b;
+  background: var(--border-subtle);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4a4a4a;
+  background: var(--border-focus);
 }
 
 @keyframes heartbeat-pulse {
@@ -161,7 +167,6 @@ body,
 .chat-progress-indeterminate {
   background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.45) 45%, rgba(186, 230, 253, 0.9) 70%, transparent 100%);
   animation: chat-progress-slide 1.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform;
 }
 @keyframes chat-skeleton-sweep {
   0% { background-position: 180% 0; }
@@ -186,7 +191,7 @@ body,
 .chat-caret-blink { animation: chat-caret-blink 1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .chat-status-orb, .chat-caret-blink, .ai-plan-beam, .animate-heartbeat, .chat-progress-indeterminate, .chat-skeleton-bar { animation: none; }
-  .chat-shimmer-text { animation: none; background: none; color: #e8e8ee; -webkit-text-fill-color: #e8e8ee; }
+  .chat-shimmer-text { animation: none; background: none; color: var(--text-primary); -webkit-text-fill-color: var(--text-primary); }
   .chat-reveal-block { animation: none; }
 }
 

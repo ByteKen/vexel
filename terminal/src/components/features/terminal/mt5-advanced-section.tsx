@@ -77,7 +77,7 @@ export function Mt5AdvancedSection({
                 className="h-[28px] rounded-[4px] border border-line bg-elevated px-2 font-num text-[10px] text-ink outline-none"
               >
                 {terminals.map((t) => (
-                  <option key={t.executablePath} value={t.executablePath} className="bg-black">
+                  <option key={t.executablePath} value={t.executablePath} className="bg-elevated">
                     {t.executablePath}{t.isPortable ? ' (Portable)' : ''}
                   </option>
                 ))}

@@ -10,7 +10,7 @@ import type { BacktestConfig, BacktestReport, CsvOhlcvDataset } from '@/lib/back
 import type { Bar, SymbolCode, Timeframe } from '@/lib/market/market.types';
 import type { SavedScript } from '@/lib/script/script.types';
 
-const CONFIG_STORAGE_KEY = 'vexel.backtest.config.v1';
+const CONFIG_STORAGE_KEY = 'tavi.backtest.config.v1';
 
 function loadConfig(): BacktestConfig {
   if (typeof window === 'undefined') return { ...DEFAULT_BACKTEST_CONFIG };

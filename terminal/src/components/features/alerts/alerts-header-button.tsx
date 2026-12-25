@@ -67,8 +67,9 @@ export function AlertsHeaderButton() {
         onClick={togglePanel}
         title="Price alerts (Alt+A to create)"
         aria-label="Price alerts"
+        aria-expanded={panelOpen}
         className={cn(
-          'relative flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2 text-[11px] font-medium transition-colors cursor-pointer',
+          'relative flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
           panelOpen
             ? 'border-line-focus bg-hover text-white'
             : activeCount > 0
@@ -84,8 +85,8 @@ export function AlertsHeaderButton() {
       </button>
 
       {panelOpen && (
-        <div className="fixed right-3 top-[48px] z-[80] flex max-h-[480px] w-[356px] flex-col overflow-hidden rounded-[7px] border border-[#2f2f2f] bg-[#101010] shadow-[0_20px_54px_rgba(0,0,0,0.92)]">
-          <div className="flex items-center justify-between border-b border-[#242424] px-3.5 py-2.5">
+        <div className="fixed right-3 top-[48px] z-[80] flex max-h-[480px] w-[356px] flex-col overflow-hidden rounded-[7px] border border-line bg-elevated shadow-[0_20px_54px_rgba(0,0,0,0.92)]">
+          <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
             <div className="flex items-center gap-3 text-[11.5px]">
               <button
                 type="button"
@@ -112,7 +113,7 @@ export function AlertsHeaderButton() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-[#1c1c1c]">
+          <div className="flex-1 overflow-y-auto divide-y divide-line-muted">
             {tab === 'alerts' ? (
               alerts.length === 0 ? (
                 <div className="px-4 py-8 text-center text-[11.5px] text-ink-muted">
@@ -120,14 +121,14 @@ export function AlertsHeaderButton() {
                 </div>
               ) : (
                 alerts.map((al) => (
-                  <div key={al.id} className="group flex items-center justify-between gap-2 px-3.5 py-2.5 hover:bg-[#171717]">
+                  <div key={al.id} className="group flex items-center justify-between gap-2 px-3.5 py-2.5 hover:bg-hover">
                     <button
                       type="button"
                       onClick={() => { setSymbol(al.symbol); setPanelOpen(false); }}
                       className="min-w-0 flex-1 text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-1.5">
-                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', al.enabled ? 'bg-[#e5b84b]' : 'bg-[#555555]')} />
+                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', al.enabled ? 'bg-[#e5b84b]' : 'bg-line-focus')} />
                         <span className={cn('font-num text-[11.5px] font-semibold', al.enabled ? 'text-white' : 'text-ink-muted')}>
                           {al.symbol}
                         </span>
@@ -143,7 +144,7 @@ export function AlertsHeaderButton() {
                         type="button"
                         title={al.enabled ? 'Pause alert' : 'Reactivate alert'}
                         onClick={() => { void toggleAlert(al.id, !al.enabled); }}
-                        className="flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:bg-[#262626] hover:text-white cursor-pointer"
+                        className="flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:bg-hover hover:text-white cursor-pointer"
                       >
                         {al.enabled ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                       </button>
@@ -151,7 +152,7 @@ export function AlertsHeaderButton() {
                         type="button"
                         title="Edit alert"
                         onClick={() => openEditAlert(al)}
-                        className="flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:bg-[#262626] hover:text-white cursor-pointer"
+                        className="flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:bg-hover hover:text-white cursor-pointer"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -177,7 +178,7 @@ export function AlertsHeaderButton() {
                   key={log.id}
                   type="button"
                   onClick={() => { setSymbol(log.symbol); setPanelOpen(false); }}
-                  className="flex w-full flex-col gap-0.5 px-3.5 py-2.5 text-left hover:bg-[#171717] cursor-pointer"
+                  className="flex w-full flex-col gap-0.5 px-3.5 py-2.5 text-left hover:bg-hover cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-num text-[11px] font-semibold text-white">
@@ -193,7 +194,7 @@ export function AlertsHeaderButton() {
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#242424] bg-[#0c0c0c] px-3.5 py-2 text-[10.5px]">
+          <div className="flex items-center justify-between border-t border-line bg-surface-deep px-3.5 py-2 text-[10.5px]">
             <button
               type="button"
               onClick={() => { void handleTest(); }}

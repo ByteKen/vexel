@@ -96,7 +96,7 @@ export function PendingOrdersTableView({
             <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
               {eaOutdated ? (
                 <span>
-                  No pending orders synced — update VexelBridge EA to v{bundledEaVersion ?? '1.47'} to stream live MT5 Limit &amp; Stop orders.{' '}
+                  No pending orders synced — update TaviBridge EA to v{bundledEaVersion ?? '1.49'} to stream live MT5 Limit &amp; Stop orders.{' '}
                   {onUpdateEa && (
                     <button type="button" onClick={onUpdateEa} className="underline text-ink hover:text-white cursor-pointer">
                       Update EA
@@ -131,7 +131,7 @@ export function PendingOrdersTableView({
                   <button
                     type="button"
                     onClick={() => onCancel(ord.id)}
-                    className="rounded-[3px] border border-line px-1.5 py-0.5 text-[9.5px] text-ink-secondary hover:border-bear/60 hover:text-bear-bright cursor-pointer"
+                    className="h-[24px] rounded-[3px] border border-line bg-elevated px-2 text-[10px] text-ink-secondary hover:border-bear/60 hover:text-bear-bright focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -233,10 +233,10 @@ function PositionRow({
       <td ref={rRef} className="px-2 py-1.5 text-right font-medium text-ink-muted">—</td>
       <td ref={pnlRef} className="px-2 py-1.5 text-right font-semibold text-bull-bright">+$0.00</td>
       <td className="px-3 py-1.5 text-right">
-        <div className="inline-flex items-center gap-1">
-          <button type="button" disabled={closing} title="Move SL to breakeven" onClick={onBe} className="h-[20px] rounded-[3px] border border-line bg-elevated px-1.5 text-[9.5px] font-medium text-ink-secondary hover:border-accent/60 hover:text-accent-bright disabled:opacity-40 cursor-pointer">BE</button>
-          <button type="button" disabled={closing} title="Close half position" onClick={onHalf} className="h-[20px] rounded-[3px] border border-line bg-elevated px-1.5 text-[9.5px] font-medium text-ink-secondary hover:border-accent/60 hover:text-accent-bright disabled:opacity-40 cursor-pointer">50%</button>
-          <button type="button" disabled={closing} title={closing ? 'Closing position…' : 'Close position'} onClick={onClose} className="flex h-[20px] w-[20px] items-center justify-center rounded-[3px] border border-line bg-elevated text-ink-secondary hover:border-bear/60 hover:text-bear-bright disabled:opacity-40 cursor-pointer"><X className="h-2.5 w-2.5" /></button>
+        <div className="inline-flex items-center gap-1.5">
+          <button type="button" disabled={closing} aria-label={`Move ${pos.symbol} stop loss to breakeven`} title="Move SL to breakeven" onClick={onBe} className="h-[24px] min-w-[26px] rounded-[3px] border border-line bg-elevated px-1.5 text-[10px] font-medium text-ink-secondary hover:border-line-focus hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus disabled:opacity-40 cursor-pointer">BE</button>
+          <button type="button" disabled={closing} aria-label={`Close half of ${pos.symbol} position`} title="Close half position" onClick={onHalf} className="h-[24px] min-w-[30px] rounded-[3px] border border-line bg-elevated px-1.5 text-[10px] font-medium text-ink-secondary hover:border-line-focus hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus disabled:opacity-40 cursor-pointer">50%</button>
+          <button type="button" disabled={closing} aria-label={closing ? `Closing ${pos.symbol} position` : `Close ${pos.symbol} position`} title={closing ? 'Closing position…' : 'Close position'} onClick={onClose} className="flex h-[24px] w-[24px] items-center justify-center rounded-[3px] border border-line bg-elevated text-ink-secondary hover:border-bear/60 hover:text-bear-bright focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus disabled:opacity-40 cursor-pointer"><X className="h-3 w-3" /></button>
         </div>
       </td>
     </tr>

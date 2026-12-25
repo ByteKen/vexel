@@ -77,9 +77,9 @@ export function ScriptEditorView() {
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#080808]">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface-deep">
         {/* Compact toolbar */}
-        <div className="flex h-[28px] shrink-0 items-center justify-between gap-2 border-b border-line bg-[#0e0e0e] px-2">
+        <div className="flex h-[28px] shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <ScriptSwitcherMenu
               scripts={scripts}

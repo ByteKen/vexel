@@ -65,8 +65,8 @@ export function TimeframePickerView({ timeframe, onSelect }: TimeframePickerView
   };
 
   return (
-    <div ref={wrapRef} className="relative flex shrink-0 items-center gap-0.5">
-      <nav aria-label="Timeframes" className="flex shrink-0 items-center gap-0.5">
+    <div ref={wrapRef} className="relative flex min-w-0 shrink items-center gap-0.5">
+      <nav aria-label="Timeframes" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {favorites.map((tf) => (
           <InlineTfButton key={tf} tf={tf} active={tf === timeframe} onClick={() => onSelect(tf)} />
         ))}
@@ -79,9 +79,10 @@ export function TimeframePickerView({ timeframe, onSelect }: TimeframePickerView
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        aria-label="All timeframes and custom intervals"
         title="All timeframes & custom intervals"
         className={cn(
-          'flex h-[28px] w-[20px] items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
+          'flex h-[28px] w-[22px] items-center justify-center rounded-[4px] border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
           open
             ? 'border-line-focus bg-elevated text-ink'
             : 'border-transparent text-ink-muted hover:border-line hover:bg-elevated hover:text-ink',
@@ -116,13 +117,13 @@ export function TimeframePickerView({ timeframe, onSelect }: TimeframePickerView
                     value={customCount}
                     onChange={(e) => { setCustomCount(e.target.value); setCustomError(null); }}
                     aria-label="Interval count"
-                    className="h-[26px] w-[58px] rounded-[3px] border border-line bg-[#0c0c0c] px-2 font-num text-[11px] text-ink outline-none focus:border-line-focus"
+                    className="h-[26px] w-[58px] rounded-[3px] border border-line bg-surface-deep px-2 font-num text-[11px] text-ink outline-none focus:border-line-focus"
                   />
                   <select
                     value={customUnit}
                     onChange={(e) => { setCustomUnit(e.target.value as TimeframeUnit); setCustomError(null); }}
                     aria-label="Interval unit"
-                    className="h-[26px] flex-1 rounded-[3px] border border-line bg-[#0c0c0c] px-1.5 text-[11px] text-ink outline-none focus:border-line-focus"
+                    className="h-[26px] flex-1 rounded-[3px] border border-line bg-surface-deep px-1.5 text-[11px] text-ink outline-none focus:border-line-focus"
                   >
                     {UNIT_OPTIONS.map((u) => (
                       <option key={u.value} value={u.value}>{u.label}</option>
@@ -169,7 +170,7 @@ function InlineTfButton({ tf, active, temporary, onClick }: { tf: Timeframe; act
       type="button"
       onClick={onClick}
       className={cn(
-        'relative flex h-[30px] items-center rounded-[4px] px-2 font-num text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer',
+        'relative flex h-[30px] items-center rounded-[4px] px-2 font-num text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
         temporary ? 'bg-hover/80 text-accent-bright' : active ? 'text-accent-bright' : 'text-ink-secondary hover:bg-hover/60 hover:text-ink',
       )}
     >

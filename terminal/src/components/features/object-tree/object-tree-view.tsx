@@ -187,7 +187,7 @@ export function ObjectTreeView() {
         {tree.ungrouped.map((item) => renderDrawingRow(item))}
 
         {tree.totalCount === 0 && tree.folders.length === 0 && (
-          <div className="px-2 py-3 text-[11.5px] text-[#7c808e]">
+          <div className="px-2 py-3 text-[11.5px] text-ink-muted">
             No drawings on {symbol} yet.
           </div>
         )}
@@ -213,12 +213,12 @@ function ToolbarBtn({
       className={cn(
         'flex h-[26px] w-[26px] items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45',
         disabled
-          ? 'text-[#4c4f5c] cursor-not-allowed'
+          ? 'text-ink-muted cursor-not-allowed'
           : active
             ? 'bg-white/[0.12] text-white cursor-pointer'
             : danger
-              ? 'text-[#8e92a2] hover:bg-bear/15 hover:text-bear-bright cursor-pointer'
-              : 'text-[#8e92a2] hover:bg-white/[0.07] hover:text-white cursor-pointer',
+              ? 'text-ink-muted hover:bg-bear/15 hover:text-bear-bright cursor-pointer'
+              : 'text-ink-muted hover:bg-white/[0.07] hover:text-white cursor-pointer',
       )}
     >
       {children}

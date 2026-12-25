@@ -1,9 +1,9 @@
 import { defaultMt5Transport, isWindowsDesktop } from '@/lib/platform';
 import type { Mt5AccountProfile, Mt5TerminalInfo, TransportKind } from '@/lib/market/market.types';
 
-const ACCOUNTS_KEY = 'vexel.mt5.accounts.v1';
-const AUTOBOOT_KEY = 'vexel.mt5.autoboot.v1';
-const CLOSE_TO_TRAY_KEY = 'vexel.closeToTray.v1';
+const ACCOUNTS_KEY = 'tavi.mt5.accounts.v1';
+const AUTOBOOT_KEY = 'tavi.mt5.autoboot.v1';
+const CLOSE_TO_TRAY_KEY = 'tavi.closeToTray.v1';
 const MAX_ACCOUNTS = 16;
 
 function readStorage(key: string): string | null {

@@ -68,7 +68,7 @@ export function RightSidebarRail() {
         </RightRailButton>
 
         <RightRailButton
-          label="Trading"
+          label="Execution"
           active={isDrawerActive('trade')}
           onClick={() => handleDrawerClick('trade')}
         >
@@ -164,10 +164,10 @@ function RightRailButton({ label, shortcut, active, badge, dot, onClick, childre
       aria-pressed={active}
       title={shortcut ? `${label} (${shortcut})` : label}
       className={cn(
-        'group/btn relative flex h-[36px] w-[36px] items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer',
+        'group/btn relative flex h-[36px] w-[36px] items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
         active
-          ? 'bg-[#2a2a2a] text-white'
-          : 'text-ink-secondary hover:bg-hover hover:text-white',
+          ? 'bg-active text-accent-bright'
+          : 'text-ink-secondary hover:bg-hover hover:text-ink',
       )}
     >
       {children}
@@ -193,7 +193,7 @@ function RightRailButton({ label, shortcut, active, badge, dot, onClick, childre
         </span>
       )}
 
-      <span className="pointer-events-none absolute right-[46px] z-50 hidden items-center gap-2 rounded-[4px] border border-[#2f2f2f] bg-[#141414] px-2.5 py-1 text-[11.5px] font-medium text-ink shadow-lg whitespace-nowrap group-hover/btn:flex">
+      <span className="pointer-events-none absolute right-[46px] z-50 hidden items-center gap-2 rounded-[4px] border border-line bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-ink shadow-lg whitespace-nowrap group-hover/btn:flex group-focus-visible/btn:flex">
         <span>{label}</span>
         {shortcut && <span className="font-num text-[10.5px] text-ink-muted">{shortcut}</span>}
       </span>

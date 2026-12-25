@@ -32,7 +32,9 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
   const bucket = useEconomicCalendarStore((s) => s.weeks[week]);
   const ensureWeek = useEconomicCalendarStore((s) => s.ensureWeek);
   const showOnChart = useEconomicCalendarStore((s) => s.showOnChart);
+  const pinImpact = useEconomicCalendarStore((s) => s.pinImpact);
   const toggleShowOnChart = useEconomicCalendarStore((s) => s.toggleShowOnChart);
+  const setPinImpact = useEconomicCalendarStore((s) => s.setPinImpact);
   const refreshTodayBadge = useEconomicCalendarStore((s) => s.refreshTodayBadge);
   const bridgeConnected = useWorkspaceStore((s) => s.bridge.connected);
 
@@ -72,8 +74,8 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
     );
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-muted bg-surface-deep/70 px-3 py-1.5 text-[10px]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-deep px-3 py-1.5 text-[10px]">
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex rounded-[3px] border border-line bg-elevated p-0.5 text-[9.5px]">
             <button type="button" onClick={() => setWeek('this')} className={pillCls(week === 'this')}>This Week</button>
@@ -119,17 +121,32 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
           <span className="hidden md:inline">
             {filtered.length} events · updated {formatCacheAge(bucket.fetchedAtMs, nowMs)} · {bucket.source}
           </span>
-          <button
-            type="button"
-            onClick={toggleShowOnChart}
-            title="Show or hide economic news pins above the chart time axis"
-            className={cn(
-              'h-[22px] rounded-[3px] border px-2 font-sans text-[9.5px] font-medium transition-colors cursor-pointer',
-              showOnChart ? 'border-white/60 bg-white/10 text-ink' : 'border-line bg-elevated text-ink-muted hover:text-ink',
+          <div className="flex items-center overflow-hidden rounded-[3px] border border-line bg-elevated font-sans text-[9.5px]">
+            <button
+              type="button"
+              onClick={toggleShowOnChart}
+              title="Show or hide economic news pins above the chart time axis"
+              className={cn(
+                'h-[22px] px-2 font-medium transition-colors cursor-pointer',
+                showOnChart ? 'bg-white/12 text-ink' : 'text-ink-muted hover:text-ink',
+              )}
+            >
+              Pins: {showOnChart ? 'ON' : 'OFF'}
+            </button>
+            {showOnChart && (
+              <button
+                type="button"
+                onClick={() => setPinImpact(pinImpact === 'high' ? 'med+' : 'high')}
+                title={pinImpact === 'high' ? 'Chart shows High impact only — click to include Medium' : 'Chart shows Medium + High — click for High only'}
+                className={cn(
+                  'h-[22px] border-l border-line px-1.5 font-num text-[9px] font-semibold transition-colors cursor-pointer',
+                  pinImpact === 'high' ? 'bg-bear/18 text-bear-bright' : 'bg-amber-400/14 text-amber-300',
+                )}
+              >
+                {pinImpact === 'high' ? 'HIGH' : 'MED+'}
+              </button>
             )}
-          >
-            Chart Pins: {showOnChart ? 'ON' : 'OFF'}
-          </button>
+          </div>
           <button
             type="button"
             disabled={bucket.loading}
@@ -143,51 +160,53 @@ export function EconomicCalendarView({ activeSymbol }: EconomicCalendarViewProps
       </div>
 
       {bucket.notice && (
-        <div className="flex items-center gap-1.5 border-b border-line-muted bg-hover/50 px-3 py-1 text-[10px] text-ink-secondary">
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-line-muted bg-hover/50 px-3 py-1 text-[10px] text-ink-secondary">
           <AlertCircle className="h-3 w-3 shrink-0 text-ink-muted" />
           <span>{bucket.notice}</span>
         </div>
       )}
 
-      <table className="w-full border-collapse text-left font-num text-[11px]">
-        <thead className="sticky top-0 z-10 bg-surface font-sans text-[9.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
-          <tr className="border-b border-line-muted">
-            <th className="px-3 py-1.5">Local Time</th>
-            <th className="px-2 py-1.5">When</th>
-            <th className="px-2 py-1.5">CCY</th>
-            <th className="px-2 py-1.5">Impact</th>
-            <th className="px-2 py-1.5">Event</th>
-            <th className="px-2 py-1.5 text-right">Actual</th>
-            <th className="px-2 py-1.5 text-right">Forecast</th>
-            <th className="px-3 py-1.5 text-right">Previous</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bucket.loading && filtered.length === 0 ? (
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="w-full border-collapse text-left font-num text-[11px]">
+          <thead className="sticky top-0 z-10 bg-surface font-sans text-[9.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted shadow-[0_1px_0_0_var(--border-subtle)]">
             <tr>
-              <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
-                Loading economic calendar…
-              </td>
+              <th className="px-3 py-1.5">Local Time</th>
+              <th className="px-2 py-1.5">When</th>
+              <th className="px-2 py-1.5">CCY</th>
+              <th className="px-2 py-1.5">Impact</th>
+              <th className="px-2 py-1.5">Event</th>
+              <th className="px-2 py-1.5 text-right">Actual</th>
+              <th className="px-2 py-1.5 text-right">Forecast</th>
+              <th className="px-3 py-1.5 text-right">Previous</th>
             </tr>
-          ) : bucket.error && filtered.length === 0 ? (
-            <tr>
-              <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-bear-bright">
-                {bucket.error}
-              </td>
-            </tr>
-          ) : filtered.length === 0 ? (
-            <tr>
-              <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
-                No calendar events match the current filters.
-              </td>
-            </tr>
-          ) : (
-            filtered.map(({ ev, eventMs }, idx) => (
-              <CalendarEventRow key={`${ev.date}-${ev.country}-${ev.title}-${idx}`} ev={ev} eventMs={eventMs} nowMs={nowMs} />
-            ))
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {bucket.loading && filtered.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
+                  Loading economic calendar…
+                </td>
+              </tr>
+            ) : bucket.error && filtered.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-bear-bright">
+                  {bucket.error}
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-3 py-6 text-center font-sans text-[11px] text-ink-muted">
+                  No calendar events match the current filters.
+                </td>
+              </tr>
+            ) : (
+              filtered.map(({ ev, eventMs }, idx) => (
+                <CalendarEventRow key={`${ev.date}-${ev.country}-${ev.title}-${idx}`} ev={ev} eventMs={eventMs} nowMs={nowMs} />
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

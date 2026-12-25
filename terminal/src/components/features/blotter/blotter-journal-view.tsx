@@ -95,7 +95,7 @@ export function TradeJournalView({ entries, symbol, timeframe, pinnedCount, onDe
                   <img
                     src={item.screenshotDataUrl}
                     alt=""
-                    className="h-[24px] w-[38px] shrink-0 rounded-[2px] border border-line bg-black object-cover"
+                    className="h-[24px] w-[38px] shrink-0 rounded-[2px] border border-line bg-surface-deep object-cover"
                   />
                 ) : (
                   <span className="flex h-[24px] w-[38px] shrink-0 items-center justify-center rounded-[2px] border border-line-muted bg-surface-deep text-ink-muted/40">

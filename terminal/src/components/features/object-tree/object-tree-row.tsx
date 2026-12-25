@@ -46,11 +46,11 @@ export function DrawingTreeRow({
         indented && 'pl-7',
         selected || multiSelected
           ? 'bg-white/[0.1] text-white'
-          : 'text-[#d4d6de] hover:bg-white/[0.045] hover:text-white',
+          : 'text-ink hover:bg-white/[0.045] hover:text-white',
         isDropTarget && 'ring-1 ring-inset ring-sky-400/70 bg-sky-400/10',
       )}
     >
-      <span className={cn('flex h-[18px] w-[18px] shrink-0 items-center justify-center', dimmed ? 'opacity-40' : 'text-[#b4b8c6]')}>
+      <span className={cn('flex h-[18px] w-[18px] shrink-0 items-center justify-center', dimmed ? 'opacity-40' : 'text-ink-secondary')}>
         {item.kind === 'emoji' ? (
           <span className="text-[15px] leading-none">{item.label || '😀'}</span>
         ) : (
@@ -58,14 +58,14 @@ export function DrawingTreeRow({
         )}
       </span>
 
-      <span className={cn('min-w-0 flex-1 truncate', dimmed && 'text-[#6c707e]')}>
+      <span className={cn('min-w-0 flex-1 truncate', dimmed && 'text-ink-muted')}>
         {label}
       </span>
 
       {offTimeframe && !item.hidden && (
         <span
           title="Hidden on current timeframe"
-          className="shrink-0 rounded-[3px] border border-white/[0.08] bg-white/[0.03] px-1 py-0.25 font-num text-[9px] text-[#7a7e8c]"
+          className="shrink-0 rounded-[3px] border border-white/[0.08] bg-white/[0.03] px-1 py-0.25 font-num text-[9px] text-ink-muted"
         >
           TF
         </span>
@@ -119,14 +119,14 @@ export function FolderTreeRow({
       onClick={() => { if (!editing) onToggleCollapse(); }}
       onDoubleClick={(e) => { e.stopPropagation(); setDraft(folder.name); setEditing(true); }}
       className={cn(
-        'group flex h-[32px] items-center gap-1.5 rounded-[6px] px-1.5 text-[12px] text-[#dce0ea] transition-colors select-none cursor-pointer hover:bg-white/[0.045]',
+        'group flex h-[32px] items-center gap-1.5 rounded-[6px] px-1.5 text-[12px] text-ink transition-colors select-none cursor-pointer hover:bg-white/[0.045]',
         isDropTarget && 'ring-1 ring-inset ring-sky-400/75 bg-sky-400/12',
       )}
     >
-      <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-[#7c808e] transition-transform duration-150', !folder.collapsed && 'rotate-90')} />
+      <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150', !folder.collapsed && 'rotate-90')} />
       {folder.collapsed
-        ? <Folder className="h-3.5 w-3.5 shrink-0 text-[#9ca0ae]" />
-        : <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#b6bac8]" />}
+        ? <Folder className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
+        : <FolderOpen className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />}
 
       {editing ? (
         <input
@@ -139,15 +139,15 @@ export function FolderTreeRow({
             if (e.key === 'Enter') commit();
             if (e.key === 'Escape') { setDraft(folder.name); setEditing(false); }
           }}
-          className="h-[22px] min-w-0 flex-1 rounded-[4px] border border-white/25 bg-[#121218] px-1.5 text-[12px] text-white outline-none"
+          className="h-[22px] min-w-0 flex-1 rounded-[4px] border border-white/25 bg-elevated px-1.5 text-[12px] text-white outline-none"
         />
       ) : (
-        <span className={cn('min-w-0 flex-1 truncate font-medium', folder.hidden && 'text-[#6c707e]')}>
+        <span className={cn('min-w-0 flex-1 truncate font-medium', folder.hidden && 'text-ink-muted')}>
           {folder.name}
         </span>
       )}
 
-      <span className="shrink-0 font-num text-[10px] text-[#7a7e8c] group-hover:hidden">{count}</span>
+      <span className="shrink-0 font-num text-[10px] text-ink-muted group-hover:hidden">{count}</span>
 
       <div className="flex shrink-0 items-center gap-0.5">
         <RowIconButton label={folder.locked ? 'Unlock group' : 'Lock group'} persistent={folder.locked} active={folder.locked} onClick={onToggleLocked}>
@@ -179,14 +179,14 @@ export function IndicatorTreeRow({
   icon, label, subtitle, accentColor, hidden, onToggleHidden, onOpenSettings, onRemove,
 }: IndicatorTreeRowProps) {
   return (
-    <div className="group flex h-[32px] items-center gap-2 rounded-[6px] px-2 text-[12px] text-[#d4d6de] transition-colors select-none hover:bg-white/[0.045] hover:text-white">
-      <span className={cn('flex h-[18px] w-[18px] shrink-0 items-center justify-center', hidden ? 'opacity-40' : 'text-[#9ea2b0]')}>
+    <div className="group flex h-[32px] items-center gap-2 rounded-[6px] px-2 text-[12px] text-ink transition-colors select-none hover:bg-white/[0.045] hover:text-white">
+      <span className={cn('flex h-[18px] w-[18px] shrink-0 items-center justify-center', hidden ? 'opacity-40' : 'text-ink-secondary')}>
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
         {accentColor && <span aria-hidden="true" style={{ backgroundColor: accentColor }} className={cn('h-1.5 w-1.5 shrink-0 rounded-full', hidden && 'opacity-35')} />}
-        <span className={cn('truncate', hidden && 'text-[#6c707e]')}>{label}</span>
-        {subtitle && <span className="shrink-0 font-num text-[10.5px] text-[#7c808e]">{subtitle}</span>}
+        <span className={cn('truncate', hidden && 'text-ink-muted')}>{label}</span>
+        {subtitle && <span className="shrink-0 font-num text-[10.5px] text-ink-muted">{subtitle}</span>}
       </span>
       <div className="flex shrink-0 items-center gap-0.5">
         <RowIconButton label="Settings" onClick={onOpenSettings}><Settings className="h-3 w-3" /></RowIconButton>
@@ -221,8 +221,8 @@ function RowIconButton({
         active
           ? 'text-white hover:bg-white/[0.1]'
           : danger
-            ? 'text-[#8e92a0] hover:bg-bear/15 hover:text-bear-bright'
-            : 'text-[#8e92a0] hover:bg-white/[0.08] hover:text-white',
+            ? 'text-ink-muted hover:bg-bear/15 hover:text-bear-bright'
+            : 'text-ink-muted hover:bg-white/[0.08] hover:text-white',
       )}
     >
       {children}

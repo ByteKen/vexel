@@ -1,4 +1,4 @@
-const LEGAL_CONSENT_STORAGE_KEY = 'vexel.legal-consent.v1';
+const LEGAL_CONSENT_STORAGE_KEY = 'tavi.legal-consent.v1';
 export const LEGAL_CONSENT_VERSION = '2026-12-v1';
 
 interface StoredConsent {
@@ -6,7 +6,7 @@ interface StoredConsent {
   acceptedAt: number;
 }
 
-/** Returns true if the user has already accepted the current Vexel Terms & Privacy notice. */
+/** Returns true if the user has already accepted the current Tavi Terms & Privacy notice. */
 export function hasAcceptedLegalConsent(): boolean {
   if (typeof window === 'undefined') return true;
   try {

@@ -1,8 +1,8 @@
 import { isTauriRuntime } from '@/lib/bridge/mt5-client';
 import { isSafeHttpsUrl } from './changelog-utils';
-import { VEXEL_FALLBACK_VERSION } from './update-check-utils';
+import { TAVI_FALLBACK_VERSION } from './update-check-utils';
 
-const SKIPPED_VERSION_KEY = 'vexel.skippedUpdateVersion.v1';
+const SKIPPED_VERSION_KEY = 'tavi.skippedUpdateVersion.v1';
 
 export type UpdateInstallPhase =
   | 'idle'
@@ -56,16 +56,16 @@ export function clearSkippedUpdateVersion(): void {
 }
 
 export async function getAppRuntimeVersions(): Promise<{ appVersion: string; tauriVersion: string | null }> {
-  if (!isTauriRuntime()) return { appVersion: VEXEL_FALLBACK_VERSION, tauriVersion: null };
+  if (!isTauriRuntime()) return { appVersion: TAVI_FALLBACK_VERSION, tauriVersion: null };
   try {
     const { getVersion, getTauriVersion } = await import('@tauri-apps/api/app');
     const [appVersion, tauriVersion] = await Promise.all([
-      getVersion().catch(() => VEXEL_FALLBACK_VERSION),
+      getVersion().catch(() => TAVI_FALLBACK_VERSION),
       getTauriVersion().catch(() => null),
     ]);
     return { appVersion, tauriVersion };
   } catch {
-    return { appVersion: VEXEL_FALLBACK_VERSION, tauriVersion: null };
+    return { appVersion: TAVI_FALLBACK_VERSION, tauriVersion: null };
   }
 }
 
@@ -82,7 +82,7 @@ export async function installNativeAppUpdate(
     import('@tauri-apps/api/core'),
     import('@tauri-apps/api/event'),
   ]);
-  const unlisten = await listen<UpdateProgressEvent>('vexel://update-progress', (event) => {
+  const unlisten = await listen<UpdateProgressEvent>('tavi://update-progress', (event) => {
     if (event.payload) onProgress(event.payload);
   });
   try {

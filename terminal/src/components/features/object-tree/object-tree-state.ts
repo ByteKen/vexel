@@ -4,7 +4,7 @@ import type { ObjectTreeFolder } from './object-tree-utils';
 
 export type ObjectTreeSubTab = 'tree' | 'data';
 
-const STORAGE_KEY = 'vexel.object-tree.v1';
+const STORAGE_KEY = 'tavi.object-tree.v1';
 
 interface PersistedObjectTree {
   subTab?: ObjectTreeSubTab;

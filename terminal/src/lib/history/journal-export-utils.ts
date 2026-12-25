@@ -30,7 +30,7 @@ export function buildJournalFilename(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 28);
-  return `vexel-${sym}-${tf}-${datePart}${rawSlug ? `-${rawSlug}` : ''}-${kind}.png`;
+  return `tavi-${sym}-${tf}-${datePart}${rawSlug ? `-${rawSlug}` : ''}-${kind}.png`;
 }
 
 export function filterJournalEntries(
@@ -121,7 +121,7 @@ export async function renderJournalCardPng(entry: JournalEntry): Promise<string>
 
   ctx.fillStyle = '#f0f0f0';
   ctx.font = '600 15px "JetBrains Mono", monospace';
-  ctx.fillText(`Vexel // JOURNAL   ·   ${entry.symbol}   ${entry.timeframe}`, PAD, 39);
+  ctx.fillText(`Tavi // JOURNAL   ·   ${entry.symbol}   ${entry.timeframe}`, PAD, 39);
 
   const outcome = entry.outcome ?? 'OPEN';
   const badges: Array<{ label: string; bg: string; fg: string }> = [
@@ -188,7 +188,7 @@ export async function renderJournalCardPng(entry: JournalEntry): Promise<string>
 
   ctx.fillStyle = '#5c5c5c';
   ctx.font = '400 11px "JetBrains Mono", monospace';
-  ctx.fillText('LOCAL-FIRST SNAPSHOT · Vexel MT5 TERMINAL', PAD, H - 16);
+  ctx.fillText('LOCAL-FIRST SNAPSHOT · Tavi MT5 TERMINAL', PAD, H - 16);
   return canvas.toDataURL('image/png');
 }
 

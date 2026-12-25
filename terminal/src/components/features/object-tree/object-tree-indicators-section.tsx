@@ -98,9 +98,9 @@ export function ObjectTreeIndicatorsSection() {
       )}
 
       <div className="mt-1.5 border-t border-white/[0.06] pt-1.5">
-        <div className="flex h-[32px] items-center justify-between gap-2 rounded-[6px] px-2 text-[12px] font-medium text-[#e8eaf2] select-none">
+        <div className="flex h-[32px] items-center justify-between gap-2 rounded-[6px] px-2 text-[12px] font-medium text-ink select-none">
           <span className="flex min-w-0 items-center gap-2">
-            <CandlestickChart className="h-4 w-4 shrink-0 text-[#9ea2b0]" />
+            <CandlestickChart className="h-4 w-4 shrink-0 text-ink-secondary" />
             <span className="truncate">
               {spec.code} · {replayActive ? 'REPLAY' : 'MT5'}, {timeframe}
             </span>
@@ -109,7 +109,7 @@ export function ObjectTreeIndicatorsSection() {
             aria-hidden="true"
             className={cn(
               'h-1.5 w-1.5 shrink-0 rounded-full',
-              replayActive ? 'bg-amber-400' : bridgeConnected ? 'bg-bull-bright' : 'bg-[#666a78]',
+              replayActive ? 'bg-amber-400' : bridgeConnected ? 'bg-bull-bright' : 'bg-line-focus',
             )}
           />
         </div>

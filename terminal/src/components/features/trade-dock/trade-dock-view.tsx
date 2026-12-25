@@ -24,7 +24,7 @@ export function TradeDockView() {
             ) : (
               <List className="h-3.5 w-3.5 text-ink-secondary" />
             )}
-            <span>{tab === 'trade' ? 'Trading' : 'Watchlist'}</span>
+            <span>{tab === 'trade' ? 'Execution' : 'Watchlist'}</span>
           </div>
         </div>
       )}

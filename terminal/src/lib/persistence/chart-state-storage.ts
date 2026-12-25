@@ -8,8 +8,8 @@ import type {
   Timeframe,
 } from '@/lib/market/market.types';
 
-const PREFS_KEY = 'vexel.chart.prefs.v1';
-const VIEWPORTS_KEY = 'vexel.chart.viewports.v1';
+const PREFS_KEY = 'tavi.chart.prefs.v1';
+const VIEWPORTS_KEY = 'tavi.chart.viewports.v1';
 const MAX_VIEWPORTS = 48;
 const VALID_RIGHT_TABS: ReadonlySet<string> = new Set(['trade', 'watchlist', 'objects', 'agent']);
 const VALID_BLOTTER_TABS: ReadonlySet<string> = new Set(['positions', 'pending', 'backtest', 'mt5-log']);

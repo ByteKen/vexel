@@ -71,7 +71,7 @@ export const RemoteSymbolBadge = memo(function RemoteSymbolBadge({
     <span
       style={{ width: px, height: px }}
       aria-hidden="true"
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#18181b] ${className ?? ''}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-elevated ${className ?? ''}`}
     >
       <svg width={px} height={px} viewBox="0 0 24 24" className={loaded ? 'opacity-0' : 'opacity-100'}>
         <circle cx="12" cy="12" r="11" fill="#222222" stroke="#3F3F46" strokeWidth="1" />

@@ -6,7 +6,7 @@ async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Prom
   return invoke<T>(cmd, args);
 }
 
-const STORAGE_KEY = 'vexel.priceAlerts.v1';
+const STORAGE_KEY = 'tavi.priceAlerts.v1';
 
 function readLocal(): AlertsSnapshot {
   if (typeof window === 'undefined') return { alerts: [], logs: [] };
@@ -101,7 +101,7 @@ export const alertClient = {
 
   async testDesktop(title?: string, body?: string, sound = true): Promise<void> {
     if (!isTauriRuntime()) {
-      await sendBrowserNotification(title ?? 'Vexel · Test Price Alert', body ?? 'Desktop alert preview');
+      await sendBrowserNotification(title ?? 'Tavi · Test Price Alert', body ?? 'Desktop alert preview');
       return;
     }
     await tauriInvoke('test_desktop_alert', { title, body, sound });

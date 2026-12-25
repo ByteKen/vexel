@@ -55,8 +55,8 @@ export function passesFrequencyGate(alert: PriceAlert, barTime: number, nowMs: n
 
 export function formatAlertSummary(alert: PriceAlert, triggeredPrice: number): { title: string; body: string } {
   const title = alert.name.trim()
-    ? `Vexel · ${alert.name.trim()}`
-    : `Vexel · ${alert.symbol} ${conditionLabel(alert.condition)}`;
+    ? `Tavi · ${alert.name.trim()}`
+    : `Tavi · ${alert.symbol} ${conditionLabel(alert.condition)}`;
   const targetStr = formatPrice(alert.targetPrice, alert.precision);
   const hitStr = formatPrice(triggeredPrice, alert.precision);
   const base = `${alert.symbol} ${conditionLabel(alert.condition).toLowerCase()} ${targetStr} (now ${hitStr})`;

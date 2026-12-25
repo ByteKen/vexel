@@ -220,8 +220,8 @@ function ProtectionToggleBox({
     <div className="flex flex-col gap-1">
       <button type="button" role="switch" aria-checked={enabled} onClick={onToggle} className="flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.08em] cursor-pointer">
         <span className={enabled ? (isBear ? 'text-bear-bright' : 'text-bull-bright') : 'text-ink-muted hover:text-ink-secondary'}>{label}</span>
-        <span className={cn('relative h-[13px] w-[22px] rounded-full transition-colors', enabled ? (isBear ? 'bg-bear' : 'bg-bull') : 'bg-[#2a2a2a]')}>
-          <span className={cn('absolute top-[2px] h-[9px] w-[9px] rounded-full transition-all', enabled ? 'left-[11px] bg-white' : 'left-[2px] bg-[#787878]')} />
+        <span className={cn('relative h-[13px] w-[22px] rounded-full transition-colors', enabled ? (isBear ? 'bg-bear' : 'bg-bull') : 'bg-active')}>
+          <span className={cn('absolute top-[2px] h-[9px] w-[9px] rounded-full transition-all', enabled ? 'left-[11px] bg-white' : 'left-[2px] bg-line-focus')} />
         </span>
       </button>
       {enabled ? (
@@ -232,7 +232,7 @@ function ProtectionToggleBox({
       ) : (
         <button type="button" onClick={onToggle} className={cn('flex h-[46px] flex-col items-start justify-center rounded-[4px] border border-dashed border-line bg-surface-deep px-2 text-left transition-colors cursor-pointer', isBear ? 'hover:border-bear/50' : 'hover:border-bull/50')}>
           <span className="font-num text-[10.5px] text-ink-muted">None</span>
-          <span className="text-[8.5px] text-[#525252]">Optional · drag on chart</span>
+          <span className="text-[8.5px] text-ink-muted">Optional · drag on chart</span>
         </button>
       )}
     </div>

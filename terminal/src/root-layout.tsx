@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { GhostProposalModal } from '@/components/features/agent/ghost-proposal-modal';
 import { AlertModal } from '@/components/features/alerts/alert-modal';
 import { AlertToastStack } from '@/components/features/alerts/alert-toast-stack';
 import { HistoryCalendarModal } from '@/components/features/blotter/history-calendar-modal';
@@ -135,6 +136,7 @@ export function RootLayout() {
         <JournalModal />
         <ScriptEditorModal />
         <AlertModal />
+        <GhostProposalModal />
         <AlertToastStack />
         <UpdateChangelogModal />
         <BootSplashOverlay />

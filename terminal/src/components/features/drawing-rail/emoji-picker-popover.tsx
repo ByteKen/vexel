@@ -195,7 +195,7 @@ export function EmojiPickerPanel({
         )}
       </div>
 
-      <div className="flex h-[28px] items-center gap-2 border-t border-[#222222] bg-[#0d0d0d] px-2.5 text-[11px] text-ink-secondary">
+      <div className="flex h-[28px] items-center gap-2 border-t border-line bg-surface-deep px-2.5 text-[11px] text-ink-secondary">
         <span ref={footerGlyphRef} className="text-[15px] leading-none empty:hidden">
           {highlightedEmoji ?? ''}
         </span>
@@ -232,7 +232,7 @@ export function EmojiPickerPopover({
       transition={{ duration: 0.1, ease: 'easeOut' }}
       style={{ top: clampedTop, willChange: 'transform, opacity' }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed left-[52px] z-[90] w-[324px] overflow-hidden rounded-[6px] border border-[#2b2b2b] bg-[#121212] shadow-[0_18px_48px_rgba(0,0,0,0.94)]"
+      className="fixed left-[52px] z-[90] w-[324px] overflow-hidden rounded-[6px] border border-line bg-elevated shadow-[0_18px_48px_rgba(0,0,0,0.94)]"
     >
       <EmojiPickerPanel highlightedEmoji={highlightedEmoji} recentEmojis={recentEmojis} starred={starred} onPick={onSelectEmoji} onToggleFavorite={onToggleFavorite} />
     </motion.div>,

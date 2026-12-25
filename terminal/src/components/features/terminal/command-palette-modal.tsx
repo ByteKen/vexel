@@ -136,7 +136,7 @@ export function CommandPaletteModal() {
             initial={{ opacity: 0, scale: 0.98, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, y: -6 }}
             transition={{ duration: 0.14 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[530px] overflow-hidden rounded-[8px] border border-line-focus bg-surface shadow-[0_24px_60px_rgba(0,0,0,0.9)]"
+            className="w-full max-w-[530px] overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_24px_60px_rgba(0,0,0,0.9)]"
           >
             <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
               {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-secondary" /> : <Search className="h-3.5 w-3.5 text-ink-secondary" />}

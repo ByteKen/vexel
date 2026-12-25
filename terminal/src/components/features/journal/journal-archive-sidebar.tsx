@@ -92,7 +92,7 @@ export function JournalArchiveSidebar({
                   <img
                     src={item.screenshotDataUrl}
                     alt=""
-                    className="mt-0.5 h-9 w-12 shrink-0 rounded-[3px] border border-line bg-black object-cover"
+                    className="mt-0.5 h-9 w-12 shrink-0 rounded-[3px] border border-line bg-surface-deep object-cover"
                   />
                 ) : (
                   <div className="mt-0.5 flex h-9 w-12 shrink-0 items-center justify-center rounded-[3px] border border-line-muted bg-surface text-ink-muted/45">

@@ -111,7 +111,7 @@ export function IndicatorsModal() {
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 6 }}
             transition={{ duration: reducedMotion ? 0 : 0.15, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[min(580px,84vh)] w-full max-w-[740px] flex-col overflow-hidden rounded-[8px] border border-line-focus bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
+            className="flex h-[min(580px,84vh)] w-full max-w-[740px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
           >
             <div className="flex h-[44px] shrink-0 items-center justify-between border-b border-line bg-surface-deep px-4">
               <div className="flex items-center gap-2">

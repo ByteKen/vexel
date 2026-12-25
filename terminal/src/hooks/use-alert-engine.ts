@@ -18,14 +18,14 @@ export function useAlertEngine(): void {
 
       void import('@tauri-apps/api/event').then(({ listen }) => {
         if (disposed) return;
-        void listen<AlertTriggeredEventPayload>('vexel://alert-triggered', (event) => {
+        void listen<AlertTriggeredEventPayload>('tavi://alert-triggered', (event) => {
           if (disposed || !event.payload) return;
           const { alert, log, snapshot } = event.payload;
           const playInApp = typeof document !== 'undefined' && document.visibilityState === 'visible';
           useAlertStore.getState().pushTriggered(alert, log, snapshot, playInApp);
         }).then((fn) => { if (disposed) fn(); else unlistenTrig = fn; });
 
-        void listen<AlertsSnapshot>('vexel://alerts-updated', (event) => {
+        void listen<AlertsSnapshot>('tavi://alerts-updated', (event) => {
           if (!disposed && event.payload) useAlertStore.getState().applySnapshot(event.payload);
         }).then((fn) => { if (disposed) fn(); else unlistenUpd = fn; });
       });

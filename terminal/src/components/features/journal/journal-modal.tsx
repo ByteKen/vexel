@@ -80,7 +80,7 @@ export function JournalModal() {
             exit={{ opacity: 0, scale: 0.985, y: 6 }}
             transition={{ duration: 0.15 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[min(680px,86vh)] w-full max-w-[960px] flex-col overflow-hidden rounded-[8px] border border-line-focus bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
+            className="flex h-[min(680px,86vh)] w-full max-w-[960px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)]"
           >
             <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-line bg-surface-deep px-4">
               <div className="flex items-center gap-2">
@@ -182,7 +182,7 @@ export function JournalModal() {
               onClick={(e) => { e.stopPropagation(); setZoomSrc(null); }}
               className="fixed inset-0 z-[65] flex items-center justify-center bg-black/90 p-6 cursor-zoom-out"
             >
-              <img src={zoomSrc} alt="Expanded chart snapshot" className="max-h-full max-w-full rounded-[6px] border border-line-focus shadow-2xl" />
+              <img src={zoomSrc} alt="Expanded chart snapshot" className="max-h-full max-w-full rounded-[6px] border border-line shadow-2xl" />
             </div>
           )}
         </motion.div>

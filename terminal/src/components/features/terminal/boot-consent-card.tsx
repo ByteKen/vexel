@@ -8,7 +8,7 @@ interface BootConsentCardProps {
   onAccept: () => void;
 }
 
-/** First-launch Terms of Use, Risk Disclosure & Privacy Policy card aligned with Vexel legal docs. */
+/** First-launch Terms of Use, Risk Disclosure & Privacy Policy card aligned with Tavi legal docs. */
 export function BootConsentCard({ onAccept }: BootConsentCardProps) {
   const [doc, setDoc] = useState<LegalDocView>('summary');
 
@@ -34,13 +34,13 @@ export function BootConsentCard({ onAccept }: BootConsentCardProps) {
             <NoticeRow
               icon={<Scale className="h-3.5 w-3.5 text-indigo-300" />}
               title="Open-source & as-is"
-              body="Desktop app licensed GPL-3.0-only; VexelBridge EA licensed Apache-2.0. Provided “as is” without warranty; verify broker and prop-firm rules."
+              body="Desktop app licensed GPL-3.0-only; TaviBridge EA licensed Apache-2.0. Provided “as is” without warranty; verify broker and prop-firm rules."
             />
           </div>
 
           <div className="mt-4 flex flex-col gap-3 border-t border-white/10 pt-3.5">
             <p className="text-center text-[10.5px] leading-snug text-ink-muted">
-              By continuing, you confirm you are 18+ and agree to Vexel&apos;s{' '}
+              By continuing, you confirm you are 18+ and agree to Tavi&apos;s{' '}
               <button
                 type="button"
                 onClick={() => setDoc('terms')}
@@ -98,16 +98,16 @@ export function BootConsentCard({ onAccept }: BootConsentCardProps) {
             {doc === 'terms' ? (
               <>
                 <p>
-                  <strong className="text-ink">1. Eligibility &amp; Scope:</strong> Covers the Vexel desktop app
-                  (<code className="font-num text-[9.5px]">com.vexel.terminal</code>), <code className="font-num text-[9.5px]">VexelBridge</code> EA, and local MCP/WS servers. You confirm you are 18+ (or legal market age in your jurisdiction). Vexel is strictly client-side software — not a broker, custodian, or investment adviser.
+                  <strong className="text-ink">1. Eligibility &amp; Scope:</strong> Covers the Tavi desktop app
+                  (<code className="font-num text-[9.5px]">com.tavi.terminal</code>), <code className="font-num text-[9.5px]">TaviBridge</code> EA, and local MCP/WS servers. You confirm you are 18+ (or legal market age in your jurisdiction). Tavi is strictly client-side software — not a broker, custodian, or investment adviser.
                 </p>
                 <p>
                   <strong className="text-ink">2. Open-Source Licensing:</strong> Desktop app &amp; UI are licensed{' '}
                   <strong className="text-ink">GPL-3.0-only</strong> (Copyright © 2026 ByteKen); standalone{' '}
-                  <code className="font-num text-[9.5px]">VexelBridge.mq5/.ex5</code> is licensed <strong className="text-ink">Apache-2.0</strong>. Vexel name and icons remain reserved under GPL-3.0 §7(e). MetaTrader 5 and Wine/CrossOver are not bundled.
+                  <code className="font-num text-[9.5px]">TaviBridge.mq5/.ex5</code> is licensed <strong className="text-ink">Apache-2.0</strong>. Tavi name and icons remain reserved under GPL-3.0 §7(e). MetaTrader 5 and Wine/CrossOver are not bundled.
                 </p>
                 <p>
-                  <strong className="text-ink">3. Risk, Demo Validation &amp; Compliance:</strong> Leveraged trading carries high risk of capital loss; nothing in Vexel (charts, structure, Pine scripts, backtests, Bar Replay SIM, or AI Ghost Setups) is financial advice. Validate all execution and sizing on a demo account first and verify your broker / prop-firm rules.
+                  <strong className="text-ink">3. Risk, Demo Validation &amp; Compliance:</strong> Leveraged trading carries high risk of capital loss; nothing in Tavi (charts, structure, Pine scripts, backtests, Bar Replay SIM, or AI Ghost Setups) is financial advice. Validate all execution and sizing on a demo account first and verify your broker / prop-firm rules.
                 </p>
                 <p>
                   <strong className="text-ink">4. MT5 Supervision &amp; AI/MCP:</strong> Connecting authorizes local terminal discovery, EA deployment, managed launch/shutdown, and direct broker orders controlled by MT5. Local risk guards are client-side only. AI Chat &amp; MCP (<code className="font-num text-[9.5px]">:7420</code>) are strictly read-only/Ghost-only and cannot place live orders.
@@ -119,19 +119,19 @@ export function BootConsentCard({ onAccept }: BootConsentCardProps) {
             ) : (
               <>
                 <p>
-                  <strong className="text-ink">1. Zero Telemetry &amp; Zero Accounts:</strong> Vexel operates no backend servers, cloud sync, user accounts, analytics, cookies, or crash trackers. You never submit identity, brokerage balances, positions, or prompts to Vexel.
+                  <strong className="text-ink">1. Zero Telemetry &amp; Zero Accounts:</strong> Tavi operates no backend servers, cloud sync, user accounts, analytics, cookies, or crash trackers. You never submit identity, brokerage balances, positions, or prompts to Tavi.
                 </p>
                 <p>
-                  <strong className="text-ink">2. Local Storage:</strong> Drawings, trade history, and journal entries reside locally in SQLite (<code className="font-num text-[9.5px]">vexel.db</code>), alongside <code className="font-num text-[9.5px]">alerts.json</code>, <code className="font-num text-[9.5px]">ai_chat_config.json</code>, <code className="font-num text-[9.5px]">snapshots/</code>, and non-secret WebView preferences.
+                  <strong className="text-ink">2. Local Storage:</strong> Drawings, trade history, and journal entries reside locally in SQLite (<code className="font-num text-[9.5px]">tavi.db</code>), alongside <code className="font-num text-[9.5px]">alerts.json</code>, <code className="font-num text-[9.5px]">ai_chat_config.json</code>, <code className="font-num text-[9.5px]">snapshots/</code>, and non-secret WebView preferences.
                 </p>
                 <p>
                   <strong className="text-ink">3. OS Credential Vault &amp; .ini Shredding:</strong> MT5 passwords and BYOK AI keys are stored exclusively in Windows Credential Manager, macOS Keychain, or Linux Secret Service — never in SQLite or JSON. Temporary MT5 launch <code className="font-num text-[9.5px]">.ini</code> files are zero-overwritten and deleted after handshake or shutdown.
                 </p>
                 <p>
-                  <strong className="text-ink">4. Outbound Network Inventory:</strong> Aside from MT5&apos;s direct broker feed, Vexel only connects externally for (1) Google Fonts, (2) jsDelivr symbol/provider icons, (3) GitHub Releases signed update checks, and (4) strictly opt-in BYOK AI providers, SSRF-guarded Web Research, or local speech model downloads.
+                  <strong className="text-ink">4. Outbound Network Inventory:</strong> Aside from MT5&apos;s direct broker feed, Tavi only connects externally for (1) Google Fonts, (2) jsDelivr symbol/provider icons, (3) GitHub Releases signed update checks, and (4) strictly opt-in BYOK AI providers, SSRF-guarded Web Research, or local speech model downloads.
                 </p>
                 <p>
-                  <strong className="text-ink">5. Loopback &amp; Erasure:</strong> Bridge (<code className="font-num text-[9.5px]">:7410</code>) and read-only MCP/WS (<code className="font-num text-[9.5px]">:7420/:7421</code>) bind only to <code className="font-num text-[9.5px]">127.0.0.1</code> — never expose them publicly. You retain full local export and wipe control (<code className="font-num text-[9.5px]">github.com/ByteKen/vexel</code>).
+                  <strong className="text-ink">5. Loopback &amp; Erasure:</strong> Bridge (<code className="font-num text-[9.5px]">:7410</code>) and read-only MCP/WS (<code className="font-num text-[9.5px]">:7420/:7421</code>) bind only to <code className="font-num text-[9.5px]">127.0.0.1</code> — never expose them publicly. You retain full local export and wipe control (<code className="font-num text-[9.5px]">github.com/ByteKen/tavi</code>).
                 </p>
               </>
             )}

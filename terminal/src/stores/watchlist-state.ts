@@ -3,9 +3,9 @@ import { DEFAULT_WATCHLIST, normalizeSymbolCode } from '@/constants/symbols';
 import { migrateSymbolListToRaw } from '@/lib/market/broker-symbols';
 import type { SymbolCode } from '@/lib/market/market.types';
 
-const LS_KEY = 'vexel.watchlist.v2';
-const LEGACY_LS_KEY = 'vexel.watchlist.v1';
-const BY_SERVER_KEY = 'vexel.watchlist.byServer.v1';
+const LS_KEY = 'tavi.watchlist.v2';
+const LEGACY_LS_KEY = 'tavi.watchlist.v1';
+const BY_SERVER_KEY = 'tavi.watchlist.byServer.v1';
 const LEGACY_DEFAULTS = ['XAUUSD', 'EURUSD', 'NAS100', 'GBPJPY'];
 export const MAX_WATCHLIST_SYMBOLS = 24;
 

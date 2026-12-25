@@ -71,6 +71,8 @@ export function ReplayHeaderButton() {
       <button
         type="button"
         onClick={handleClick}
+        aria-pressed={isHighlighted}
+        aria-label={status === 'active' ? 'Exit Bar Replay mode' : status === 'picking' ? 'Cancel Replay selection' : 'Bar Replay'}
         title={
           status === 'active'
             ? 'Exit Bar Replay mode'
@@ -79,7 +81,7 @@ export function ReplayHeaderButton() {
               : 'Bar Replay — rewind candles and practice paper trading (or load CSV offline)'
         }
         className={cn(
-          'flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2 text-[11.5px] font-medium transition-colors whitespace-nowrap cursor-pointer',
+          'flex h-[30px] items-center gap-1.5 rounded-[4px] border px-2 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus whitespace-nowrap cursor-pointer',
           isHighlighted
             ? 'border-amber-500/70 bg-amber-500/14 text-amber-300'
             : 'border-transparent text-ink-secondary hover:border-line hover:bg-hover hover:text-ink',

@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { cn } from '@/lib/utils';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 interface PanelResizerProps {
   orientation?: 'horizontal' | 'vertical';
@@ -48,6 +48,7 @@ export function PanelResizer({
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', cleanup);
       window.removeEventListener('pointercancel', cleanup);
+      window.removeEventListener('blur', cleanup);
       document.body.style.cursor = prevCursor;
       document.body.style.userSelect = prevSelect;
       onDragRef.current?.(false);
@@ -56,26 +57,41 @@ export function PanelResizer({
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', cleanup);
     window.addEventListener('pointercancel', cleanup);
+    window.addEventListener('blur', cleanup);
   }, [isVertical]);
+
+  const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 40 : 16;
+    if (isVertical && event.key === 'ArrowLeft') { event.preventDefault(); onResizeRef.current(step); }
+    else if (isVertical && event.key === 'ArrowRight') { event.preventDefault(); onResizeRef.current(-step); }
+    else if (!isVertical && event.key === 'ArrowUp') { event.preventDefault(); onResizeRef.current(step); }
+    else if (!isVertical && event.key === 'ArrowDown') { event.preventDefault(); onResizeRef.current(-step); }
+    else if ((event.key === 'Enter' || event.key === 'Home') && onDoubleClick) {
+      event.preventDefault();
+      onDoubleClick();
+    }
+  }, [isVertical, onDoubleClick]);
 
   return (
     <div
       role="separator"
+      tabIndex={0}
       aria-orientation={orientation}
-      aria-label={isVertical ? 'Resize right sidebar' : 'Resize bottom panel'}
-      title={isVertical ? 'Drag to resize · Double-click to reset width' : 'Drag to resize · Double-click to reset height'}
+      aria-label={isVertical ? 'Resize right sidebar (Arrow keys, Enter to reset)' : 'Resize bottom panel (Arrow keys, Enter to reset)'}
+      title={isVertical ? 'Drag or Arrow keys to resize · Double-click or Enter to reset' : 'Drag or Arrow keys to resize · Double-click or Enter to reset'}
       onPointerDown={handlePointerDown}
+      onKeyDown={handleKeyDown}
       onDoubleClick={onDoubleClick}
       className={cn(
-        'group relative z-30 flex shrink-0 items-center justify-center bg-surface transition-colors',
+        'group relative z-30 flex shrink-0 touch-none items-center justify-center bg-surface transition-colors focus-visible:outline-none focus-visible:bg-hover/60',
         isVertical ? 'h-full w-[5px] cursor-ew-resize' : 'h-[5px] w-full cursor-ns-resize',
         className,
       )}
     >
       <span
         className={cn(
-          'bg-line transition-colors group-hover:bg-white/60',
-          isVertical ? 'h-full w-px group-hover:w-[2px]' : 'h-px w-full group-hover:h-[2px]',
+          'bg-line transition-colors group-hover:bg-line-focus group-focus-visible:bg-accent',
+          isVertical ? 'h-full w-px group-hover:w-[2px] group-focus-visible:w-[2px]' : 'h-px w-full group-hover:h-[2px] group-focus-visible:h-[2px]',
         )}
       />
       <span className={cn('absolute', isVertical ? 'inset-y-0 -left-1.5 -right-1.5' : 'inset-x-0 -top-1.5 -bottom-1.5')} />

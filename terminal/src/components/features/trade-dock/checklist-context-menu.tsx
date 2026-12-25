@@ -76,7 +76,7 @@ export function ChecklistContextMenu({
       style={{ left, top, width: MENU_W }}
       onPointerDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-[80] overflow-hidden rounded-[6px] border border-[#2f2f2f] bg-[#101010]/96 py-1 shadow-[0_18px_48px_rgba(0,0,0,0.92)] backdrop-blur-md select-none"
+      className="fixed z-[80] overflow-hidden rounded-[6px] border border-line bg-elevated/96 py-1 shadow-[0_18px_48px_rgba(0,0,0,0.92)] backdrop-blur-md select-none"
     >
       {menu.item && (
         <>
@@ -96,7 +96,7 @@ export function ChecklistContextMenu({
             danger
             onClick={() => run(() => onRemove(menu.item!.id))}
           />
-          <div className="my-1 h-px bg-[#242424]" />
+          <div className="my-1 h-px bg-active" />
         </>
       )}
       <Row icon={<Plus className="h-3.5 w-3.5" />} label="Add rule" onClick={() => run(onAdd)} />
@@ -131,10 +131,10 @@ function Row({
       onClick={onClick}
       className={cn(
         'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[11px] transition-colors cursor-pointer',
-        danger ? 'text-bear-bright hover:bg-bear/14' : 'text-[#dcdcdc] hover:bg-white/10 hover:text-white',
+        danger ? 'text-bear-bright hover:bg-bear/14' : 'text-ink hover:bg-white/10 hover:text-white',
       )}
     >
-      <span className={cn('shrink-0', danger ? 'text-bear-bright' : 'text-[#888888]')}>{icon}</span>
+      <span className={cn('shrink-0', danger ? 'text-bear-bright' : 'text-ink-muted')}>{icon}</span>
       <span className="truncate">{label}</span>
     </button>
   );

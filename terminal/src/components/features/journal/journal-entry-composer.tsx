@@ -231,7 +231,7 @@ export function JournalEntryComposer({
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-surface-deep px-4 py-2.5">
-        <span className="font-num text-[9.5px] text-ink-muted">Saved locally to SQLite (vexel.db) · Linked in Calendar</span>
+        <span className="font-num text-[9.5px] text-ink-muted">Saved locally to SQLite (tavi.db) · Linked in Calendar</span>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onCancel} className="h-[30px] rounded-[4px] border border-line bg-surface px-3 text-[11px] font-medium text-ink-secondary transition-colors hover:border-line-focus hover:text-ink cursor-pointer">
             Cancel
