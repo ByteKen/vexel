@@ -4,16 +4,17 @@ import { mt5Client } from '@/lib/bridge/mt5-client';
 import { tickBus } from '@/lib/market/tick-bus';
 import { savePersistedRiskGuards } from '@/lib/persistence/risk-guards-storage';
 import { cn } from '@/lib/utils';
+import { useDailyDdLockout, useDdLockoutStore } from '@/stores/dd-lockout-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { RiskGuardConfig } from '@/lib/market/market.types';
 
 export function TradeGuardsCard() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const guards = useWorkspaceStore((s) => s.riskGuards);
-  const balance = useWorkspaceStore((s) => s.balance);
-  const realizedDayPnl = useWorkspaceStore((s) => s.realizedDayPnl);
   const updateRiskGuards = useWorkspaceStore((s) => s.updateRiskGuards);
   const clearGuardError = useWorkspaceStore((s) => s.clearGuardError);
+  const ddLockout = useDailyDdLockout();
+  const setHardLockEnabled = useDdLockoutStore((s) => s.setHardLockEnabled);
 
   const [liveSpread, setLiveSpread] = useState<number | null>(
     () => tickBus.getLatest(symbol)?.spreadPips ?? null,
@@ -31,9 +32,8 @@ export function TradeGuardsCard() {
 
   const spreadEnabled = guards.spreadGuardEnabled !== false;
   const spreadBlocked = spreadEnabled && liveSpread !== null && liveSpread > guards.maxSpreadPips;
-  const ddUsedPct =
-    realizedDayPnl < 0 && balance > 0 ? Math.abs(realizedDayPnl / balance) * 100 : 0;
-  const ddBlocked = ddUsedPct >= guards.maxDailyDrawdownPct;
+  const ddUsedPct = ddLockout.liveDdPct;
+  const ddBlocked = ddLockout.locked || (!ddLockout.overridden && ddUsedPct >= guards.maxDailyDrawdownPct);
 
   const apply = (patch: Partial<RiskGuardConfig>) => {
     const next: RiskGuardConfig = {
@@ -96,23 +96,11 @@ export function TradeGuardsCard() {
             </span>
           </div>
           <button
-            type="button"
-            role="switch"
-            aria-checked={spreadEnabled}
+            type="button" role="switch" aria-checked={spreadEnabled}
             onClick={() => apply({ spreadGuardEnabled: !spreadEnabled })}
-            className={cn(
-              'flex h-[18px] w-[32px] items-center rounded-full border p-0.5 transition-colors cursor-pointer',
-              spreadEnabled
-                ? 'border-white/50 bg-white justify-end'
-                : 'border-line bg-elevated justify-start',
-            )}
+            className="cursor-pointer"
           >
-            <span
-              className={cn(
-                'h-3 w-3 rounded-full transition-colors',
-                spreadEnabled ? 'bg-black' : 'bg-ink-muted',
-              )}
-            />
+            <SwitchTrack checked={spreadEnabled} />
           </button>
         </div>
 
@@ -170,16 +158,50 @@ export function TradeGuardsCard() {
         />
       </div>
 
-      <label className="flex items-center justify-between gap-2 rounded-[4px] border border-line bg-surface-deep px-2.5 py-1.5 text-[10px] cursor-pointer">
-        <span className="text-ink-secondary">Confirm before sending order</span>
-        <input
-          type="checkbox"
-          checked={guards.requireConfirmation}
-          onChange={(e) => apply({ requireConfirmation: e.target.checked })}
-          className="h-3.5 w-3.5 accent-white"
-        />
-      </label>
+      <GuardSwitchRow
+        label="Hard Daily DD Lockout"
+        hint="Locks ticket & ⇧B/⇧S until 00:00 UTC on breach"
+        checked={ddLockout.hardLockEnabled}
+        onToggle={() => setHardLockEnabled(!ddLockout.hardLockEnabled)}
+      />
+
+      <GuardSwitchRow
+        label="Confirm before sending order"
+        hint="Prompts before ticket & ⇧B/⇧S execution"
+        checked={guards.requireConfirmation}
+        onToggle={() => apply({ requireConfirmation: !guards.requireConfirmation })}
+      />
     </section>
+  );
+}
+
+function GuardSwitchRow({
+  label, hint, checked, onToggle,
+}: {
+  label: string; hint?: string; checked: boolean; onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className="flex w-full items-center justify-between gap-2 rounded-[4px] border border-line bg-surface-deep px-2.5 py-1.5 text-left text-[10px] transition-colors hover:border-line-focus cursor-pointer"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className={checked ? 'font-medium text-ink' : 'text-ink-secondary'}>{label}</span>
+        {hint && <span className="text-[9px] text-ink-muted">{hint}</span>}
+      </span>
+      <SwitchTrack checked={checked} />
+    </button>
+  );
+}
+
+function SwitchTrack({ checked }: { checked: boolean }) {
+  return (
+    <span className={cn('flex h-[18px] w-[32px] shrink-0 items-center rounded-full border p-0.5 transition-colors', checked ? 'border-white/50 bg-white justify-end' : 'border-line bg-elevated justify-start')}>
+      <span className={cn('h-3 w-3 rounded-full transition-colors', checked ? 'bg-black' : 'bg-ink-muted')} />
+    </span>
   );
 }
 

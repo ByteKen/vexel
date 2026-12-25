@@ -10,8 +10,11 @@ import { calculateRiskMetrics, defaultProtectionLevels, formatPrice } from '@/li
 import { loadTicketLots, saveTicketLots } from '@/lib/risk/ticket-storage';
 import { cn } from '@/lib/utils';
 import { useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
+import { useDailyDdLockout } from '@/stores/dd-lockout-state';
+import { useOrderConfirmStore } from '@/stores/order-confirm-state';
 import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { DdLockoutBanner } from './dd-lockout-banner';
 import { LotSizingView } from './lot-sizing-view';
 import { ProtectionInputsView } from './protection-inputs-view';
 import { useTicketQuote } from './use-ticket-quote';
@@ -51,7 +54,6 @@ export function OrderTicketCard() {
   const [slInput, setSlInput] = useState('');
   const [tpInput, setTpInput] = useState('');
   const [loadedPreset, setLoadedPreset] = useState<{ side: OrderSide; orderType: OrderType; entry: number } | null>(null);
-  const [confirmSide, setConfirmSide] = useState<OrderSide | null>(null);
   const buyPriceRef = useRef<HTMLSpanElement>(null);
   const sellPriceRef = useRef<HTMLSpanElement>(null);
   const submitLockRef = useRef(false);
@@ -65,18 +67,16 @@ export function OrderTicketCard() {
 
   const { bid, ask, replayActive } = useTicketQuote({
     symbol, spec, buyPriceRef, sellPriceRef, onSeedLevels: seedLevels,
-    onResetSymbol: () => { setEntryPrice(''); setSlInput(''); setTpInput(''); setLoadedPreset(null); setConfirmSide(null); },
+    onResetSymbol: () => { setEntryPrice(''); setSlInput(''); setTpInput(''); setLoadedPreset(null); },
   });
   const quoteSnap = { bid, ask };
+  const ddLockout = useDailyDdLockout();
+  const ddLocked = !replayActive && ddLockout.locked;
   const submitting = replayActive ? false : liveSubmitting;
   const activeNotice = replayActive ? replayNotice : orderNotice;
   const activeError = replayActive ? replayError : guardError;
   useEffect(() => { if (!submitting) submitLockRef.current = false; }, [submitting, symbol]);
-
-  useEffect(() => {
-    setLoadedPreset(null);
-    setConfirmSide(null);
-  }, [symbol]);
+  useEffect(() => { setLoadedPreset(null); }, [symbol]);
 
   useEffect(() => {
     if (!ticketPreset || ticketPreset.symbol !== symbol) return;
@@ -87,17 +87,10 @@ export function OrderTicketCard() {
     setSlInput(ticketPreset.sl > 0 ? ticketPreset.sl.toFixed(spec.precision) : '');
     setTpInput(ticketPreset.tp > 0 ? ticketPreset.tp.toFixed(spec.precision) : '');
     setLots(saveTicketLots(ticketPreset.lots));
-    setRiskPct(null);
+    setRiskPct(ticketPreset.riskPct ?? null);
     setLoadedPreset({ side: ticketPreset.side, orderType: ticketPreset.orderType, entry: ticketPreset.entry });
-    setConfirmSide(null);
     clearTicketPreset();
   }, [ticketPreset, symbol, spec.precision, clearTicketPreset]);
-
-  useEffect(() => {
-    if (!confirmSide) return;
-    const id = window.setTimeout(() => setConfirmSide(null), 4000);
-    return () => window.clearTimeout(id);
-  }, [confirmSide]);
 
   const parsedEntry = parseOptionalPrice(entryPrice);
   const parsedSl = slEnabled ? parseOptionalPrice(slInput) : 0;
@@ -130,21 +123,29 @@ export function OrderTicketCard() {
   const directionHint = useMemo(() => inferPendingDirectionHint(orderType, parsedEntry, quoteSnap.bid, quoteSnap.ask, spec), [orderType, parsedEntry, quoteSnap.bid, quoteSnap.ask, spec]);
 
   const submitOrder = (side: OrderSide) => {
-    if (submitting || submitLockRef.current) return;
+    if (submitting || ddLocked || submitLockRef.current) return;
     if (!(side === 'LONG' ? buyCheck : sellCheck).valid) return;
-    if (!replayActive && requireConfirmation && confirmSide !== side) { setConfirmSide(side); return; }
-    setConfirmSide(null);
     const latest = replayActive ? getReplaySimulatedQuote() : tickBus.getLatest(symbol);
     const levels = resolveOrderLevels({ orderType, side, entryInput: entryPrice, slInput: slEnabled ? slInput : '', tpInput: tpEnabled ? tpInput : '', bid: latest?.bid ?? quoteSnap.bid, ask: latest?.ask ?? quoteSnap.ask, stopPips: metrics.stopPips, targetPips: metrics.targetPips, spec });
-    if (replayActive) {
-      useReplayStore.getState().placePaperOrder({ symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp });
+    const dispatch = () => {
+      if (replayActive) {
+        useReplayStore.getState().placePaperOrder({ symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp });
+        setLoadedPreset(null);
+        return;
+      }
+      submitLockRef.current = true;
+      submitOptimisticOrder({ symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp });
+      if (!useWorkspaceStore.getState().ghostOrders.some((g) => g.symbol === symbol)) submitLockRef.current = false;
       setLoadedPreset(null);
+    };
+    if (requireConfirmation) {
+      useOrderConfirmStore.getState().requestConfirm({
+        symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp,
+        isReplay: replayActive, source: 'ticket', onConfirm: dispatch,
+      });
       return;
     }
-    submitLockRef.current = true;
-    submitOptimisticOrder({ symbol, side, orderType, lots: effectiveLots, entry: levels.entry, sl: levels.sl, tp: levels.tp });
-    if (!useWorkspaceStore.getState().ghostOrders.some((g) => g.symbol === symbol)) submitLockRef.current = false;
-    setLoadedPreset(null);
+    dispatch();
   };
 
   return (
@@ -153,7 +154,7 @@ export function OrderTicketCard() {
         <SegmentedTabs
           items={ORDER_TABS}
           value={orderType}
-          onChange={(next) => { setOrderType(next); setConfirmSide(null); }}
+          onChange={setOrderType}
           layoutGroup="order-type"
           variant="pill"
         />
@@ -165,6 +166,8 @@ export function OrderTicketCard() {
           <span>{replayActive ? 'Simulated Replay Fill' : orderType === 'MARKET' ? 'Live Ask / Bid' : orderType === 'LIMIT' ? 'Pullback trigger' : 'Breakout trigger'}</span>
         </div>
       </div>
+
+      <DdLockoutBanner lockout={ddLockout} replayActive={replayActive} />
 
       {loadedPreset && (
         <div className="flex items-center justify-between gap-2 rounded-[4px] border border-line-focus bg-elevated px-2.5 py-1.5 text-[10px] font-medium text-ink">
@@ -213,7 +216,7 @@ export function OrderTicketCard() {
           </div>
           <input
             type="number" step={spec.pipSize} value={entryPrice}
-            onChange={(e) => { setEntryPrice(e.target.value); setConfirmSide(null); }}
+            onChange={(e) => setEntryPrice(e.target.value)}
             className="h-[32px] rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[12px] font-medium text-ink outline-none focus:border-accent"
           />
         </label>
@@ -226,12 +229,12 @@ export function OrderTicketCard() {
         riskUsd={slEnabled ? effectiveRiskUsd : 0} rewardUsd={tpEnabled ? effectiveRewardUsd : 0} riskRewardRatio={metrics.riskRewardRatio}
         buyCheck={buyCheck} sellCheck={sellCheck}
         preferredSide={loadedPreset?.side ?? directionHint?.side ?? null}
-        confirmSide={confirmSide} submitting={submitting}
+        confirmSide={null} submitting={submitting || ddLocked}
         buyPriceRef={buyPriceRef} sellPriceRef={sellPriceRef}
-        onToggleSl={() => { setConfirmSide(null); if (slEnabled) { setSlEnabled(false); setRiskPct(null); } else { ensureDefault('sl'); setSlEnabled(true); } }}
-        onToggleTp={() => { setConfirmSide(null); if (tpEnabled) setTpEnabled(false); else { ensureDefault('tp'); setTpEnabled(true); } }}
-        onSlChange={(v) => { setSlInput(v); setConfirmSide(null); }}
-        onTpChange={(v) => { setTpInput(v); setConfirmSide(null); }}
+        onToggleSl={() => { if (slEnabled) { setSlEnabled(false); setRiskPct(null); } else { ensureDefault('sl'); setSlEnabled(true); } }}
+        onToggleTp={() => { if (tpEnabled) setTpEnabled(false); else { ensureDefault('tp'); setTpEnabled(true); } }}
+        onSlChange={setSlInput}
+        onTpChange={setTpInput}
         onSubmit={submitOrder}
       />
     </section>

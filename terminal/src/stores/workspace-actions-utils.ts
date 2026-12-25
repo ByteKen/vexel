@@ -12,6 +12,7 @@ export interface TicketPreset {
   sl: number;
   tp: number;
   lots: number;
+  riskPct?: number | null;
 }
 
 export interface OrderOpenParams {
