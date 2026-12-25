@@ -1,5 +1,5 @@
-export const VEXEL_GITHUB_REPO = 'ByteKen/vexel';
-export const VEXEL_FALLBACK_VERSION = '0.5.1';
+export const TAVI_GITHUB_REPO = 'ByteKen/tavi';
+export const TAVI_FALLBACK_VERSION = '0.6.0';
 
 export type UpdateCheckOutcome =
   | { status: 'up-to-date'; current: string; latest: string; checkedAt: string }
@@ -33,7 +33,7 @@ function nowClock(): string {
 
 export async function checkLatestGithubRelease(
   currentVersion: string,
-  repo = VEXEL_GITHUB_REPO,
+  repo = TAVI_GITHUB_REPO,
   fetchImpl: typeof fetch = fetch,
 ): Promise<UpdateCheckOutcome> {
   const checkedAt = nowClock();

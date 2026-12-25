@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Vexel",
-  "version": "0.5.1",
-  "identifier": "com.vexel.terminal",
+  "productName": "Tavi",
+  "version": "0.6.0",
+  "identifier": "com.tavi.terminal",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -16,7 +16,7 @@
         "Cross-Origin-Opener-Policy": "same-origin",
         "Cross-Origin-Embedder-Policy": "require-corp"
       },
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' data: blob: ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:* vexel-model: http://vexel-model.localhost https://vexel-model.localhost https://api.github.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' data: blob: ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:* tavi-model: http://tavi-model.localhost https://tavi-model.localhost https://api.github.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
     }
   },
   "bundle": {
@@ -65,15 +65,15 @@
       "../LICENSE": "LICENSE",
       "../NOTICE": "NOTICE",
       "../bridge/LICENSE": "bridge/LICENSE",
-      "../bridge/VexelBridge.ex5": "bridge/VexelBridge.ex5",
-      "../bridge/VexelBridge.mq5": "bridge/VexelBridge.mq5"
+      "../bridge/TaviBridge.ex5": "bridge/TaviBridge.ex5",
+      "../bridge/TaviBridge.mq5": "bridge/TaviBridge.mq5"
     }
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQzQjJDMDFFOEVGRkUyMjEKUldRaDR2K09Ic0N5MDJPejcwUzhZdXFCZlNGT3dqWVRLakxBU09vc04vNjJMenp2R0V0Q2xNalkK",
       "endpoints": [
-        "https://github.com/ByteKen/vexel/releases/latest/download/latest.json"
+        "https://github.com/ByteKen/tavi/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

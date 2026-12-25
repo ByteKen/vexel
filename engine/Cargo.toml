@@ -1,13 +1,13 @@
 [package]
-name = "vexel"
-version = "0.5.1"
-description = "Vexel — Low-latency MT5 charting and execution terminal"
+name = "tavi"
+version = "0.6.0"
+description = "Tavi — Low-latency MT5 charting and execution terminal"
 license = "GPL-3.0-only"
 edition = "2021"
-default-run = "vexel"
+default-run = "tavi"
 
 [lib]
-name = "vexel_lib"
+name = "tavi_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
