@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { Search, Share2 } from 'lucide-react';
 import { AlertsHeaderButton } from '@/components/features/alerts/alerts-header-button';
 import { ReplayHeaderButton } from '@/components/features/replay/replay-header-button';
 import { handleTitlebarMouseDown, MacTrafficLights, WindowControls } from '@/components/shared/window-controls';
@@ -6,6 +6,7 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { TaviMark } from '@/components/ui/tavi-mark';
 import { formatShortcut } from '@/lib/platform';
 import { cn } from '@/lib/utils';
+import { useShareStore } from '@/stores/share-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { IndicatorsHeaderButton } from './indicators-header-button';
 import { HeaderClockView } from './header-clock-view';
@@ -44,6 +45,15 @@ export function TerminalHeader() {
       </div>
 
       <div className="flex h-full shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => useShareStore.getState().openShare({ tab: 'chart' })}
+          title="Share Studio — Chart snapshots, portable drawings & Monthly Performance card"
+          className="inline-flex h-[30px] items-center gap-1.5 rounded-[4px] border border-line bg-surface-deep px-2.5 text-[11.5px] font-medium text-ink-secondary transition-colors hover:border-line-focus hover:bg-elevated hover:text-ink cursor-pointer whitespace-nowrap"
+        >
+          <Share2 className="h-3.5 w-3.5" />
+          <span className="hidden 2xl:inline">Share</span>
+        </button>
         <AlertsHeaderButton />
         <button
           type="button"

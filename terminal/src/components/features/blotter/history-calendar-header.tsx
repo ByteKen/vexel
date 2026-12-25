@@ -1,4 +1,4 @@
-import { CalendarDays, ListFilter, RefreshCw, X } from 'lucide-react';
+import { CalendarDays, ListFilter, RefreshCw, Share2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export type ModalTab = 'calendar' | 'trades';
@@ -18,6 +18,7 @@ interface HistoryCalendarHeaderProps {
   onSymbolChange: (symbol: string) => void;
   onViewChange: (view: ModalTab) => void;
   onSync: () => void;
+  onShare: () => void;
   onClose: () => void;
 }
 
@@ -35,6 +36,7 @@ export function HistoryCalendarHeader({
   onSymbolChange,
   onViewChange,
   onSync,
+  onShare,
   onClose,
 }: HistoryCalendarHeaderProps) {
   return (
@@ -105,6 +107,15 @@ export function HistoryCalendarHeader({
             <ListFilter className="h-3 w-3" /> All Trades
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onShare}
+          title="Share Monthly Performance Card"
+          className="inline-flex h-[26px] items-center gap-1 rounded-[4px] border border-line bg-elevated px-2 text-[10px] font-medium text-ink-secondary transition-colors hover:border-line-focus hover:text-ink cursor-pointer"
+        >
+          <Share2 className="h-3 w-3" /> Share
+        </button>
 
         <button
           type="button"

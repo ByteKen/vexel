@@ -11,6 +11,7 @@ import {
   parseTradeDate, summarizeTrades, toLocalDateKey,
 } from '@/lib/history/performance-calendar-utils';
 import { cn } from '@/lib/utils';
+import { useShareStore } from '@/stores/share-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { TradeHistoryTableView } from './blotter-history-journal-view';
 import { HistoryCalendarGrid } from './history-calendar-grid';
@@ -143,7 +144,9 @@ export function HistoryCalendarModal() {
               symbolOptions={symbolOptions} symbolFilter={symbolFilter} scope={scope} view={view}
               syncing={syncing || historySyncing}
               onScopeChange={setScope} onSymbolChange={setSymbolFilter} onViewChange={setView}
-              onSync={() => void handleSync()} onClose={() => setOpen(false)}
+              onSync={() => void handleSync()}
+              onShare={() => { setOpen(false); useShareStore.getState().openShare({ tab: 'performance' }); }}
+              onClose={() => setOpen(false)}
             />
 
             {eaOutdated && (
