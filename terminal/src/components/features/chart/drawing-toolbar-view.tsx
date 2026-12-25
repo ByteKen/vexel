@@ -1,17 +1,27 @@
 import { ArrowRight, Copy, Lock, MoveRight, Settings, Sparkles, Trash2, Type, Unlock } from 'lucide-react';
 import { motion } from 'motion/react';
-import { DRAWING_SWATCHES } from '@/lib/drawings/drawing.types';
 import { isEditableLabelKind } from '@/lib/drawings/drawing-label-utils';
-import { isFibOrGannKind, resolveFibConfig, supportsFibExtend } from '@/lib/drawings/fib-presets';
-import { isInlineTextKind } from '@/lib/drawings/text-geometry-utils';
+import {
+  applyPositionTargetRr,
+  classifyDrawingFamily,
+  POSITION_RR_PRESETS,
+  resolvePositionStyle,
+} from '@/lib/drawings/drawing-style-utils';
+import { resolveFibConfig, supportsFibExtend } from '@/lib/drawings/fib-presets';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
+import { tickBus } from '@/lib/market/tick-bus';
+import { buildPositionTicketPreset } from '@/lib/risk/position-to-ticket-utils';
+import { loadTicketLots } from '@/lib/risk/ticket-storage';
 import { cn } from '@/lib/utils';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useFibTemplatesStore } from '@/stores/fib-templates-state';
+import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
+import { DrawingStylePopover } from './drawing-style-popover';
 import { EmojiToolbarControls } from './emoji-toolbar-controls';
 import { TextToolbarControls } from './text-toolbar-controls';
-import type { DrawingItem, LineStrokeStyle } from '@/lib/drawings/drawing.types';
+import { VpToolbarControls } from './vp-toolbar-controls';
+import type { DrawingItem } from '@/lib/drawings/drawing.types';
 import type { SymbolSpec } from '@/lib/market/market.types';
 
 interface DrawingToolbarViewProps {
@@ -19,8 +29,7 @@ interface DrawingToolbarViewProps {
   spec: SymbolSpec;
 }
 
-const STYLES: LineStrokeStyle[] = ['solid', 'dashed', 'dotted'];
-
+/** Compact, tool-aware bottom floating toolbar with Style popover and universal Settings trigger. */
 export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
   const timeframe = useWorkspaceStore((s) => s.timeframe);
   const loadTicketPreset = useWorkspaceStore((s) => s.loadTicketPreset);
@@ -28,27 +37,24 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
   const startEditingText = useDrawingStore((s) => s.startEditingText);
   const duplicateDrawing = useDrawingStore((s) => s.duplicateDrawing);
   const deleteDrawing = useDrawingStore((s) => s.deleteDrawing);
-  const openFibSettings = useFibTemplatesStore((s) => s.openSettings);
+  const openSettings = useFibTemplatesStore((s) => s.openSettings);
 
-  const isEmojiTool = drawing.kind === 'emoji';
-  const isTextTool = isInlineTextKind(drawing.kind);
-  const isFibTool = isFibOrGannKind(drawing.kind);
+  const family = classifyDrawingFamily(drawing.kind);
   const supportsExtend =
-    drawing.kind === 'trendline' ||
-    drawing.kind === 'rectangle' ||
-    drawing.kind === 'order-block' ||
-    drawing.kind === 'fvg' ||
-    drawing.kind === 'frvp' ||
-    supportsFibExtend(drawing.kind);
-  const isPositionTool =
-    drawing.kind === 'position-rr' ||
-    drawing.kind === 'long-position' ||
-    drawing.kind === 'short-position';
+    drawing.kind === 'trendline' || drawing.kind === 'rectangle' || drawing.kind === 'order-block' ||
+    drawing.kind === 'fvg' || drawing.kind === 'frvp' || supportsFibExtend(drawing.kind);
 
-  const nextStyle = (): LineStrokeStyle => {
-    const idx = STYLES.indexOf(drawing.lineStyle);
-    return STYLES[(idx + 1) % STYLES.length];
-  };
+  const positionPlan = family === 'position'
+    ? (() => {
+        const ws = useWorkspaceStore.getState();
+        const rep = useReplayStore.getState();
+        const liveQuote = rep.status === 'active' ? getReplaySimulatedQuote() : (tickBus.getLatest(drawing.symbol) ?? null);
+        const accountEquity = rep.status === 'active' ? rep.paper.equity : (ws.equity ?? ws.balance);
+        return buildPositionTicketPreset({
+          drawing, spec, liveQuote, accountEquity, maxLots: ws.riskGuards.maxLots, fallbackLots: loadTicketLots(),
+        });
+      })()
+    : null;
 
   return (
     <motion.div
@@ -58,46 +64,67 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
       transition={{ duration: 0.14 }}
       data-text-editor-keep="true"
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[7px] border border-line bg-elevated/95 px-3 py-2 shadow-[0_14px_36px_rgba(0,0,0,0.88)] backdrop-blur-md"
+      className="pointer-events-auto absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-[7px] border border-line bg-elevated/95 px-2.5 py-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.88)] backdrop-blur-md"
     >
-      {isEmojiTool ? (
-        <EmojiToolbarControls drawing={drawing} />
-      ) : isTextTool ? (
-        <TextToolbarControls drawing={drawing} />
-      ) : (
-        <>
-          {/* Swatches */}
-          <div className="flex items-center gap-1.5 border-r border-line pr-2">
-            {DRAWING_SWATCHES.map((hex) => (
-              <button
-                key={hex}
-                type="button"
-                aria-label={`Color ${hex}`}
-                onClick={() => {
-                  if (isFibTool) {
-                    const cfg = resolveFibConfig(drawing);
-                    updateDrawing(drawing.id, { color: hex, fibConfig: { ...cfg, levels: cfg.levels.map((l) => ({ ...l, color: hex })) } }, true);
-                  } else {
-                    updateDrawing(drawing.id, { color: hex }, true);
-                  }
-                }}
-                className={cn(
-                  'h-[18px] w-[18px] rounded-full border transition-transform hover:scale-110 cursor-pointer',
-                  drawing.color.toLowerCase() === hex ? 'border-white scale-110' : 'border-white/25',
-                )}
-                style={{ backgroundColor: hex }}
-              />
-            ))}
-          </div>
+      {family === 'emoji' && <EmojiToolbarControls drawing={drawing} />}
+      {family === 'text' && <TextToolbarControls drawing={drawing} />}
+      {family === 'volume-profile' && <VpToolbarControls drawing={drawing} />}
 
-          {/* Inline Label + On-Chart Edit Shortcut */}
+      {family === 'position' && (
+        <div className="flex items-center gap-1.5">
+          {positionPlan && (
+            <button
+              type="button"
+              title={positionPlan.summary}
+              onClick={() => loadTicketPreset(positionPlan.preset)}
+              className="inline-flex h-[30px] items-center gap-1.5 rounded-[4px] bg-white px-2.5 text-[11px] font-semibold text-black hover:bg-neutral-200 cursor-pointer whitespace-nowrap"
+            >
+              <span>To Execution</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <div className="flex items-center gap-0.5 rounded-[4px] border border-line bg-surface-deep p-0.5" title="Snap TP to R:R ratio">
+            {POSITION_RR_PRESETS.filter((r) => r >= 1 && r <= 3).map((rr) => {
+              const curRisk = drawing.slPrice !== undefined ? Math.abs(drawing.p1.price - drawing.slPrice) : 0;
+              const curReward = drawing.tpPrice !== undefined ? Math.abs(drawing.tpPrice - drawing.p1.price) : 0;
+              const active = curRisk > 0 && Math.abs(curReward / curRisk - rr) < 0.08;
+              return (
+                <button
+                  key={rr}
+                  type="button"
+                  onClick={() => {
+                    const nextTp = applyPositionTargetRr(drawing, rr, spec.precision);
+                    if (nextTp !== null) {
+                      const ps = resolvePositionStyle(drawing);
+                      updateDrawing(drawing.id, { tpPrice: nextTp, positionConfig: { ...ps, defaultRr: rr } }, true);
+                    }
+                  }}
+                  className={cn(
+                    'h-[24px] rounded-[3px] px-1.5 font-num text-[10px] font-medium transition-colors cursor-pointer',
+                    active ? 'bg-white text-black font-semibold' : 'text-ink-secondary hover:bg-hover hover:text-ink',
+                  )}
+                >
+                  1:{rr}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {(family === 'line' || family === 'zone') && (
+        <>
+          <DrawingStylePopover
+            drawing={drawing}
+            showOpacity={family === 'zone' || drawing.kind === 'highlighter'}
+          />
           <input
             type="text"
             value={drawing.label}
             placeholder="Label…"
             aria-label="Drawing label"
             onChange={(e) => updateDrawing(drawing.id, { label: e.target.value })}
-            className="h-[30px] w-32 rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11.5px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
+            className="h-[30px] w-28 rounded-[4px] border border-line bg-elevated px-2 font-num text-[11px] text-ink placeholder:text-ink-muted outline-none focus:border-line-focus"
           />
           {isEditableLabelKind(drawing.kind) && (
             <button
@@ -109,35 +136,17 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
               <Type className="h-3.5 w-3.5" />
             </button>
           )}
-
-          {/* Stroke Style */}
-          <button
-            type="button"
-            title={`Line style: ${drawing.lineStyle}`}
-            onClick={() => {
-              const ns = nextStyle();
-              if (isFibTool) {
-                const cfg = resolveFibConfig(drawing);
-                updateDrawing(drawing.id, { lineStyle: ns, fibConfig: { ...cfg, levelsLineStyle: ns } }, true);
-              } else {
-                updateDrawing(drawing.id, { lineStyle: ns }, true);
-              }
-            }}
-            className="flex h-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated px-2.5 font-num text-[11px] uppercase text-ink-secondary hover:text-ink cursor-pointer"
-          >
-            {drawing.lineStyle === 'solid' ? '───' : drawing.lineStyle === 'dashed' ? '- - -' : '···'}
-          </button>
         </>
       )}
 
-      {/* Extend Right */}
+      {/* Extend Right (lines, zones, FRVP POC/VA, Fibs) */}
       {supportsExtend && (
         <button
           type="button"
-          title="Extend right"
+          title={family === 'volume-profile' ? 'Extend POC / VA lines right' : 'Extend right'}
           onClick={() => {
             const nextExt = !drawing.extendRight;
-            if (isFibTool) {
+            if (family === 'fib') {
               const cfg = resolveFibConfig(drawing);
               const hasLeft = cfg.extendMode === 'left' || cfg.extendMode === 'both';
               const extendMode = nextExt ? (hasLeft ? 'both' : 'right') : (hasLeft ? 'left' : 'none');
@@ -157,41 +166,16 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
         </button>
       )}
 
-      {/* Fib / Gann Settings Modal */}
-      {isFibTool && (
-        <button
-          type="button"
-          title="Settings (or double-click drawing)"
-          onClick={() => openFibSettings(drawing.id)}
-          className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated text-ink-secondary transition-colors hover:border-line-focus hover:text-white cursor-pointer"
-        >
-          <Settings className="h-4 w-4" />
-        </button>
-      )}
-
-      {/* Load Long / Short Position directly into trade ticket */}
-      {isPositionTool &&
-        drawing.slPrice !== undefined &&
-        drawing.tpPrice !== undefined && (
-          <button
-            type="button"
-            onClick={() =>
-              loadTicketPreset({
-                symbol: drawing.symbol,
-                side: drawing.tpPrice! >= drawing.p1.price ? 'LONG' : 'SHORT',
-                orderType: 'LIMIT',
-                entry: drawing.p1.price,
-                sl: drawing.slPrice!,
-                tp: drawing.tpPrice!,
-                lots: 0.5,
-              })
-            }
-            className="inline-flex h-[30px] items-center gap-1.5 rounded-[4px] bg-white px-2.5 text-[11px] font-semibold text-black hover:bg-neutral-200 cursor-pointer whitespace-nowrap"
-          >
-            <span>To Ticket</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        )}
+      {/* Universal Drawing Settings (every tool) */}
+      <button
+        type="button"
+        title="Drawing settings (or double-click)"
+        aria-label="Drawing settings"
+        onClick={() => openSettings(drawing.id)}
+        className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated text-ink-secondary transition-colors hover:border-line-focus hover:text-white cursor-pointer"
+      >
+        <Settings className="h-4 w-4" />
+      </button>
 
       <span className="h-4 w-px bg-line" />
 
@@ -207,13 +191,13 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
         )}
       >
         <Sparkles className="h-3.5 w-3.5" />
-        <span>{drawing.pinnedToAgent ? 'Pinned to Agent' : 'Pin to Agent'}</span>
+        <span>{drawing.pinnedToAgent ? 'Pinned' : 'Pin'}</span>
       </button>
 
       {/* Lock */}
       <button
         type="button"
-        title={drawing.locked ? 'Unlock' : 'Lock'}
+        title={drawing.locked ? 'Unlock (Ctrl+L)' : 'Lock (Ctrl+L)'}
         onClick={() => updateDrawing(drawing.id, { locked: !drawing.locked }, true)}
         className={cn(
           'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border cursor-pointer',
@@ -228,7 +212,7 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
       {/* Duplicate */}
       <button
         type="button"
-        title="Duplicate"
+        title="Duplicate (Ctrl+D)"
         onClick={() => duplicateDrawing(drawing.id, timeframeSeconds(timeframe), spec.pipSize)}
         className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] text-ink-secondary hover:bg-hover hover:text-ink cursor-pointer"
       >

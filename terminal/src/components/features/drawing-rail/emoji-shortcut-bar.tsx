@@ -170,7 +170,7 @@ export const EmojiGridRow = memo(function EmojiGridRow({
             onMouseEnter={() => onHover(item)}
             onClick={() => onPick(item.glyph)}
             className={cn(
-              'flex h-[34px] w-[34px] items-center justify-center rounded-[5px] text-[20px] leading-none transition-colors cursor-pointer',
+              'font-emoji flex h-[34px] w-[34px] items-center justify-center rounded-[5px] text-[20px] leading-none transition-colors cursor-pointer',
               active ? 'bg-white/15 ring-1 ring-white/75' : 'hover:bg-hover',
             )}
           >

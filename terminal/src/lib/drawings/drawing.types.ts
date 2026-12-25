@@ -62,10 +62,12 @@ export type DrawingKind =
   | 'measure';
 
 export type LineStrokeStyle = 'solid' | 'dashed' | 'dotted';
+export type LabelAlignH = 'left' | 'center' | 'right';
+export type LabelAlignV = 'top' | 'middle' | 'bottom';
 
 export type BoxHandleId = 'tl' | 'tr' | 'bl' | 'br' | 'top' | 'bottom' | 'left' | 'right';
 
-export type HandleId = 'body' | 'p1' | 'p2' | 'sl' | 'tp' | BoxHandleId | `pt:${number}`;
+export type HandleId = 'body' | 'p1' | 'p2' | 'sl' | 'tp' | 'rotate' | BoxHandleId | `pt:${number}`;
 
 export interface ChartPoint {
   time: number; // UTC unix seconds (supports projected future timestamps)
@@ -84,6 +86,27 @@ export interface PatternBar {
   c: number;
 }
 
+export interface VolumeProfileStyleConfig {
+  rows: number;
+  valueAreaPct: number;
+  upColor: string;
+  downColor: string;
+  pocColor: string;
+  vaLineColor: string;
+  showPoc: boolean;
+  showVaLines: boolean;
+  showVaShade: boolean;
+}
+
+export interface PositionStyleConfig {
+  tpColor: string;
+  slColor: string;
+  entryColor: string;
+  zoneOpacity: number;
+  showTrail: boolean;
+  defaultRr: number;
+}
+
 export interface DrawingItem {
   id: string;
   symbol: SymbolCode;
@@ -97,6 +120,8 @@ export interface DrawingItem {
   closed?: boolean;
   patternBars?: PatternBar[];
   fibConfig?: FibConfig;
+  vpConfig?: VolumeProfileStyleConfig;
+  positionConfig?: PositionStyleConfig;
   visibleTimeframes?: Timeframe[];
   color: string;
   opacity: number;
@@ -104,7 +129,11 @@ export interface DrawingItem {
   lineStyle: LineStrokeStyle;
   extendRight: boolean;
   label: string;
+  labelAlignH?: LabelAlignH;
+  labelAlignV?: LabelAlignV;
+  labelBg?: boolean;
   emojiSize?: number;
+  emojiRotation?: number;
   fontSize?: number;
   fontBold?: boolean;
   fontItalic?: boolean;

@@ -1,11 +1,12 @@
 import { isPointVisible } from '@/lib/drawings/drawing-clip-utils';
+import { drawStyledDrawingLabel, resolveDrawingLabelStyle } from '@/lib/drawings/drawing-label-render-utils';
 import {
   arcControlPoint,
   computeEllipseParams,
   computeRotatedRectCorners,
   defaultDoubleCurveControls,
 } from '@/lib/drawings/shape-geometry-utils';
-import { drawBadge, drawHandle, hexToRgba } from './drawing-canvas-utils';
+import { drawHandle, hexToRgba } from './drawing-canvas-utils';
 import { drawArrowHead } from './drawing-extra-renderers';
 import type { ProjectedDrawingCoords } from '@/lib/drawings/drawing-geometry-utils';
 import type { DrawingItem, ScreenPoint } from '@/lib/drawings/drawing.types';
@@ -19,7 +20,8 @@ function drawVertices(ctx: CanvasRenderingContext2D, pts: readonly ScreenPoint[]
 function drawOptionalLabel(ctx: CanvasRenderingContext2D, d: DrawingItem, x: number, y: number, w: number, h: number): void {
   const tag = [d.pinnedToAgent ? '◆' : '', d.label].filter(Boolean).join(' ');
   if (!tag || x < -160 || x > w + 40 || y < -24 || y > h + 24) return;
-  drawBadge(ctx, tag, x, y, 'rgba(0,0,0,0.8)', d.color, 'rgba(255,255,255,0.18)');
+  const st = resolveDrawingLabelStyle(d);
+  drawStyledDrawingLabel(ctx, tag, x, y, d.color, st, 'left', 'middle');
 }
 
 function drawGuideLine(ctx: CanvasRenderingContext2D, a: ScreenPoint, b: ScreenPoint, color: string): void {

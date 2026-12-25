@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { AlarmClockPlus, CalendarClock, Check, Copy, Crosshair, Move, RotateCcw, Settings, Trash2 } from 'lucide-react';
+import { AlarmClockPlus, ArrowRight, CalendarClock, Check, Copy, Crosshair, Move, RotateCcw, Settings, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { agentClient } from '@/lib/bridge/agent-client';
 import { isSameLocalDay, normalizeImpact, parseEventTimeMs, symbolCurrencies } from '@/lib/history/economic-calendar-utils';
 import { tickBus } from '@/lib/market/tick-bus';
 import { formatShortcut } from '@/lib/platform';
+import { buildPositionTicketPreset, isPositionDrawingKind } from '@/lib/risk/position-to-ticket-utils';
 import { formatPrice } from '@/lib/risk/risk-utils';
+import { loadTicketLots } from '@/lib/risk/ticket-storage';
 import { cn } from '@/lib/utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useAlertStore } from '@/stores/alert-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useEconomicCalendarStore } from '@/stores/economic-calendar-state';
+import { useFibTemplatesStore } from '@/stores/fib-templates-state';
+import { getReplaySimulatedQuote, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { SymbolSpec } from '@/lib/market/market.types';
 
@@ -151,22 +155,28 @@ export function ChartContextMenu({
       <MenuSep />
       <MenuRow icon={<CalendarClock className="h-3.5 w-3.5" />} label="Economic News Pins" dot={hasTodayHighNews} checked={showNewsOnChart} onClick={() => run(toggleNewsOnChart)} />
       <MenuSep />
+      {selectedDrawing && (
+        <MenuRow icon={<Settings className="h-3.5 w-3.5" />} label="Drawing Settings…" onClick={() => run(() => useFibTemplatesStore.getState().openSettings(selectedDrawing.id))} />
+      )}
+      {selectedDrawing && isPositionDrawingKind(selectedDrawing.kind) && selectedDrawing.slPrice !== undefined && selectedDrawing.tpPrice !== undefined && (
+        <MenuRow
+          icon={<ArrowRight className="h-3.5 w-3.5 text-bull-bright" />}
+          label="Send to Execution Ticket"
+          onClick={() => run(() => {
+            const ws = useWorkspaceStore.getState(); const rep = useReplayStore.getState();
+            const q = rep.status === 'active' ? getReplaySimulatedQuote() : (tickBus.getLatest(selectedDrawing.symbol) ?? null);
+            const plan = buildPositionTicketPreset({ drawing: selectedDrawing, spec, liveQuote: q, accountEquity: rep.status === 'active' ? rep.paper.equity : (ws.equity ?? ws.balance), maxLots: ws.riskGuards.maxLots, fallbackLots: loadTicketLots() });
+            if (plan) ws.loadTicketPreset(plan.preset);
+          })}
+        />
+      )}
       {selectedDrawing && !selectedDrawing.locked && !drawingsLocked && (
         <MenuRow icon={<Trash2 className="h-3.5 w-3.5" />} label="Delete Selected Drawing" shortcut="Del" danger onClick={() => run(() => deleteDrawing(selectedDrawing.id))} />
       )}
       <MenuRow
         icon={<Trash2 className="h-3.5 w-3.5" />}
-        label={
-          unlockedCount > 0
-            ? `Remove All Drawings (${unlockedCount})`
-            : lockedCount > 0
-              ? `No Unlocked Drawings (${lockedCount} locked)`
-              : 'Remove All Drawings'
-        }
-        shortcut="Ctrl+⇧X"
-        danger={unlockedCount > 0}
-        disabled={unlockedCount === 0}
-        onClick={() => run(() => clearSymbol(symbol))}
+        label={unlockedCount > 0 ? `Remove All Drawings (${unlockedCount})` : lockedCount > 0 ? `No Unlocked Drawings (${lockedCount} locked)` : 'Remove All Drawings'}
+        shortcut="Ctrl+⇧X" danger={unlockedCount > 0} disabled={unlockedCount === 0} onClick={() => run(() => clearSymbol(symbol))}
       />
       {hasGhostOnSymbol && (
         <>
@@ -191,9 +201,7 @@ export function ChartContextMenu({
   );
 }
 
-function MenuSep() {
-  return <div role="separator" className="my-1 h-px bg-active" />;
-}
+function MenuSep() { return <div role="separator" className="my-1 h-px bg-active" />; }
 
 function MenuRow({
   icon, label, shortcut, checked, dot, danger, disabled, onClick,

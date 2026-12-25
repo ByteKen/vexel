@@ -196,7 +196,7 @@ export function EmojiPickerPanel({
       </div>
 
       <div className="flex h-[28px] items-center gap-2 border-t border-line bg-surface-deep px-2.5 text-[11px] text-ink-secondary">
-        <span ref={footerGlyphRef} className="text-[15px] leading-none empty:hidden">
+        <span ref={footerGlyphRef} className="font-emoji text-[15px] leading-none empty:hidden">
           {highlightedEmoji ?? ''}
         </span>
         <span ref={footerNameRef} className="truncate">

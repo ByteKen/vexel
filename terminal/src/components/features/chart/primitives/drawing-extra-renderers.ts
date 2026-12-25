@@ -6,10 +6,13 @@ import {
 } from '@/lib/drawings/drawing-clip-utils';
 import { computeMeasureMetrics, formatElapsedDuration } from '@/lib/drawings/drawing-geometry-utils';
 import {
-  getEmojiCornerPoints,
+  EMOJI_FONT_STACK,
+  EMOJI_ROTATE_HANDLE_OFFSET,
+  ensureTwemojiFontLoaded,
   resolveEmojiGlyph,
   resolveEmojiHalfExtent,
   resolveEmojiOpacity,
+  resolveEmojiRotationDeg,
   resolveEmojiSizePx,
 } from '@/lib/drawings/emoji-geometry-utils';
 import { drawBadge, drawBoxHandles, drawHandle, hexToRgba } from './drawing-canvas-utils';
@@ -159,25 +162,32 @@ export function renderEmojiDrawing(
   canvasHeight: number,
   selected: boolean,
   hovered: boolean,
+  requestRedraw?: () => void,
 ): void {
+  ensureTwemojiFontLoaded(requestRedraw);
   const size = resolveEmojiSizePx(d);
   const half = resolveEmojiHalfExtent(size);
-  if (p1.x + half < -14 || p1.x - half > canvasWidth + 14 || p1.y + half < -14 || p1.y - half > canvasHeight + 14) {
+  const rotDeg = resolveEmojiRotationDeg(d);
+  const bound = half + EMOJI_ROTATE_HANDLE_OFFSET + 16;
+  if (p1.x + bound < 0 || p1.x - bound > canvasWidth || p1.y + bound < 0 || p1.y - bound > canvasHeight) {
     return;
   }
 
   ctx.save();
+  ctx.translate(p1.x, p1.y);
+  if (rotDeg !== 0) ctx.rotate((rotDeg * Math.PI) / 180);
+
   ctx.globalAlpha = resolveEmojiOpacity(d);
   const glyphPx = Math.max(14, Math.round(size * 0.82));
-  ctx.font = `${glyphPx}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  ctx.font = `${glyphPx}px ${EMOJI_FONT_STACK}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(resolveEmojiGlyph(d), p1.x, p1.y + glyphPx * 0.05);
+  ctx.fillText(resolveEmojiGlyph(d), 0, glyphPx * 0.05);
   ctx.globalAlpha = 1;
 
   if (selected || hovered) {
-    const left = Math.round(p1.x - half) + 0.5;
-    const top = Math.round(p1.y - half) + 0.5;
+    const left = Math.round(-half) + 0.5;
+    const top = Math.round(-half) + 0.5;
     const span = Math.round(half * 2);
     ctx.setLineDash(selected ? [] : [4, 3]);
     ctx.strokeStyle = selected ? '#ffffff' : 'rgba(255, 255, 255, 0.45)';
@@ -185,20 +195,39 @@ export function renderEmojiDrawing(
     ctx.strokeRect(left, top, span, span);
     ctx.setLineDash([]);
     if (selected) {
+      const knobY = -half - EMOJI_ROTATE_HANDLE_OFFSET;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(0, -half);
+      ctx.lineTo(0, knobY + 5);
+      ctx.stroke();
+
       ctx.fillStyle = '#0b0c10';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.8;
-      for (const c of getEmojiCornerPoints(p1, size)) {
+      for (const [cx, cy] of [[-half, -half], [half, -half], [-half, half], [half, half]]) {
         ctx.beginPath();
-        ctx.arc(c.x, c.y, 5, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 4.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
+      ctx.beginPath();
+      ctx.arc(0, knobY, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, knobY, 1.8, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
-
-  if (d.pinnedToAgent) {
-    drawBadge(ctx, '◆', p1.x + half + 6, p1.y - half, 'rgba(0,0,0,0.88)', '#ffffff', '#525252');
-  }
   ctx.restore();
+
+  if (selected && rotDeg !== 0) {
+    drawBadge(ctx, `${rotDeg}°`, p1.x + half + 10, p1.y - half - 4, 'rgba(10,10,14,0.88)', '#e5e5e5', '#404040');
+  }
+  if (d.pinnedToAgent) {
+    drawBadge(ctx, '◆', p1.x + half + 6, p1.y + half, 'rgba(0,0,0,0.88)', '#ffffff', '#525252');
+  }
 }

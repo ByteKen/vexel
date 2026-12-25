@@ -186,6 +186,8 @@ export const useDrawingStore = create<DrawingStore>((set, get) => ({
       path: src.path?.map((pt) => ({ time: pt.time + dx, price: pt.price + dy })),
       patternBars: src.patternBars?.map((b) => ({ ...b })),
       fibConfig: src.fibConfig ? cloneFibConfig(src.fibConfig) : undefined,
+      vpConfig: src.vpConfig ? { ...src.vpConfig } : undefined,
+      positionConfig: src.positionConfig ? { ...src.positionConfig } : undefined,
       visibleTimeframes: src.visibleTimeframes ? [...src.visibleTimeframes] : undefined,
       locked: false,
       createdAtMs: Date.now(),

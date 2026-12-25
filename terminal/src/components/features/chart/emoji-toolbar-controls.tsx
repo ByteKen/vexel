@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, RotateCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EmojiPickerPanel } from '@/components/features/drawing-rail/emoji-picker-popover';
 import { MAX_EMOJI_SIZE, MIN_EMOJI_SIZE } from '@/constants/drawing-emojis';
 import {
+  normalizeEmojiRotationDeg,
   resolveEmojiGlyph,
   resolveEmojiOpacity,
+  resolveEmojiRotationDeg,
   resolveEmojiSizePx,
 } from '@/lib/drawings/emoji-geometry-utils';
 import { cn } from '@/lib/utils';
@@ -51,6 +53,7 @@ export function EmojiToolbarControls({ drawing }: EmojiToolbarControlsProps) {
   const glyph = resolveEmojiGlyph(drawing);
   const sizePx = resolveEmojiSizePx(drawing);
   const opacity = resolveEmojiOpacity(drawing);
+  const rotationDeg = resolveEmojiRotationDeg(drawing);
 
   const cycleOpacity = () => {
     const idx = OPACITY_STEPS.findIndex((step) => Math.abs(step - opacity) < 0.08);
@@ -73,7 +76,7 @@ export function EmojiToolbarControls({ drawing }: EmojiToolbarControlsProps) {
             : 'border-line bg-elevated text-ink hover:border-line-focus',
         )}
       >
-        <span className="text-[16px] leading-none">{glyph}</span>
+        <span className="font-emoji text-[16px] leading-none">{glyph}</span>
         <ChevronDown className={cn('h-3 w-3 text-ink-muted transition-transform', pickerOpen && 'rotate-180')} />
       </button>
 
@@ -96,6 +99,29 @@ export function EmojiToolbarControls({ drawing }: EmojiToolbarControlsProps) {
         <span className="w-[34px] text-right font-num text-[10.5px] text-ink-secondary">
           {sizePx}px
         </span>
+      </div>
+
+      {/* Rotate +45° & Quick 0° Reset */}
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          title="Rotate +45° (or drag top handle on chart, [/] for ±15°)"
+          aria-label="Rotate emoji"
+          onClick={() => updateDrawing(drawing.id, { emojiRotation: normalizeEmojiRotationDeg(rotationDeg + 45) }, true)}
+          className="flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-line bg-elevated text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
+        >
+          <RotateCw className="h-3.5 w-3.5" />
+        </button>
+        {rotationDeg !== 0 && (
+          <button
+            type="button"
+            title="Reset rotation to 0°"
+            onClick={() => updateDrawing(drawing.id, { emojiRotation: 0 }, true)}
+            className="h-[30px] rounded-[4px] border border-line bg-elevated px-1.5 font-num text-[10.5px] text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"
+          >
+            {rotationDeg}°
+          </button>
+        )}
       </div>
 
       {/* Opacity Cycle */}

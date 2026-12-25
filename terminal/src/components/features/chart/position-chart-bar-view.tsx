@@ -135,7 +135,7 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
       exit={{ opacity: 0, y: 8, scale: 0.98 }}
       transition={{ duration: 0.14 }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5 select-none"
+      className="pointer-events-auto absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5 select-none"
     >
       {statusLine && (
         <div

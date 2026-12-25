@@ -5,6 +5,13 @@ import {
   isPointVisible,
 } from '@/lib/drawings/drawing-clip-utils';
 import { extendLineEndpoints } from '@/lib/drawings/drawing-geometry-utils';
+import {
+  computeHorizontalLabelAnchor,
+  computeSegmentLabelAnchor,
+  computeVerticalLabelAnchor,
+  drawStyledDrawingLabel,
+  resolveDrawingLabelStyle,
+} from '@/lib/drawings/drawing-label-render-utils';
 import { isFibOrGannKind } from '@/lib/drawings/fib-presets';
 import { isForecastOrVolumeKind } from '@/lib/drawings/forecast-volume-utils';
 import { isArrowOrShapeKind } from '@/lib/drawings/shape-geometry-utils';
@@ -69,7 +76,9 @@ export function renderDrawingItem(
         ctx.setLineDash([]);
         const tag = [d.pinnedToAgent ? '◆' : '', d.label].filter(Boolean).join(' ');
         if (tag && !opts.isEditing) {
-          drawBadge(ctx, tag, Math.max(10, startX + 10), y - 10, 'rgba(0,0,0,0.8)', d.color, 'rgba(255,255,255,0.2)');
+          const st = resolveDrawingLabelStyle(d);
+          const pos = computeHorizontalLabelAnchor(startX, canvasWidth, y, st.alignH, st.alignV);
+          drawStyledDrawingLabel(ctx, tag, pos.x, pos.y, d.color, st, pos.textAlign, 'middle');
         }
         if (showHandles) {
           const hx = d.kind === 'horizontal-ray' ? p1.x : Math.min(canvasWidth - 60, Math.max(60, p1.x));
@@ -93,8 +102,9 @@ export function renderDrawingItem(
       ctx.stroke();
       ctx.setLineDash([]);
       if (vVis && !opts.isEditing && (d.label || d.pinnedToAgent)) {
-        const badgeY = Math.min(canvasHeight - 16, Math.max(24, y - 12));
-        drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || (d.kind === 'vertical' ? 'Time' : 'Cross')}`, x + 6, badgeY, 'rgba(0,0,0,0.82)', d.color);
+        const st = resolveDrawingLabelStyle(d);
+        const pos = computeVerticalLabelAnchor(x, y, canvasHeight, st.alignH, st.alignV);
+        drawStyledDrawingLabel(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || (d.kind === 'vertical' ? 'Time' : 'Cross')}`, pos.x, pos.y, d.color, st, pos.textAlign, 'middle');
       }
       if (showHandles && isPointVisible({ x, y }, canvasWidth, canvasHeight)) drawHandle(ctx, x, y, d.color);
     }
@@ -109,7 +119,7 @@ export function renderDrawingItem(
   }
 
   if (d.kind === 'emoji') {
-    renderEmojiDrawing(ctx, d, p1, canvasWidth, canvasHeight, opts.selected, opts.hovered);
+    renderEmojiDrawing(ctx, d, p1, canvasWidth, canvasHeight, opts.selected, opts.hovered, opts.requestRedraw);
     ctx.restore();
     return;
   }
@@ -163,9 +173,9 @@ export function renderDrawingItem(
         drawArrowHead(ctx, seg.start, p2, d.color, 9);
       }
       if (!opts.isEditing && (d.label || d.pinnedToAgent)) {
-        const mx = (seg.start.x + seg.end.x) / 2 - 22;
-        const my = (seg.start.y + seg.end.y) / 2 - 12;
-        drawBadge(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || 'Line'}`, mx, my, 'rgba(0,0,0,0.78)', d.color);
+        const st = resolveDrawingLabelStyle(d);
+        const pos = computeSegmentLabelAnchor(seg.start, seg.end, canvasWidth, canvasHeight, st.alignH, st.alignV);
+        drawStyledDrawingLabel(ctx, `${d.pinnedToAgent ? '◆ ' : ''}${d.label || 'Line'}`, pos.x, pos.y, d.color, st, pos.textAlign, 'middle');
       }
     }
     if (showHandles) {
@@ -192,22 +202,13 @@ export function renderDrawingItem(
       }
       const text = [d.pinnedToAgent ? '◆' : '', d.label].filter(Boolean).join(' ');
       if (text && !opts.isEditing && visY.height >= 10) {
-        const fSize = d.fontSize ?? 11;
-        const lHeight = Math.round(fSize * 1.35);
-        const fWeight = d.fontBold ? '700' : '500';
-        const fStyle = d.fontItalic ? 'italic ' : '';
-        ctx.setLineDash([]);
-        ctx.font = `${fStyle}${fWeight} ${fSize}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = hexToRgba(d.color, 0.9);
-        ctx.textBaseline = 'top';
-        const lines = text.replace(/\r\n/g, '\n').split('\n');
-        const tx = Math.max(6, visX.left + 6);
-        const startY = Math.max(4, visY.top + 5);
-        for (let i = 0; i < lines.length; i++) {
-          const ly = startY + i * lHeight;
-          if (ly + fSize > visY.bottom + 2 && i > 0) break;
-          ctx.fillText(lines[i], tx, ly);
-        }
+        const st = resolveDrawingLabelStyle(d);
+        const leftX = Math.max(6, visX.left + 6);
+        const rightX = Math.min(canvasWidth - 6, visX.right - 6);
+        const tx = st.alignH === 'left' ? leftX : st.alignH === 'right' ? Math.max(leftX, rightX) : (Math.max(0, visX.left) + Math.min(canvasWidth, visX.right)) / 2;
+        const ty = st.alignV === 'top' ? Math.max(4, visY.top + 5) : st.alignV === 'bottom' ? Math.min(canvasHeight - 4, visY.bottom - 5) : visY.top + visY.height / 2;
+        const baseline: CanvasTextBaseline = st.alignV === 'top' ? 'top' : st.alignV === 'bottom' ? 'bottom' : 'middle';
+        drawStyledDrawingLabel(ctx, text, tx, ty, hexToRgba(d.color, 0.92), st, st.alignH, baseline);
       }
     }
     if (showHandles) {

@@ -35,6 +35,7 @@ import { useChartEngine } from './use-chart-engine';
 import { useChartPhysics } from './use-chart-physics';
 import { useChartPriceLines } from './use-chart-price-lines';
 import { useChartScripts } from './use-chart-scripts';
+import { useChartSessionOverlay } from './use-chart-session-overlay';
 import { useChartViewportSync } from './use-chart-viewport-sync';
 import { useDrawingInteractions } from './use-drawing-interactions';
 import { usePriceAxisUx } from './use-price-axis-ux';
@@ -128,6 +129,7 @@ export function ChartView() {
   const { glideToLogicalRange } = useChartPhysics({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars });
   useChartViewportSync({ containerRef, chart, series: candleSeries, primitive, symbol, timeframe, hasBars, panMode: chartPanMode, resetSeq: resetChartViewSeq, glideToLogicalRange });
   useChartPriceLines({ series: candleSeries, symbol, positions: activePositions, showGhostSetup: ghostSetupVisible, proposedGhost });
+  useChartSessionOverlay(candleSeries, symbol, timeframe, spec.precision);
   useChartScripts({ chart, candleSeries, symbol, timeframe, precision: spec.precision, showVolume });
 
   const dragPnl = slTpDrag ? calculatePositionPnl({ side: slTpDrag.side, lots: slTpDrag.lots, entry: slTpDrag.entry }, slTpDrag.price, spec) : 0;
@@ -221,7 +223,7 @@ export function ChartView() {
         <div className="pointer-events-none glass-pill absolute bottom-9 left-3 z-20 flex items-center gap-1.5 rounded-[4px] border border-line-focus px-2.5 py-1 text-[10px] text-ink">
           <span className="h-1.5 w-1.5 rounded-full bg-white" />
           <span className="font-medium">
-            {activeTool === 'emoji' ? `Emoji ${selectedEmoji}` : (ALL_TOOL_ITEMS[activeTool]?.label ?? activeTool)}
+            {activeTool === 'emoji' ? (<>Emoji <span className="font-emoji">{selectedEmoji}</span></>) : (ALL_TOOL_ITEMS[activeTool]?.label ?? activeTool)}
           </span>
           <span className="text-ink-muted">· {armedToolHint(activeTool, stayInDrawingMode)}</span>
         </div>

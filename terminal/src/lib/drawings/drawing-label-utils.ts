@@ -1,5 +1,11 @@
 import { clipHorizontalRange, clipVerticalRange } from './drawing-clip-utils';
 import { extendLineEndpoints } from './drawing-geometry-utils';
+import {
+  computeHorizontalLabelAnchor,
+  computeSegmentLabelAnchor,
+  computeVerticalLabelAnchor,
+  resolveDrawingLabelStyle,
+} from './drawing-label-render-utils';
 import { isFibOrGannKind } from './fib-presets';
 import { isForecastOrVolumeKind } from './forecast-volume-utils';
 import { isInlineTextKind } from './text-geometry-utils';
@@ -49,6 +55,11 @@ function formattedTag(d: DrawingItem, fallback = ''): string {
   return [d.pinnedToAgent ? '◆' : '', lbl].filter(Boolean).join(' ');
 }
 
+function rectFromAnchor(x: number, y: number, width: number, textAlign: CanvasTextAlign, handle: HandleId): LabelBadgeRect {
+  const rx = textAlign === 'center' ? x - width / 2 : textAlign === 'right' ? x - width : x;
+  return { x: rx, y: y - 9, width, height: 18, handle };
+}
+
 /** Computes the approximate screen bounding box of a drawing's rendered text badge (for hit-testing & inline editing). */
 export function computeDrawingBadgeRect(
   d: DrawingItem,
@@ -57,20 +68,21 @@ export function computeDrawingBadgeRect(
   const { p1, p2, path, canvasWidth, canvasHeight = 900 } = coords;
   if (!p1) return null;
   const k = d.kind;
+  const st = resolveDrawingLabelStyle(d);
 
   if (k === 'horizontal' || k === 'horizontal-ray') {
     const tag = formattedTag(d);
     if (!tag) return null;
     const startX = k === 'horizontal-ray' ? Math.max(-4, p1.x) : 0;
-    const bx = Math.max(10, startX + 10);
-    return { x: bx, y: Math.round(p1.y) - 18, width: badgeWidth(tag), height: 17, handle: 'body' };
+    const pos = computeHorizontalLabelAnchor(startX, canvasWidth, Math.round(p1.y) + 0.5, st.alignH, st.alignV);
+    return rectFromAnchor(pos.x, pos.y, badgeWidth(tag), pos.textAlign, 'body');
   }
 
   if (k === 'vertical' || k === 'cross-line') {
     const tag = formattedTag(d, d.pinnedToAgent ? (k === 'vertical' ? 'Time' : 'Cross') : '');
     if (!tag) return null;
-    const by = Math.min(canvasHeight - 16, Math.max(24, p1.y - 12));
-    return { x: Math.round(p1.x) + 6, y: by - 9, width: badgeWidth(tag), height: 17, handle: 'body' };
+    const pos = computeVerticalLabelAnchor(Math.round(p1.x) + 0.5, Math.round(p1.y) + 0.5, canvasHeight, st.alignH, st.alignV);
+    return rectFromAnchor(pos.x, pos.y, badgeWidth(tag), pos.textAlign, 'body');
   }
 
   if ((k === 'path' || k === 'polyline') && path && path.length >= 2) {
@@ -93,9 +105,8 @@ export function computeDrawingBadgeRect(
     const tag = formattedTag(d, d.pinnedToAgent ? 'Line' : '');
     if (!tag) return null;
     const ext = extendLineEndpoints(p1, p2, canvasWidth, k === 'extended-line', k === 'ray' || k === 'extended-line' || (k === 'trendline' && d.extendRight));
-    const mx = (ext.start.x + ext.end.x) / 2 - 22;
-    const my = (ext.start.y + ext.end.y) / 2 - 12;
-    return { x: mx, y: my - 9, width: badgeWidth(tag), height: 17, handle: 'body' };
+    const pos = computeSegmentLabelAnchor(ext.start, ext.end, canvasWidth, canvasHeight, st.alignH, st.alignV);
+    return rectFromAnchor(pos.x, pos.y, badgeWidth(tag), pos.textAlign, 'body');
   }
 
   if (k === 'date-range' || k === 'price-range' || k === 'date-price-range') {

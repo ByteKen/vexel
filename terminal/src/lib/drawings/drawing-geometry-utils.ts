@@ -148,7 +148,7 @@ export function hitTestDrawing(
 
   if (k === 'position-rr' || k === 'long-position' || k === 'short-position') {
     const minX = Math.min(p1.x, p2.x);
-    const maxX = Math.max(minX + 48, Math.max(p1.x, p2.x));
+    const maxX = Math.max(minX + 88, Math.max(p1.x, p2.x));
     const visL = Math.max(0, minX);
     const visR = Math.min(canvasWidth, maxX);
     const midX = visR >= visL ? (visL + visR) / 2 : (minX + maxX) / 2;

@@ -1,8 +1,8 @@
 import { Bold, Italic, Pencil } from 'lucide-react';
-import { DRAWING_SWATCHES } from '@/lib/drawings/drawing.types';
 import { TEXT_FONT_SIZES, resolveTextFontSize } from '@/lib/drawings/text-geometry-utils';
 import { cn } from '@/lib/utils';
 import { useDrawingStore } from '@/stores/drawing-state';
+import { DrawingStylePopover } from './drawing-style-popover';
 import type { DrawingItem } from '@/lib/drawings/drawing.types';
 
 interface TextToolbarControlsProps {
@@ -18,24 +18,8 @@ export function TextToolbarControls({ drawing }: TextToolbarControlsProps) {
   const isEditing = editingTextId === drawing.id;
 
   return (
-    <div className="flex items-center gap-2">
-      {/* Text Color Swatches */}
-      <div className="flex items-center gap-1.5 border-r border-line pr-2">
-        {DRAWING_SWATCHES.map((hex) => (
-          <button
-            key={hex}
-            type="button"
-            aria-label={`Color ${hex}`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => updateDrawing(drawing.id, { color: hex }, true)}
-            className={cn(
-              'h-[18px] w-[18px] rounded-full border transition-transform hover:scale-110 cursor-pointer',
-              drawing.color.toLowerCase() === hex ? 'border-white scale-110' : 'border-white/25',
-            )}
-            style={{ backgroundColor: hex }}
-          />
-        ))}
-      </div>
+    <div className="flex items-center gap-1.5">
+      <DrawingStylePopover drawing={drawing} colorOnly />
 
       {/* Font Size */}
       <select
@@ -53,38 +37,36 @@ export function TextToolbarControls({ drawing }: TextToolbarControlsProps) {
       </select>
 
       {/* Bold & Italic */}
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          title="Bold"
-          aria-label="Toggle bold"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => updateDrawing(drawing.id, { fontBold: !drawing.fontBold }, true)}
-          className={cn(
-            'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
-            drawing.fontBold
-              ? 'border-white bg-white text-black'
-              : 'border-line bg-elevated text-ink-secondary hover:text-ink',
-          )}
-        >
-          <Bold className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          title="Italic"
-          aria-label="Toggle italic"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => updateDrawing(drawing.id, { fontItalic: !drawing.fontItalic }, true)}
-          className={cn(
-            'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
-            drawing.fontItalic
-              ? 'border-white bg-white text-black'
-              : 'border-line bg-elevated text-ink-secondary hover:text-ink',
-          )}
-        >
-          <Italic className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      <button
+        type="button"
+        title="Bold"
+        aria-label="Toggle bold"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => updateDrawing(drawing.id, { fontBold: !drawing.fontBold }, true)}
+        className={cn(
+          'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
+          drawing.fontBold
+            ? 'border-white bg-white text-black'
+            : 'border-line bg-elevated text-ink-secondary hover:text-ink',
+        )}
+      >
+        <Bold className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        title="Italic"
+        aria-label="Toggle italic"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => updateDrawing(drawing.id, { fontItalic: !drawing.fontItalic }, true)}
+        className={cn(
+          'flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border transition-colors cursor-pointer',
+          drawing.fontItalic
+            ? 'border-white bg-white text-black'
+            : 'border-line bg-elevated text-ink-secondary hover:text-ink',
+        )}
+      >
+        <Italic className="h-3.5 w-3.5" />
+      </button>
 
       {/* Edit Directly on Chart */}
       <button

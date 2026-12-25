@@ -4,12 +4,13 @@ import {
   clipVerticalRange,
   isPointVisible,
 } from '@/lib/drawings/drawing-clip-utils';
+import { resolvePositionStyle } from '@/lib/drawings/drawing-style-utils';
 import { evaluatePositionTrail } from '@/lib/drawings/position-trail-utils';
-import { drawBadge, drawHandle } from './drawing-canvas-utils';
+import { drawBadge, drawHandle, hexToRgba } from './drawing-canvas-utils';
 import type { DrawingItem, ScreenPoint } from '@/lib/drawings/drawing.types';
 import type { Bar } from '@/lib/market/market.types';
 
-export const POSITION_MIN_WIDTH_PX = 48;
+export const POSITION_MIN_WIDTH_PX = 88;
 
 function drawChevron(ctx: CanvasRenderingContext2D, x: number, y: number, down: boolean, color: string): void {
   const dir = down ? 1 : -1;
@@ -58,29 +59,32 @@ export function renderPositionZonesBg(
 
   const entryY = p1.y;
   const isShort = d.kind === 'short-position' || d.tpPrice < d.p1.price;
+  const ps = resolvePositionStyle(d);
 
   ctx.save();
   const tpZone = clipVerticalRange(entryY, tpY, canvasHeight, 0, 4);
   if (tpZone) {
-    ctx.fillStyle = 'rgba(8, 153, 129, 0.14)';
+    ctx.fillStyle = hexToRgba(ps.tpColor, ps.zoneOpacity);
     ctx.fillRect(visX.left, tpZone.top, visX.width, tpZone.height);
   }
   const slZone = clipVerticalRange(entryY, slY, canvasHeight, 0, 4);
   if (slZone) {
-    ctx.fillStyle = 'rgba(242, 54, 69, 0.14)';
+    ctx.fillStyle = hexToRgba(ps.slColor, ps.zoneOpacity);
     ctx.fillRect(visX.left, slZone.top, visX.width, slZone.height);
   }
 
-  const trail = evaluatePositionTrail(bars, d.p1.time, d.p2.time, d.p1.price, d.slPrice, d.tpPrice, isShort, stepSec);
+  const trail = ps.showTrail
+    ? evaluatePositionTrail(bars, d.p1.time, d.p2.time, d.p1.price, d.slPrice, d.tpPrice, isShort, stepSec)
+    : null;
   if (trail) {
     const curY = priceToY(trail.clampedPrice);
     if (curY !== null && Number.isFinite(curY)) {
       const band = clipVerticalRange(entryY, curY, canvasHeight, 0, 4);
       if (band && Math.abs(curY - entryY) >= 0.5) {
-        ctx.fillStyle = trail.inProfit ? 'rgba(8, 153, 129, 0.24)' : 'rgba(242, 54, 69, 0.24)';
+        ctx.fillStyle = hexToRgba(trail.inProfit ? ps.tpColor : ps.slColor, Math.min(0.55, ps.zoneOpacity + 0.1));
         ctx.fillRect(visX.left, band.top, visX.width, band.height);
       }
-      ctx.strokeStyle = trail.inProfit ? 'rgba(8, 153, 129, 0.52)' : 'rgba(242, 54, 69, 0.52)';
+      ctx.strokeStyle = hexToRgba(trail.inProfit ? ps.tpColor : ps.slColor, 0.52);
       ctx.lineWidth = 1;
       ctx.setLineDash([2, 3]);
       drawHLineIfVisible(ctx, visX.left, visX.right, curY, canvasHeight);
@@ -89,11 +93,11 @@ export function renderPositionZonesBg(
 
   ctx.setLineDash([]);
   ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(8, 153, 129, 0.5)';
+  ctx.strokeStyle = hexToRgba(ps.tpColor, 0.55);
   drawHLineIfVisible(ctx, visX.left, visX.right, tpY, canvasHeight);
-  ctx.strokeStyle = 'rgba(242, 54, 69, 0.5)';
+  ctx.strokeStyle = hexToRgba(ps.slColor, 0.55);
   drawHLineIfVisible(ctx, visX.left, visX.right, slY, canvasHeight);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.strokeStyle = hexToRgba(ps.entryColor, 0.58);
   drawHLineIfVisible(ctx, visX.left, visX.right, entryY, canvasHeight);
   ctx.restore();
 }
@@ -124,7 +128,10 @@ export function renderPositionRrOverlay(
 
   const entryY = p1.y;
   const isShort = d.kind === 'short-position' || d.tpPrice < d.p1.price;
-  const trail = evaluatePositionTrail(bars, d.p1.time, d.p2.time, d.p1.price, d.slPrice, d.tpPrice, isShort, stepSec);
+  const ps = resolvePositionStyle(d);
+  const trail = ps.showTrail
+    ? evaluatePositionTrail(bars, d.p1.time, d.p2.time, d.p1.price, d.slPrice, d.tpPrice, isShort, stepSec)
+    : null;
 
   if (trail) {
     const exitY = priceToY(trail.clampedPrice);
@@ -171,11 +178,11 @@ export function renderPositionRrOverlay(
 
   ctx.setLineDash([]);
   ctx.lineWidth = 1.4;
-  ctx.strokeStyle = '#089981';
+  ctx.strokeStyle = ps.tpColor;
   drawHLineIfVisible(ctx, visX.left, visX.right, tpY, canvasHeight);
-  ctx.strokeStyle = '#f23645';
+  ctx.strokeStyle = ps.slColor;
   drawHLineIfVisible(ctx, visX.left, visX.right, slY, canvasHeight);
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = ps.entryColor;
   drawHLineIfVisible(ctx, visX.left, visX.right, entryY, canvasHeight);
 
   const risk = Math.abs(d.p1.price - d.slPrice);
