@@ -54,32 +54,23 @@ export function BlotterView() {
   const closePosition = useWorkspaceStore((s) => s.closePosition);
   const cancelPending = useWorkspaceStore((s) => s.cancelPendingOrder);
 
-  const equityRef = useRef<HTMLSpanElement>(null);
-  const dayPnlRef = useRef<HTMLSpanElement>(null);
   const ddLabelRef = useRef<HTMLSpanElement>(null);
   const ddBarRef = useRef<HTMLDivElement>(null);
-
-  const showBarSummary = !open || tab !== 'positions';
+  const showDdPill = !open || tab !== 'positions';
 
   useEffect(() => {
-    if (!showBarSummary) return;
-    const updateSummary = () => {
+    if (!showDdPill) return;
+    const updateDd = () => {
       const snap = computeBlotterSummary({
         replayActive, replayPaper, positions, balance, liveEquity, connected, realizedDayPnl, maxDd,
       });
-      if (equityRef.current) equityRef.current.textContent = snap.equityText;
-      if (dayPnlRef.current) {
-        dayPnlRef.current.textContent = snap.dayPnlText;
-        dayPnlRef.current.style.color = snap.dayPnlColor;
-      }
       if (ddLabelRef.current) ddLabelRef.current.textContent = snap.ddLabelText;
       if (ddBarRef.current) ddBarRef.current.style.width = `${snap.ddBarWidthPct}%`;
     };
-
-    updateSummary();
+    updateDd();
     if (replayActive) return;
-    return tickBus.subscribeAll(updateSummary);
-  }, [showBarSummary, positions, balance, liveEquity, connected, realizedDayPnl, maxDd, replayActive, replayCursor, replayPaper]);
+    return tickBus.subscribeAll(updateDd);
+  }, [showDdPill, positions, balance, liveEquity, connected, realizedDayPnl, maxDd, replayActive, replayCursor, replayPaper]);
 
   const handleBe = (id: string) => {
     if (replayActive) {
@@ -129,29 +120,21 @@ export function BlotterView() {
           itemClassName="py-1.5 text-[10.5px]"
         />
 
-        <div className="flex shrink-0 items-center gap-3 font-num text-[10.5px] whitespace-nowrap">
+        <div className="flex shrink-0 items-center gap-2.5 font-num text-[10.5px] whitespace-nowrap">
           {replayActive && (
             <span className="rounded-[3px] border border-amber-500/55 bg-amber-500/14 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-amber-300">
               REPLAY SIM
             </span>
           )}
-          {showBarSummary && (
-            <>
-              <span className="text-ink-muted">
-                {replayActive ? 'SIM EQ' : 'EQUITY'} <span ref={equityRef} className="font-medium text-ink" />
+          {showDdPill && (
+            <div className="hidden sm:flex items-center gap-1.5 text-ink-muted">
+              <span>
+                DD <span ref={ddLabelRef} className="text-ink-secondary">0.0% / {maxDd.toFixed(1)}%</span>
               </span>
-              <span className="hidden md:inline text-ink-muted">
-                DAY P&amp;L <span ref={dayPnlRef} className="font-medium text-bull-bright" />
-              </span>
-              <div className="hidden lg:flex items-center gap-1.5 text-ink-muted">
-                <span>
-                  DD <span ref={ddLabelRef} className="text-ink-secondary">0.0% / {maxDd.toFixed(1)}%</span>
-                </span>
-                <div className="h-1.5 w-10 overflow-hidden rounded-full border border-line bg-surface-deep">
-                  <div ref={ddBarRef} className="h-full bg-bear transition-[width]" style={{ width: '0%' }} />
-                </div>
+              <div className="h-1.5 w-10 overflow-hidden rounded-full border border-line bg-surface-deep">
+                <div ref={ddBarRef} className="h-full bg-bear transition-[width]" style={{ width: '0%' }} />
               </div>
-            </>
+            </div>
           )}
           <button
             type="button"

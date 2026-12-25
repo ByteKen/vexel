@@ -11,6 +11,7 @@ import { loadWorkspacePrefs } from '@/lib/persistence/chart-state-storage';
 import { workspaceStorage } from '@/lib/persistence/workspace-storage';
 import { checkRiskGuards } from '@/lib/risk/risk-utils';
 import { useReplayStore } from './replay-state';
+import { checkDailyDdLockoutGuard } from './dd-lockout-state';
 import { checkPreTradeChecklistGuard, resetChecklistAfterOrder } from './trade-checklist-state';
 import {
   applyClosePosition, applyConfirmedClosePositions, computeCloseLots, computeTodayRealizedPnl,
@@ -135,8 +136,9 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     }
     const spec = getSymbolSpec(params.symbol);
     const spread = tickBus.getLatest(params.symbol)?.spreadPips ?? 0;
-    const ddPct = s.realizedDayPnl < 0 && s.balance > 0 ? Math.abs(s.realizedDayPnl / s.balance) * 100 : 0;
-    const blocked = checkPreTradeChecklistGuard() ?? checkRiskGuards(params.lots, spread, ddPct, s.riskGuards);
+    const ddCheck = checkDailyDdLockoutGuard(s.balance, s.equity, s.realizedDayPnl, s.positions, s.riskGuards.maxDailyDrawdownPct);
+    const effectiveDdPct = ddCheck.overridden ? 0 : ddCheck.ddPct;
+    const blocked = ddCheck.reason ?? checkPreTradeChecklistGuard() ?? checkRiskGuards(params.lots, spread, effectiveDdPct, s.riskGuards);
     if (blocked) { set({ guardError: blocked }); s.appendBridgeLog('WARN', `Risk guard blocked order: ${blocked}`); return; }
 
     const orderType = params.orderType ?? 'MARKET';
@@ -147,7 +149,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     }));
     void mt5Client.submitOrder({
       symbol: params.symbol, side: params.side, orderType, lots: params.lots,
-      entry: params.entry, stopLoss: params.sl ?? 0, takeProfit: params.tp ?? 0, spreadPips: spread, dailyDdUsedPct: ddPct,
+      entry: params.entry, stopLoss: params.sl ?? 0, takeProfit: params.tp ?? 0, spreadPips: spread, dailyDdUsedPct: effectiveDdPct,
     }).then((filled) => {
       resetChecklistAfterOrder();
       if (orderType === 'LIMIT' || orderType === 'STOP') {
@@ -156,7 +158,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
         set((cur) => ({
           ghostOrders: cur.ghostOrders.filter((g) => g.id !== ghostId),
           pendingOrders: [pending, ...cur.pendingOrders.filter((o) => o.id !== pending.id)],
-          orderNotice: `Placed ${label} #${filled.id} @ ${filled.entry.toFixed(spec.precision)}`, blotterOpen: true, blotterTab: 'pending',
+          orderNotice: `Placed ${label} #${filled.id} @ ${filled.entry.toFixed(spec.precision)}`,
         }));
         get().appendBridgeLog('INFO', `MT5 pending ${label} ${filled.lots.toFixed(2)} ${filled.symbol} #${filled.id} @ ${filled.entry.toFixed(spec.precision)}`, get().bridge.rttMs);
         return;
@@ -164,7 +166,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       set((cur) => ({
         ghostOrders: cur.ghostOrders.filter((g) => g.id !== ghostId),
         positions: [filled, ...cur.positions.filter((p) => p.id !== filled.id)],
-        orderNotice: `Filled ${params.side} ${filled.lots.toFixed(2)} ${filled.symbol} @ ${filled.entry.toFixed(spec.precision)}`, blotterOpen: true, blotterTab: 'positions',
+        orderNotice: `Filled ${params.side} ${filled.lots.toFixed(2)} ${filled.symbol} @ ${filled.entry.toFixed(spec.precision)}`,
       }));
       get().appendBridgeLog('FILL', `MT5 ${params.side} ${filled.lots.toFixed(2)} ${filled.symbol} #${filled.id}`, get().bridge.rttMs);
     }).catch((err) => {

@@ -78,4 +78,18 @@ describe('Workspace order & close safety', () => {
     resolveOrder({ ...SAMPLE_POS, id: '7002', lots: 0.1 });
     await vi.waitFor(() => expect(useWorkspaceStore.getState().ghostOrders).toHaveLength(0));
   });
+
+  it('does not auto-open or switch the blotter drawer when filling a position or pending order', async () => {
+    vi.spyOn(mt5Client, 'isNative').mockReturnValue(true);
+    vi.spyOn(mt5Client, 'submitOrder').mockResolvedValue({ ...SAMPLE_POS, id: '7003', lots: 0.2 });
+
+    useWorkspaceStore.setState({ blotterOpen: false, blotterTab: 'backtest' });
+    useWorkspaceStore.getState().submitOptimisticOrder({
+      symbol: 'XAUUSD', side: 'LONG', lots: 0.2, entry: 3750,
+    });
+    await vi.waitFor(() => expect(useWorkspaceStore.getState().positions.some((p) => p.id === '7003')).toBe(true));
+
+    expect(useWorkspaceStore.getState().blotterOpen).toBe(false);
+    expect(useWorkspaceStore.getState().blotterTab).toBe('backtest');
+  });
 });
