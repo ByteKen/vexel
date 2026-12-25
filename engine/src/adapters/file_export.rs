@@ -46,6 +46,7 @@ pub fn decode_base64_bytes(raw: &str) -> Result<Vec<u8>, ApiError> {
     Ok(out)
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn default_downloads_path(filename: &str) -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from)?;
     let dl = home.join("Downloads");
@@ -98,7 +99,12 @@ fn pick_save_destination(filename: &str) -> Option<PathBuf> {
     default_downloads_path(filename)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+fn pick_save_destination(filename: &str) -> Option<PathBuf> {
+    crate::adapters::win_file_save::pick_save_file_dialog(filename)
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn pick_save_destination(filename: &str) -> Option<PathBuf> {
     default_downloads_path(filename)
 }

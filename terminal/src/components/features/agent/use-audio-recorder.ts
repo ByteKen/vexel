@@ -12,6 +12,7 @@ import { extractChatError } from '@/lib/chat/chat-stream-utils';
 import { createUnlockedAudioContext, startMicPcmCapture } from '@/lib/chat/mic-pcm-capture';
 import { localWhisperEngine } from '@/lib/chat/whisper-engine';
 import { whisperModelClient } from '@/lib/chat/whisper-model-client';
+import { useAppPermissionsStore } from '@/stores/app-permissions-state';
 import type { MicPcmSession } from '@/lib/chat/mic-pcm-capture';
 import type { WhisperModelStatus } from '@/lib/chat/whisper-model-client';
 
@@ -164,9 +165,18 @@ export function useAudioRecorder(
       setError('Local Moonshine voice dictation requires the Tavi desktop app.');
       return;
     }
-    // Unlock AudioContext synchronously while WebKit user activation is still active.
-    releasePendingCtx();
-    unlockedCtxRef.current = createUnlockedAudioContext();
+    const permStore = useAppPermissionsStore.getState();
+    const alreadyAllowed = permStore.isAllowed('microphone');
+    // Unlock AudioContext synchronously if permission is already granted; otherwise wait for user approval first.
+    if (alreadyAllowed) {
+      releasePendingCtx();
+      unlockedCtxRef.current = createUnlockedAudioContext();
+    } else {
+      const allowed = await permStore.requestPermission('microphone', 'AI Chat local voice dictation');
+      if (!allowed || !mountedRef.current) return;
+      releasePendingCtx();
+      unlockedCtxRef.current = createUnlockedAudioContext();
+    }
     try {
       const st = await whisperModelClient.getStatus();
       setModelBytes(st.totalBytes);

@@ -16,6 +16,7 @@ import {
 } from '@/lib/persistence/ui-scale-storage';
 import { detectDesktopOs } from '@/lib/platform';
 import { cn } from '@/lib/utils';
+import { useAppPermissionsStore } from '@/stores/app-permissions-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import {
   SETTINGS_FOCUS_RING,
@@ -38,6 +39,9 @@ export function DesktopShellSettingsSection({
   const [autoBootMt5, setAutoBootMt5] = useState(() => loadAutoBootMt5());
   const [closeToTray, setCloseToTray] = useState(() => loadCloseToTray());
   const [uiScale, setUiScale] = useState(() => loadUiScale());
+  const fileExportAllowed = useAppPermissionsStore((s) => s.grants.file_export === 'allow');
+  const micAllowed = useAppPermissionsStore((s) => s.grants.microphone === 'allow');
+  const setAppPermission = useAppPermissionsStore((s) => s.setPermission);
 
   useEffect(() => {
     setAutoBootMt5(loadAutoBootMt5());
@@ -142,6 +146,26 @@ export function DesktopShellSettingsSection({
           detail={autostartDetail}
           checked={autostart}
           onChange={() => void handleAutostart()}
+        />
+        <ShellToggleRow
+          label="Allow File Saving & Export Without Prompt"
+          detail="Skip the permission prompt when saving PNG cards, chart snapshots, setups, CSV, or Pine files"
+          checked={fileExportAllowed}
+          onChange={() => {
+            const next = !fileExportAllowed;
+            setAppPermission('file_export', next ? 'allow' : 'ask');
+            onFlash(next ? 'File saving allowed without prompt' : 'File saving will ask for permission');
+          }}
+        />
+        <ShellToggleRow
+          label="Allow AI Chat Microphone Without Prompt"
+          detail="Skip the permission prompt when recording offline voice dictation in AI Chat"
+          checked={micAllowed}
+          onChange={() => {
+            const next = !micAllowed;
+            setAppPermission('microphone', next ? 'allow' : 'ask');
+            onFlash(next ? 'Chat microphone allowed without prompt' : 'Chat microphone will ask for permission');
+          }}
         />
       </div>
     </SettingsSection>
