@@ -11,14 +11,14 @@ import { computeReplayViewportRange } from './replay-viewport-utils';
 import type { RefObject } from 'react';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import type { Bar, SymbolCode, Timeframe } from '@/lib/market/market.types';
-import type { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
+import type { TaviDrawingsPrimitive } from './primitives/drawings-primitive';
 import type { VolumeLabelPrimitive } from './primitives/volume-label-primitive';
 import type { LogicalRange, ReplayViewportMode } from './replay-viewport-utils';
 
 interface UseReplayChartSyncParams {
   chart: IChartApi | null;
   candleSeries: ISeriesApi<'Candlestick'> | null;
-  primitive: VexelDrawingsPrimitive | null;
+  primitive: TaviDrawingsPrimitive | null;
   volumeSeriesRef: RefObject<ISeriesApi<'Histogram'> | null>;
   volumeLabelRef: RefObject<VolumeLabelPrimitive | null>;
   futureSeriesRef: RefObject<ISeriesApi<'Line'> | null>;

@@ -5,7 +5,8 @@ import { getSymbolSpec } from '@/constants/symbols';
 import { agentClient } from '@/lib/bridge/agent-client';
 import { registerChartSnapshotter, renderChartPng } from '@/lib/bridge/chart-snapshot-utils';
 import { isDrawingVisibleOnTimeframe } from '@/lib/drawings/fib-presets';
-import { buildLivePositionOverlays } from '@/lib/drawings/live-position-zone-utils';
+import { buildPositionBadgeInputs } from '@/lib/drawings/position-line-badge-utils';
+import { tickBus } from '@/lib/market/tick-bus';
 import { calculatePositionPnl, formatPrice, formatSignedMoney } from '@/lib/risk/risk-utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useBrokerSymbolsStore } from '@/stores/broker-symbols-state';
@@ -63,6 +64,7 @@ export function ChartView() {
   const selectedId = useDrawingStore((s) => s.selectedId);
   const editingTextId = useDrawingStore((s) => s.editingTextId);
   const selectedPosId = usePositionBarStore((s) => s.selectedId);
+  const hoveredPosId = usePositionBarStore((s) => s.hoveredId);
   const draftSl = usePositionBarStore((s) => s.draftSl);
   const draftTp = usePositionBarStore((s) => s.draftTp);
   useBrokerSymbolsStore((s) => s.version);
@@ -83,14 +85,12 @@ export function ChartView() {
   const selectedDrawing = useMemo(() => symbolDrawings.find((d) => d.id === selectedId) ?? null, [symbolDrawings, selectedId]);
   const selectedPosition = useMemo(() => activePositions.find((p) => p.symbol === symbol && p.id === selectedPosId) ?? null, [activePositions, symbol, selectedPosId]);
   const symbolGhosts = useMemo(() => ghostOrders.filter((g) => g.symbol === symbol), [ghostOrders, symbol]);
-  const livePositionOverlays = useMemo(
-    () => (appearance.showPositionZones ? buildLivePositionOverlays(activePositions, symbol, selectedPosId, draftSl, draftTp) : []),
-    [appearance.showPositionZones, activePositions, symbol, selectedPosId, draftSl, draftTp],
-  );
+  const positionOverlays = useMemo(() => buildPositionBadgeInputs(activePositions, symbol, selectedPosId, hoveredPosId, draftSl, draftTp), [activePositions, symbol, selectedPosId, hoveredPosId, draftSl, draftTp]);
   const { chart, candleSeries, primitive, hasBars } = useChartEngine({ containerRef, symbol, timeframe, precision: spec.precision, showEma, showVwap, showVolume, onHover: hoverCallbackRef });
   useEffect(() => {
-    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, editingTextId, ghostOrders: symbolGhosts, livePositions: livePositionOverlays, isReplay: replayActive, reveal: planReveal });
-  }, [primitive, symbolDrawings, drawingsVisible, selectedId, editingTextId, symbolGhosts, livePositionOverlays, replayActive, planReveal]);
+    primitive?.updateState({ drawings: symbolDrawings, visible: drawingsVisible, selectedId, editingTextId, ghostOrders: symbolGhosts, positionOverlays, isReplay: replayActive, reveal: planReveal });
+  }, [primitive, symbolDrawings, drawingsVisible, selectedId, editingTextId, symbolGhosts, positionOverlays, replayActive, planReveal]);
+  useEffect(() => (primitive && positionOverlays.length > 0 ? tickBus.subscribe(symbol, () => primitive.requestRedraw()) : undefined), [primitive, symbol, positionOverlays.length]);
 
   const { slTpDrag, consumeRightClickCancel } = useDrawingInteractions({
     containerRef, chart, series: candleSeries, primitive, spec,
@@ -161,10 +161,10 @@ export function ChartView() {
             <span className="glass-pill rounded-[4px] border border-line px-3 py-1.5 font-num text-[11px] text-ink-secondary">
               {bridge.supervisorState === 'UPDATING'
                 ? 'MT5 is installing LiveUpdate and restarting…'
-                : 'Booting MetaTrader 5 & waiting for VexelBridge EA…'}
+                : 'Booting MetaTrader 5 & waiting for TaviBridge EA…'}
             </span>
           ) : (
-            <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-[6px] border border-line bg-black/80 px-4 py-3 text-center backdrop-blur-sm">
+            <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-[6px] border border-line bg-elevated/92 px-4 py-3 text-center backdrop-blur-sm">
               <span className="text-[11.5px] font-medium text-ink">
                 {bridge.supervisorError ?? 'MetaTrader 5 is not connected'}
               </span>
@@ -195,7 +195,7 @@ export function ChartView() {
       {/* Live SL/TP Dragging Readout Pill */}
       {slTpDrag && (
         <div
-          className="pointer-events-none absolute right-[76px] z-30 -translate-y-1/2 rounded-[4px] border bg-black/95 px-2 py-1 font-num text-[10px] font-medium shadow-lg whitespace-nowrap"
+          className="pointer-events-none absolute right-[76px] z-30 -translate-y-1/2 rounded-[4px] border bg-elevated/95 px-2 py-1 font-num text-[10px] font-medium shadow-lg whitespace-nowrap"
           style={{
             top: Math.max(24, slTpDrag.y),
             borderColor: slTpDrag.field === 'tp' ? '#089981' : '#f23645',

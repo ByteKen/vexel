@@ -33,7 +33,7 @@ export function ChartNewsPopover({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       style={{ width: POPOVER_W, left }}
-      className="pointer-events-auto absolute bottom-[58px] z-30 overflow-hidden rounded-[6px] border border-line bg-[#0a0a0a]/96 shadow-2xl backdrop-blur-md"
+      className="pointer-events-auto absolute bottom-[58px] z-30 overflow-hidden rounded-[6px] border border-line bg-elevated/96 shadow-2xl backdrop-blur-md"
     >
       <div className="flex items-center justify-between border-b border-line-muted bg-surface-deep/80 px-2.5 py-1.5 font-num text-[9.5px]">
         <span className="text-ink">
@@ -67,7 +67,7 @@ export function ChartNewsPopover({
                       'rounded-[2px] border px-1 py-0.2 font-sans text-[7.5px] font-semibold',
                       isHigh
                         ? 'border-bear/40 bg-bear/18 text-bear-bright'
-                        : 'border-line bg-white/10 text-ink',
+                        : 'border-amber-400/40 bg-amber-400/14 text-amber-300',
                     )}
                   >
                     {isHigh ? 'HIGH' : 'MED'}
@@ -76,8 +76,13 @@ export function ChartNewsPopover({
                 <span className="font-num text-[9px] text-ink-muted">{dt.timeLabel}</span>
               </div>
               <p className="text-[10.5px] leading-snug text-ink">{item.ev.title}</p>
-              {(item.ev.forecast || item.ev.previous) && (
-                <div className="flex items-center gap-3 font-num text-[9px] text-ink-muted">
+              {(item.ev.actual || item.ev.forecast || item.ev.previous) && (
+                <div className="flex flex-wrap items-center gap-3 font-num text-[9px] text-ink-muted">
+                  {item.ev.actual && (
+                    <span>
+                      Act <span className="font-semibold text-white">{item.ev.actual}</span>
+                    </span>
+                  )}
                   <span>
                     Fcst <span className="text-ink">{item.ev.forecast || '—'}</span>
                   </span>

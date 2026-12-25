@@ -44,15 +44,15 @@ export function buildTimeFormatOptions(
 }
 
 export const CHART_THEME = {
-  backgroundTop: '#202020',
-  backgroundBottom: '#121212',
-  surface: '#000000',
-  grid: 'rgba(255, 255, 255, 0.038)',
-  axisBorder: '#242424',
-  axisText: '#9a9a9a',
-  crosshairLine: 'rgba(255, 255, 255, 0.34)',
-  crosshairLabelBg: '#2a2a2a',
-  crosshairLabelText: '#ffffff',
+  backgroundTop: '#151517',
+  backgroundBottom: '#111113',
+  surface: '#181818',
+  grid: 'rgba(255, 255, 255, 0.036)',
+  axisBorder: '#2b2b30',
+  axisText: '#9898a2',
+  crosshairLine: 'rgba(255, 255, 255, 0.32)',
+  crosshairLabelBg: '#313136',
+  crosshairLabelText: '#f4f4f6',
 
   // Exact TradingView candlesticks
   candleBull: '#089981',
@@ -102,7 +102,7 @@ export function buildChartOptions(
       attributionLogo: false,
       panes: {
         enableResize: true,
-        separatorColor: '#242424',
+        separatorColor: '#2b2b30',
         separatorHoverColor: 'rgba(255, 255, 255, 0.16)',
       },
     },

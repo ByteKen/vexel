@@ -70,7 +70,27 @@ export function renderBuildRipples(
   ctx.restore();
 }
 
-/** Renders Vexel's monochrome ghost AI cursor + active tool badge during procedural chart construction. */
+/** Crisp vector mouse pointer polygon with its sharp tip anchored at (0, 0). */
+const POINTER_VERTICES: ReadonlyArray<readonly [number, number]> = [
+  [0, 0],
+  [0, 15.5],
+  [3.9, 12.1],
+  [6.8, 17.4],
+  [9.0, 16.2],
+  [6.1, 10.9],
+  [11.1, 10.7],
+];
+
+function tracePointerPath(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + POINTER_VERTICES[0][0], y + POINTER_VERTICES[0][1]);
+  for (let i = 1; i < POINTER_VERTICES.length; i++) {
+    ctx.lineTo(x + POINTER_VERTICES[i][0], y + POINTER_VERTICES[i][1]);
+  }
+  ctx.closePath();
+}
+
+/** Renders Tavi's ghost AI mouse cursor + active tool badge during procedural chart construction. */
 export function renderBuildCursor(
   ctx: CanvasRenderingContext2D,
   cursor: ActiveBuildCursor | null,
@@ -87,44 +107,48 @@ export function renderBuildCursor(
   ctx.globalAlpha = fade;
   ctx.setLineDash([]);
 
-  const halo = ctx.createRadialGradient(x, y, 1, x, y, 18);
-  halo.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+  // Subtle tip glow so the active anchor point stays legible over busy candles
+  const halo = ctx.createRadialGradient(x, y, 0.5, x, y, 14);
+  halo.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
   halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(x, y, 18, 0, Math.PI * 2);
+  ctx.arc(x, y, 14, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-  ctx.lineWidth = 1.15;
-  ctx.beginPath();
-  ctx.arc(x, y, 8, 0, Math.PI * 2);
-  ctx.moveTo(x - 13, y); ctx.lineTo(x - 10, y);
-  ctx.moveTo(x + 10, y); ctx.lineTo(x + 13, y);
-  ctx.moveTo(x, y - 13); ctx.lineTo(x, y - 10);
-  ctx.moveTo(x, y + 10); ctx.lineTo(x, y + 13);
+  // Crisp mouse pointer with dark contrast outline + subtle elevation shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  tracePointerPath(ctx, x, y);
+  ctx.strokeStyle = '#0d0d0f';
+  ctx.lineWidth = 2.6;
   ctx.stroke();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#f4f4f6';
   ctx.fill();
+  ctx.restore();
 
+  // Compact tool pill anchored neatly below-right of the pointer tail
   const tag = `AI · ${cursor.toolLabel}`;
   ctx.font = '600 9px "JetBrains Mono", monospace';
   const pillW = Math.ceil(ctx.measureText(tag).width + 12);
   const px = Math.max(6, Math.min(canvasWidth - pillW - 6, x + 13));
-  const py = Math.max(6, Math.min(canvasHeight - 18, y + 11));
-  ctx.fillStyle = 'rgba(10, 10, 12, 0.92)';
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+  const py = Math.max(6, Math.min(canvasHeight - 20, y + 14));
+  ctx.fillStyle = 'rgba(20, 20, 23, 0.94)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(px, py, pillW, 15, 3);
+  ctx.roundRect(px, py, pillW, 16, 4);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#f4f4f6';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tag, px + 6, py + 8);
+  ctx.fillText(tag, px + 6, py + 8.5);
   ctx.restore();
 }

@@ -24,7 +24,6 @@ export interface ChartAppearanceConfig {
   bullWick: string;
   bearWick: string;
   showPriceLine: boolean;
-  showPositionZones: boolean;
 
   // Canvas & Scales
   bgType: ChartBgType;
@@ -52,7 +51,7 @@ export interface ChartAppearancePreset {
   patch: Partial<ChartAppearanceConfig>;
 }
 
-const STORAGE_KEY = 'vexel.chart.appearance.v1';
+const STORAGE_KEY = 'tavi.chart.appearance.v1';
 
 export const DEFAULT_CHART_APPEARANCE: ChartAppearanceConfig = {
   showBody: true,
@@ -65,19 +64,18 @@ export const DEFAULT_CHART_APPEARANCE: ChartAppearanceConfig = {
   bullWick: '#089981',
   bearWick: '#f23645',
   showPriceLine: true,
-  showPositionZones: true,
 
   bgType: 'gradient',
-  bgTop: '#202020',
-  bgBottom: '#121212',
+  bgTop: '#151517',
+  bgBottom: '#111113',
   gridMode: 'both',
-  gridColor: '#262626',
-  crosshairColor: '#7a7a7a',
+  gridColor: '#222226',
+  crosshairColor: '#7a7a84',
   crosshairStyle: 'dashed',
-  scaleTextColor: '#9a9a9a',
+  scaleTextColor: '#9898a2',
   scaleFontSize: 12,
   showWatermark: true,
-  watermarkColor: '#2a2a2a',
+  watermarkColor: '#252529',
 
   showOhlc: true,
   showOhlcVolume: true,
@@ -87,8 +85,8 @@ export const DEFAULT_CHART_APPEARANCE: ChartAppearanceConfig = {
 
 export const CHART_APPEARANCE_PRESETS: ChartAppearancePreset[] = [
   {
-    id: 'vexel-darkroom',
-    label: 'Vexel Darkroom',
+    id: 'tavi-darkroom',
+    label: 'Tavi Soft Dark',
     patch: { ...DEFAULT_CHART_APPEARANCE },
   },
   {
@@ -174,7 +172,24 @@ export function loadChartAppearance(): ChartAppearanceConfig {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_CHART_APPEARANCE;
     const parsed = JSON.parse(raw) as Partial<ChartAppearanceConfig>;
-    return { ...DEFAULT_CHART_APPEARANCE, ...parsed };
+    const merged = { ...DEFAULT_CHART_APPEARANCE, ...parsed };
+    // Migrate unmodified legacy #202020->#121212 default gradient into the softer recessed charcoal pair
+    if (
+      merged.bgType === 'gradient' &&
+      merged.bgTop === '#202020' &&
+      merged.bgBottom === '#121212' &&
+      merged.gridColor === '#262626'
+    ) {
+      return {
+        ...merged,
+        bgTop: DEFAULT_CHART_APPEARANCE.bgTop,
+        bgBottom: DEFAULT_CHART_APPEARANCE.bgBottom,
+        gridColor: DEFAULT_CHART_APPEARANCE.gridColor,
+        scaleTextColor: DEFAULT_CHART_APPEARANCE.scaleTextColor,
+        watermarkColor: DEFAULT_CHART_APPEARANCE.watermarkColor,
+      };
+    }
+    return merged;
   } catch {
     return DEFAULT_CHART_APPEARANCE;
   }

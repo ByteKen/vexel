@@ -49,7 +49,7 @@ export function SubpaneHeaderBar({
       {/* Top-left TradingView-style sub-pane legend pill */}
       <div
         className={cn(
-          'group pointer-events-auto inline-flex max-w-[72%] items-center gap-1.5 rounded-[4px] border border-transparent px-1.5 py-0.5 transition-colors hover:border-line hover:bg-[#0e0e0e]/95',
+          'group pointer-events-auto inline-flex max-w-[72%] items-center gap-1.5 rounded-[4px] border border-transparent px-1.5 py-0.5 transition-colors hover:border-line hover:bg-elevated/95',
           hidden && 'opacity-55',
         )}
       >
@@ -110,7 +110,7 @@ function PaneChipBtn({ title, danger, onClick, children }: { title: string; dang
     <button
       type="button" title={title} onClick={onClick}
       className={cn(
-        'flex h-[22px] w-[22px] items-center justify-center rounded-[4px] border border-line bg-[#111111]/90 text-ink-secondary transition-colors cursor-pointer',
+        'flex h-[22px] w-[22px] items-center justify-center rounded-[4px] border border-line bg-elevated/90 text-ink-secondary transition-colors cursor-pointer',
         danger ? 'hover:border-bear/60 hover:bg-bear/15 hover:text-bear-bright' : 'hover:border-line-focus hover:bg-hover hover:text-ink',
       )}
     >

@@ -144,7 +144,7 @@ function LegendRow({
   return (
     <div
       className={cn(
-        'group pointer-events-auto inline-flex items-center gap-1.5 rounded-[4px] border border-transparent px-1.5 py-0.5 -ml-1.5 transition-colors hover:border-line hover:bg-[#0e0e0e]/95',
+        'group pointer-events-auto inline-flex items-center gap-1.5 rounded-[4px] border border-transparent px-1.5 py-0.5 -ml-1.5 transition-colors hover:border-line hover:bg-elevated/95',
         dimmed && 'opacity-55',
       )}
     >

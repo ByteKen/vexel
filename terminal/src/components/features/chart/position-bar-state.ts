@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { defaultProtectionLevels } from '@/lib/risk/risk-utils';
+import type { ISeriesApi } from 'lightweight-charts';
 import type { Position, SymbolSpec } from '@/lib/market/market.types';
+import type { ActiveSlTpDrag } from './drawing-drag-utils';
+import type { PositionBadgeHitBox } from './primitives/position-line-badges-renderer';
 
 export interface PriceBounds {
   from: number;
@@ -67,11 +70,13 @@ export function validateDraftProtection(
 
 interface PositionBarStore {
   selectedId: string | null;
+  hoveredId: string | null;
   draftSl: number | null;
   draftTp: number | null;
   saving: boolean;
   error: string | null;
   select: (id: string) => void;
+  setHovered: (id: string | null) => void;
   clear: () => void;
   setDraftField: (field: 'sl' | 'tp', price: number | null) => void;
   resetDraft: () => void;
@@ -81,6 +86,7 @@ interface PositionBarStore {
 
 export const usePositionBarStore = create<PositionBarStore>((set, get) => ({
   selectedId: null,
+  hoveredId: null,
   draftSl: null,
   draftTp: null,
   saving: false,
@@ -89,6 +95,10 @@ export const usePositionBarStore = create<PositionBarStore>((set, get) => ({
     if (get().selectedId === id) return;
     set({ selectedId: id, draftSl: null, draftTp: null, saving: false, error: null });
   },
+  setHovered: (id) => {
+    if (get().hoveredId === id) return;
+    set({ hoveredId: id });
+  },
   clear: () => set({ selectedId: null, draftSl: null, draftTp: null, saving: false, error: null }),
   setDraftField: (field, price) =>
     set(field === 'sl' ? { draftSl: price, error: null } : { draftTp: price, error: null }),
@@ -96,3 +106,43 @@ export const usePositionBarStore = create<PositionBarStore>((set, get) => ({
   setSaving: (saving) => set({ saving }),
   setError: (error) => set({ error }),
 }));
+
+export type PositionPointerHit =
+  | { kind: 'drag'; drag: ActiveSlTpDrag }
+  | { kind: 'entry'; positionId: string };
+
+/** Unified hit-test across inline position capsules and horizontal entry/SL/TP lines. */
+export function resolvePositionPointerHit(
+  positions: readonly Position[],
+  symbol: SymbolSpec['code'],
+  series: ISeriesApi<'Candlestick'>,
+  y: number,
+  badgeHit: PositionBadgeHitBox | null,
+  bar: Pick<PositionBarStore, 'selectedId' | 'draftSl' | 'draftTp'>,
+): PositionPointerHit | null {
+  if (badgeHit?.kind === 'entry') return { kind: 'entry', positionId: badgeHit.positionId };
+  if (bar.selectedId) {
+    const sel = positions.find((p) => p.id === bar.selectedId && p.symbol === symbol);
+    if (sel) {
+      if (badgeHit && (badgeHit.kind === 'sl' || badgeHit.kind === 'tp') && badgeHit.positionId === sel.id) {
+        const field = badgeHit.kind;
+        const val = (field === 'sl' ? bar.draftSl : bar.draftTp) ?? sel[field];
+        if (val > 0) return { kind: 'drag', drag: { positionId: sel.id, field, price: val, y, entry: sel.entry, lots: sel.lots, side: sel.side, isDraft: true } };
+      }
+      for (const field of ['sl', 'tp'] as const) {
+        const val = (field === 'sl' ? bar.draftSl : bar.draftTp) ?? sel[field];
+        if (val <= 0) continue;
+        const ly = series.priceToCoordinate(val);
+        if (ly !== null && Math.abs(Number(ly) - y) <= 8) {
+          return { kind: 'drag', drag: { positionId: sel.id, field, price: val, y: Number(ly), entry: sel.entry, lots: sel.lots, side: sel.side, isDraft: true } };
+        }
+      }
+    }
+  }
+  for (const pos of positions) {
+    if (pos.symbol !== symbol || pos.entry <= 0) continue;
+    const ly = series.priceToCoordinate(pos.entry);
+    if (ly !== null && Math.abs(Number(ly) - y) <= 8) return { kind: 'entry', positionId: pos.id };
+  }
+  return null;
+}

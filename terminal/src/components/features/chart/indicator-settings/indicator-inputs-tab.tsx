@@ -8,7 +8,7 @@ import type {
 } from '@/lib/market/indicator-settings-utils';
 import type { ScriptInputDef, ScriptInputValue } from '@/lib/script/script.types';
 
-const FIELD_CLS = 'h-[28px] w-full rounded-[4px] border border-line bg-[#0c0c0c] px-2 font-num text-[11.5px] text-ink outline-none focus:border-line-focus';
+const FIELD_CLS = 'h-[28px] w-full rounded-[4px] border border-line bg-surface-deep px-2 font-num text-[11.5px] text-ink outline-none focus:border-line-focus';
 
 export function BuiltinEmaInputs({ cfg, onChange }: { cfg: EmaIndicatorConfig; onChange: (p: Partial<EmaIndicatorConfig>) => void }) {
   return (

@@ -142,8 +142,8 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
                   isHov
                     ? 'text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]'
                     : isCur
-                      ? 'text-[#f4f4f7]'
-                      : 'text-[#a1a1ad]',
+                      ? 'text-ink'
+                      : 'text-ink-secondary',
                 )}
               >
                 <TvToolIcon id={toolId} className="h-[23px] w-[23px]" />
@@ -161,14 +161,14 @@ export function RadialFavoritesMenu({ boundsRef }: RadialFavoritesMenuProps) {
             title="Reset to Crosshair (Esc to cancel)"
             style={{ width: RADIAL_INNER_R * 2, height: RADIAL_INNER_R * 2, left: HALF - RADIAL_INNER_R, top: HALF - RADIAL_INNER_R }}
             className={cn(
-              'absolute flex flex-col items-center justify-center rounded-full border bg-gradient-to-b from-[#16171d]/98 to-[#0a0a0e]/98 px-2 text-center shadow-[0_8px_22px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.10)] transition-colors cursor-pointer',
+              'absolute flex flex-col items-center justify-center rounded-full border bg-gradient-to-b from-elevated/98 to-surface/98 px-2 text-center shadow-[0_8px_22px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.10)] transition-colors cursor-pointer',
               hoveredMeta ? 'border-white/32' : 'border-white/[0.13] hover:border-white/28',
             )}
           >
             <span className="max-w-[88px] truncate text-[12px] font-semibold leading-tight text-white">
               {hoveredMeta ? hoveredMeta.label : activeMeta?.label ?? 'Tools'}
             </span>
-            <span className="mt-1 font-num text-[10px] text-[#8e909e]">
+            <span className="mt-1 font-num text-[10px] text-ink-muted">
               {hoveredMeta?.shortcut ?? (session.pinned ? 'Click · Esc' : 'Release Q')}
             </span>
           </button>

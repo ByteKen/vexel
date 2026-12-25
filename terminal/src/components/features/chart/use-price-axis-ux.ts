@@ -13,13 +13,13 @@ import { useWorkspaceStore } from '@/stores/workspace-state';
 import { captureChartViewport } from './chart-viewport-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { Bar, SymbolCode, Timeframe } from '@/lib/market/market.types';
-import type { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
+import type { TaviDrawingsPrimitive } from './primitives/drawings-primitive';
 
 interface UsePriceAxisUxParams {
   containerRef: React.RefObject<HTMLDivElement | null>;
   chart: IChartApi | null;
   series: ISeriesApi<'Candlestick'> | null;
-  primitive: VexelDrawingsPrimitive | null;
+  primitive: TaviDrawingsPrimitive | null;
   symbol: SymbolCode;
   timeframe: Timeframe;
   pipSize: number;

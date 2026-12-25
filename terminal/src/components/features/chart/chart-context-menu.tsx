@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { AlarmClockPlus, CalendarClock, Check, Copy, Move, RotateCcw, Settings, Trash2 } from 'lucide-react';
+import { AlarmClockPlus, CalendarClock, Check, Copy, Crosshair, Move, RotateCcw, Settings, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { agentClient } from '@/lib/bridge/agent-client';
 import { isSameLocalDay, normalizeImpact, parseEventTimeMs, symbolCurrencies } from '@/lib/history/economic-calendar-utils';
 import { tickBus } from '@/lib/market/tick-bus';
 import { formatShortcut } from '@/lib/platform';
 import { formatPrice } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
+import { useAgentStore } from '@/stores/agent-state';
 import { useAlertStore } from '@/stores/alert-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useEconomicCalendarStore } from '@/stores/economic-calendar-state';
@@ -55,6 +57,10 @@ export function ChartContextMenu({
   const deleteDrawing = useDrawingStore((s) => s.deleteDrawing);
   const clearSymbol = useDrawingStore((s) => s.clearSymbol);
   const openCreateAlert = useAlertStore((s) => s.openCreateAlert);
+  const proposedGhost = useAgentStore((s) => s.proposedGhost);
+  const openGhostModal = useAgentStore((s) => s.openGhostModal);
+  const setProposedGhost = useAgentStore((s) => s.setProposedGhost);
+  const hasGhostOnSymbol = Boolean(proposedGhost && proposedGhost.symbol.toUpperCase() === symbol.toUpperCase());
 
   const { unlockedCount, lockedCount, selectedDrawing } = useMemo(() => {
     let unlocked = 0;
@@ -118,7 +124,7 @@ export function ChartContextMenu({
       style={{ left, top, width: MENU_W }}
       onPointerDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
-      className="pointer-events-auto absolute z-50 overflow-hidden rounded-[6px] border border-[#2f2f2f] bg-[#101010]/96 py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.92)] backdrop-blur-md select-none"
+      className="pointer-events-auto absolute z-50 overflow-hidden rounded-[6px] border border-line bg-elevated/96 py-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.92)] backdrop-blur-md select-none"
     >
       {priceText && (
         <>
@@ -162,6 +168,18 @@ export function ChartContextMenu({
         disabled={unlockedCount === 0}
         onClick={() => run(() => clearSymbol(symbol))}
       />
+      {hasGhostOnSymbol && (
+        <>
+          <MenuSep />
+          <MenuRow icon={<Crosshair className="h-3.5 w-3.5" />} label="Review Ghost Setup…" onClick={() => run(openGhostModal)} />
+          <MenuRow
+            icon={<Trash2 className="h-3.5 w-3.5" />}
+            label="Clear Ghost Setup"
+            danger
+            onClick={() => run(() => { setProposedGhost(null); void agentClient.clearGhost(); })}
+          />
+        </>
+      )}
       <MenuSep />
       <MenuRow
         icon={<Settings className="h-3.5 w-3.5" />}
@@ -174,7 +192,7 @@ export function ChartContextMenu({
 }
 
 function MenuSep() {
-  return <div role="separator" className="my-1 h-px bg-[#222222]" />;
+  return <div role="separator" className="my-1 h-px bg-active" />;
 }
 
 function MenuRow({
@@ -196,7 +214,7 @@ function MenuRow({
           ? 'text-ink-muted/50 cursor-default'
           : danger
             ? 'text-bear-bright hover:bg-bear/14 cursor-pointer'
-            : 'text-ink-secondary hover:bg-[#1f1f1f] hover:text-ink cursor-pointer',
+            : 'text-ink-secondary hover:bg-hover hover:text-ink cursor-pointer',
       )}
     >
       <span className="flex min-w-0 items-center gap-2">

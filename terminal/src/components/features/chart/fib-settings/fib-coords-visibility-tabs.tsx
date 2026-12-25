@@ -44,13 +44,13 @@ export function FibCoordinatesTab({ drawing, precision, onPatch }: CoordsTabProp
   };
 
   return (
-    <div className="space-y-3 text-[12px] text-[#d6d6d6]">
+    <div className="space-y-3 text-[12px] text-ink">
       <p className="text-[11px] text-ink-muted">
         Pin exact anchor prices and timestamps. Changes preview live on the chart.
       </p>
       {points.map((pt, idx) => (
         <div key={idx} className="grid grid-cols-[54px_1fr_1.2fr] items-center gap-2">
-          <span className="text-[#a8a8a8]">#{idx + 1}</span>
+          <span className="text-ink-secondary">#{idx + 1}</span>
           <input
             type="number"
             step={step}
@@ -60,7 +60,7 @@ export function FibCoordinatesTab({ drawing, precision, onPatch }: CoordsTabProp
               const num = Number.parseFloat(e.target.value);
               if (Number.isFinite(num)) updatePoint(idx, { ...pt, price: Number(num.toFixed(precision)) });
             }}
-            className="h-[30px] rounded-[5px] border border-[#323232] bg-[#121212] px-2.5 font-num text-[11.5px] text-ink outline-none focus:border-[#2962ff]"
+            className="h-[30px] rounded-[5px] border border-line bg-elevated px-2.5 font-num text-[11.5px] text-ink outline-none focus:border-buy"
           />
           <input
             type="datetime-local"
@@ -70,7 +70,7 @@ export function FibCoordinatesTab({ drawing, precision, onPatch }: CoordsTabProp
               const nextSec = localInputToUnix(e.target.value);
               if (nextSec !== null) updatePoint(idx, { ...pt, time: nextSec });
             }}
-            className="h-[30px] rounded-[5px] border border-[#323232] bg-[#121212] px-2 font-num text-[11px] text-ink outline-none focus:border-[#2962ff] [color-scheme:dark]"
+            className="h-[30px] rounded-[5px] border border-line bg-elevated px-2 font-num text-[11px] text-ink outline-none focus:border-buy [color-scheme:dark]"
           />
         </div>
       ))}
@@ -104,20 +104,20 @@ export function FibVisibilityTab({ visibleTimeframes, onChange }: VisibilityTabP
   };
 
   return (
-    <div className="space-y-3.5 text-[12px] text-[#d6d6d6]">
+    <div className="space-y-3.5 text-[12px] text-ink">
       <p className="text-[11px] text-ink-muted">
         Choose which chart timeframes display this drawing.
       </p>
       <button
         type="button"
         onClick={toggleAll}
-        className="flex w-full items-center justify-between rounded-[6px] border border-[#2c2c2c] bg-[#141414] px-3 py-2 text-left hover:border-[#444444] cursor-pointer"
+        className="flex w-full items-center justify-between rounded-[6px] border border-line bg-elevated px-3 py-2 text-left hover:border-line-focus cursor-pointer"
       >
         <span>Visible on all timeframes</span>
         <span
           className={cn(
             'flex h-[16px] w-[16px] items-center justify-center rounded-[3px] border',
-            showAll ? 'border-white bg-white text-black' : 'border-[#4a4a4a] text-transparent',
+            showAll ? 'border-white bg-white text-black' : 'border-line-focus text-transparent',
           )}
         >
           <Check className="h-[11px] w-[11px]" strokeWidth={3} />
@@ -135,15 +135,15 @@ export function FibVisibilityTab({ visibleTimeframes, onChange }: VisibilityTabP
               className={cn(
                 'flex items-center justify-between rounded-[5px] border px-3 py-2 font-num text-[11.5px] transition-colors cursor-pointer',
                 checked
-                  ? 'border-[#3c3c3c] bg-[#181818] text-white'
-                  : 'border-[#232323] bg-[#0f0f0f] text-[#666666] hover:text-[#9a9a9a]',
+                  ? 'border-line bg-elevated text-white'
+                  : 'border-line bg-elevated text-ink-muted hover:text-ink-muted',
               )}
             >
               <span>{tf}</span>
               <span
                 className={cn(
                   'flex h-[15px] w-[15px] items-center justify-center rounded-[3px] border',
-                  checked ? 'border-white bg-white text-black' : 'border-[#454545] text-transparent',
+                  checked ? 'border-white bg-white text-black' : 'border-line-focus text-transparent',
                 )}
               >
                 <Check className="h-[10px] w-[10px]" strokeWidth={3} />

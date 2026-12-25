@@ -3,7 +3,7 @@ import { DEFAULT_EMOJI } from '@/constants/drawing-emojis';
 import { DEFAULT_FAVORITE_TOOLS, TOOL_RAIL_GROUPS } from '@/constants/drawing-tools';
 import type { DrawingToolId } from '@/lib/market/market.types';
 
-const PREFS_KEY = 'vexel.drawing.prefs.v1';
+const PREFS_KEY = 'tavi.drawing.prefs.v1';
 const PREFS_VERSION = 2;
 const MAX_RECENT_EMOJIS = 12;
 

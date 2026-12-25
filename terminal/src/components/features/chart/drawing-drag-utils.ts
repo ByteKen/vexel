@@ -6,9 +6,8 @@ import { DEFAULT_TEXT_FONT_SIZE, isInlineTextKind } from '@/lib/drawings/text-ge
 import { isMultiPointTool, parsePathHandleIndex } from '@/lib/drawings/shape-geometry-utils';
 import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useFibTemplatesStore } from '@/stores/fib-templates-state';
-import type { ISeriesApi } from 'lightweight-charts';
 import type { ChartPoint, DrawingItem, DrawingKind, HandleId, ScreenPoint } from '@/lib/drawings/drawing.types';
-import type { Position, SymbolSpec, Timeframe } from '@/lib/market/market.types';
+import type { SymbolSpec, Timeframe } from '@/lib/market/market.types';
 
 export interface ActiveSlTpDrag {
   positionId: string;
@@ -19,12 +18,6 @@ export interface ActiveSlTpDrag {
   lots: number;
   side: 'LONG' | 'SHORT';
   isDraft?: boolean;
-}
-
-export interface PositionDraftOverlay {
-  selectedId: string | null;
-  draftSl: number | null;
-  draftTp: number | null;
 }
 
 export function isSingleClickTool(kind: DrawingKind): boolean {
@@ -197,44 +190,4 @@ export function computeDrawingMovePatch(
     tpPrice: snapshot.tpPrice !== undefined ? rnd(snapshot.tpPrice + dp) : undefined,
     path: snapshot.path?.map((p) => ({ time: moveT(p.time), price: rnd(p.price + dp) })),
   };
-}
-
-export function hitOpenPositionLine(
-  positions: Position[],
-  symbol: SymbolSpec['code'],
-  series: ISeriesApi<'Candlestick'>,
-  y: number,
-  draft?: PositionDraftOverlay,
-): ActiveSlTpDrag | null {
-  if (!draft?.selectedId) return null;
-  const pos = positions.find((p) => p.id === draft.selectedId && p.symbol === symbol);
-  if (!pos) return null;
-
-  for (const field of ['sl', 'tp'] as const) {
-    const staged = field === 'sl' ? draft.draftSl : draft.draftTp;
-    const val = staged !== null ? staged : pos[field];
-    if (val <= 0) continue;
-    const ly = series.priceToCoordinate(val);
-    if (ly !== null && Math.abs(Number(ly) - y) <= 8) {
-      return {
-        positionId: pos.id, field, price: val, y: Number(ly),
-        entry: pos.entry, lots: pos.lots, side: pos.side, isDraft: true,
-      };
-    }
-  }
-  return null;
-}
-
-export function hitPositionEntryLine(
-  positions: Position[],
-  symbol: SymbolSpec['code'],
-  series: ISeriesApi<'Candlestick'>,
-  y: number,
-): Position | null {
-  for (const pos of positions) {
-    if (pos.symbol !== symbol || pos.entry <= 0) continue;
-    const ly = series.priceToCoordinate(pos.entry);
-    if (ly !== null && Math.abs(Number(ly) - y) <= 8) return pos;
-  }
-  return null;
 }

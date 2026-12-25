@@ -24,6 +24,7 @@ export function useChartPriceLines({
   proposedGhost,
 }: UseChartPriceLinesParams): void {
   const selectedPosId = usePositionBarStore((s) => s.selectedId);
+  const hoveredPosId = usePositionBarStore((s) => s.hoveredId);
   const draftSl = usePositionBarStore((s) => s.draftSl);
   const draftTp = usePositionBarStore((s) => s.draftTp);
   const alerts = useAlertStore((s) => s.alerts);
@@ -33,18 +34,24 @@ export function useChartPriceLines({
 
     const lines: IPriceLine[] = [];
     const activePositions = positions.filter((p) => p.symbol === symbol);
+    const anySelected = Boolean(selectedPosId && activePositions.some((p) => p.id === selectedPosId));
 
     for (const pos of activePositions) {
       const isSelected = pos.id === selectedPosId;
+      const isHovered = pos.id === hoveredPosId;
+      const dimmed = anySelected && !isSelected && !isHovered;
       const effSl = isSelected && draftSl !== null ? draftSl : pos.sl;
       const effTp = isSelected && draftTp !== null ? draftTp : pos.tp;
       const slStaged = isSelected && draftSl !== null && draftSl !== pos.sl;
       const tpStaged = isSelected && draftTp !== null && draftTp !== pos.tp;
-      const sideLabel = pos.side === 'LONG' ? 'BUY' : 'SELL';
       const isLong = pos.side === 'LONG';
       const entryLineColor = isSelected
         ? (isLong ? CHART_THEME.entryLong : CHART_THEME.entryShort)
-        : (isLong ? 'rgba(8, 153, 129, 0.55)' : 'rgba(242, 54, 69, 0.55)');
+        : isHovered
+          ? (isLong ? 'rgba(8, 153, 129, 0.85)' : 'rgba(242, 54, 69, 0.85)')
+          : dimmed
+            ? (isLong ? 'rgba(8, 153, 129, 0.28)' : 'rgba(242, 54, 69, 0.28)')
+            : (isLong ? 'rgba(8, 153, 129, 0.58)' : 'rgba(242, 54, 69, 0.58)');
       lines.push(
         series.createPriceLine({
           price: pos.entry,
@@ -54,20 +61,20 @@ export function useChartPriceLines({
           lineWidth: isSelected ? 2 : 1,
           lineStyle: LineStyle.Solid,
           axisLabelVisible: true,
-          title: `${sideLabel} ${pos.lots.toFixed(2)}`,
+          title: '',
         }),
       );
       if (effTp > 0) {
         lines.push(
           series.createPriceLine({
             price: effTp,
-            color: tpStaged ? CHART_THEME.takeProfit : 'rgba(8, 153, 129, 0.65)',
+            color: tpStaged ? CHART_THEME.takeProfit : dimmed ? 'rgba(8, 153, 129, 0.25)' : 'rgba(8, 153, 129, 0.62)',
             axisLabelColor: tpStaged ? CHART_THEME.takeProfit : '#0b2621',
             axisLabelTextColor: tpStaged ? '#ffffff' : '#4ad9bf',
             lineWidth: tpStaged ? 2 : 1,
             lineStyle: LineStyle.Dashed,
             axisLabelVisible: true,
-            title: tpStaged ? 'TP · DRAG' : 'TP',
+            title: '',
           }),
         );
       }
@@ -75,13 +82,13 @@ export function useChartPriceLines({
         lines.push(
           series.createPriceLine({
             price: effSl,
-            color: slStaged ? CHART_THEME.stopLoss : 'rgba(242, 54, 69, 0.65)',
+            color: slStaged ? CHART_THEME.stopLoss : dimmed ? 'rgba(242, 54, 69, 0.25)' : 'rgba(242, 54, 69, 0.62)',
             axisLabelColor: slStaged ? CHART_THEME.stopLoss : '#2d1115',
             axisLabelTextColor: slStaged ? '#ffffff' : '#ff7b86',
             lineWidth: slStaged ? 2 : 1,
             lineStyle: LineStyle.Dashed,
             axisLabelVisible: true,
-            title: slStaged ? 'SL · DRAG' : 'SL',
+            title: '',
           }),
         );
       }
@@ -141,5 +148,5 @@ export function useChartPriceLines({
         }
       }
     };
-  }, [series, symbol, positions, alerts, selectedPosId, draftSl, draftTp, showGhostSetup, proposedGhost]);
+  }, [series, symbol, positions, alerts, selectedPosId, hoveredPosId, draftSl, draftTp, showGhostSetup, proposedGhost]);
 }

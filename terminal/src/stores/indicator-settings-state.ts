@@ -15,7 +15,7 @@ import type {
   VwapIndicatorConfig,
 } from '@/lib/market/indicator-settings-utils';
 
-const STORAGE_KEY = 'vexel.indicator-settings.v1';
+const STORAGE_KEY = 'tavi.indicator-settings.v1';
 
 export type IndicatorSettingsTarget =
   | { kind: 'ema' }

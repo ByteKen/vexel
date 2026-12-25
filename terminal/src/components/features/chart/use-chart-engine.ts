@@ -14,7 +14,7 @@ import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
 import { getEffectiveChartBars, useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { advanceFutureWhitespaceTail, createFutureWhitespaceSeries, restoreChartViewport, setFutureWhitespaceTail } from './chart-viewport-utils';
-import { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
+import { TaviDrawingsPrimitive } from './primitives/drawings-primitive';
 import { attachVolumeSubPane, buildVolumeSeriesPoints, isVolumeRising, mt5VolumeBarColor, VolumeLabelPrimitive } from './primitives/volume-label-primitive';
 import { useBuiltinIndicatorSync } from './use-builtin-indicator-sync';
 import { useReplayChartSync } from './use-replay-chart-sync';
@@ -33,7 +33,7 @@ interface UseChartEngineParams {
 
 export interface ChartEngineHandles {
   chart: IChartApi | null; candleSeries: ISeriesApi<'Candlestick'> | null;
-  primitive: VexelDrawingsPrimitive | null; hasBars: boolean;
+  primitive: TaviDrawingsPrimitive | null; hasBars: boolean;
 }
 
 export function useChartEngine({
@@ -78,7 +78,7 @@ export function useChartEngine({
     });
 
     const getBars = () => getEffectiveChartBars(activeKeyRef.current.symbol, activeKeyRef.current.timeframe, getMarketDataset(activeKeyRef.current.symbol, activeKeyRef.current.timeframe).bars);
-    const primitive = new VexelDrawingsPrimitive({
+    const primitive = new TaviDrawingsPrimitive({
       drawings: [], draft: null, visible: true, selectedId: null, hoveredId: null,
       snapHint: null, ghostOrders: [], spec: getSymbolSpec(activeKey.symbol),
       stepSec: timeframeSeconds(activeKey.timeframe), getBars,

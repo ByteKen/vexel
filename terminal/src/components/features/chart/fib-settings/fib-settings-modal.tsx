@@ -135,7 +135,7 @@ export function FibSettingsModal() {
         aria-label={`${defaultTitle} settings`}
         style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="flex max-h-[84vh] w-[446px] max-w-[calc(100vw-24px)] flex-col rounded-[8px] border border-[#2c2c2c] bg-[#111111] shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
+        className="flex max-h-[84vh] w-[446px] max-w-[calc(100vw-24px)] flex-col rounded-[8px] border border-line bg-surface shadow-[0_24px_64px_rgba(0,0,0,0.68)]"
       >
         {/* Header (draggable so trader can watch live chart preview) */}
         <div
@@ -152,7 +152,7 @@ export function FibSettingsModal() {
                 onChange={(e) => applyLive({ label: e.target.value })}
                 onBlur={() => setRenaming(false)}
                 onKeyDown={(e) => { if (e.key === 'Enter') setRenaming(false); }}
-                className="h-[26px] w-56 rounded-[4px] border border-[#2962ff] bg-[#0a0a0a] px-2 text-[14px] font-semibold text-white outline-none"
+                className="h-[26px] w-56 rounded-[4px] border border-buy bg-surface-deep px-2 text-[14px] font-semibold text-white outline-none"
               />
             ) : (
               <>
@@ -174,14 +174,14 @@ export function FibSettingsModal() {
             type="button"
             aria-label="Close"
             onClick={handleCancel}
-            className="flex h-7 w-7 items-center justify-center rounded-[5px] text-ink-secondary hover:bg-[#222222] hover:text-white cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-[5px] text-ink-secondary hover:bg-hover hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-5 border-b border-[#262626] px-5 text-[12.5px]">
+        <div className="flex items-center gap-5 border-b border-line px-5 text-[12.5px]">
           {(['style', 'coordinates', 'visibility'] as const).map((t) => (
             <button
               key={t}
@@ -211,13 +211,13 @@ export function FibSettingsModal() {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-[#262626] px-5 py-3">
+        <div className="flex items-center justify-between border-t border-line px-5 py-3">
           <FibTemplateMenu kind={drawing.kind} config={cfg} onApply={applyConfig} />
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleCancel}
-              className="h-[32px] rounded-[5px] border border-[#444444] bg-transparent px-4 text-[12px] font-medium text-white transition-colors hover:bg-[#1f1f1f] cursor-pointer"
+              className="h-[32px] rounded-[5px] border border-line-focus bg-transparent px-4 text-[12px] font-medium text-white transition-colors hover:bg-hover cursor-pointer"
             >
               Cancel
             </button>

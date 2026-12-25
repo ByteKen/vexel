@@ -140,7 +140,7 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
       {statusLine && (
         <div
           className={cn(
-            'rounded-[4px] border bg-black/95 px-2.5 py-0.5 font-num text-[10px] shadow-lg whitespace-nowrap',
+            'rounded-[4px] border bg-elevated/95 px-2.5 py-0.5 font-num text-[10px] shadow-lg whitespace-nowrap',
             error || validationErr ? 'border-bear/70 text-bear-bright' : 'border-line-focus text-ink-secondary',
           )}
         >
@@ -148,7 +148,7 @@ export function PositionChartBarView({ position, spec, chart }: PositionChartBar
         </div>
       )}
 
-      <div className="flex items-center gap-2 rounded-full border border-[#343434] bg-[#0a0a0a]/96 px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.9)] backdrop-blur-md">
+      <div className="flex items-center gap-2 rounded-full border border-line bg-elevated/96 px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.9)] backdrop-blur-md">
         <button
           type="button"
           disabled={closing}

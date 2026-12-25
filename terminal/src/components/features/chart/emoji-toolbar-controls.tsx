@@ -69,7 +69,7 @@ export function EmojiToolbarControls({ drawing }: EmojiToolbarControlsProps) {
         className={cn(
           'flex h-[30px] items-center gap-1 rounded-[4px] border px-2 transition-colors cursor-pointer',
           pickerOpen
-            ? 'border-white/50 bg-[#222222] text-white'
+            ? 'border-white/50 bg-active text-white'
             : 'border-line bg-elevated text-ink hover:border-line-focus',
         )}
       >
@@ -115,7 +115,7 @@ export function EmojiToolbarControls({ drawing }: EmojiToolbarControlsProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="absolute bottom-[calc(100%+10px)] left-0 z-50 w-[320px] overflow-hidden rounded-[6px] border border-[#2f2f2f] bg-[#121212] shadow-[0_18px_48px_rgba(0,0,0,0.94)]"
+            className="absolute bottom-[calc(100%+10px)] left-0 z-50 w-[320px] overflow-hidden rounded-[6px] border border-line bg-elevated shadow-[0_18px_48px_rgba(0,0,0,0.94)]"
           >
             <EmojiPickerPanel
               compact

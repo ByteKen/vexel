@@ -10,21 +10,22 @@ import { useAgentStore } from '@/stores/agent-state';
 import { useDrawingPrefsStore } from '@/stores/drawing-prefs-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useFibTemplatesStore } from '@/stores/fib-templates-state';
+import { useReplayStore } from '@/stores/replay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
-import { computeDrawingMovePatch, createDraftItem, cursorForHandle, hitOpenPositionLine, hitPositionEntryLine, isFreehandTool, isSingleClickTool } from './drawing-drag-utils';
+import { computeDrawingMovePatch, createDraftItem, cursorForHandle, isFreehandTool, isSingleClickTool } from './drawing-drag-utils';
 import { advanceMultiPointDraft, finalizeCreatedDrawing, finalizePolyDraft, updateDraftWithPoint } from './multi-point-draft-utils';
-import { usePositionBarStore } from './position-bar-state';
+import { resolvePositionPointerHit, usePositionBarStore } from './position-bar-state';
 import { nearestBarAtX, pointToScreen, projectDrawing, screenToPoint, shiftTimeByLogicalDelta } from './primitives/chart-coord-utils';
 import { resolveDrawingRevealProgress } from './primitives/drawing-reveal-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { ChartPoint, DrawingItem, DrawingKind, HandleId } from '@/lib/drawings/drawing.types';
 import type { SymbolSpec } from '@/lib/market/market.types';
 import type { ActiveSlTpDrag } from './drawing-drag-utils';
-import type { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
+import type { TaviDrawingsPrimitive } from './primitives/drawings-primitive';
 
 interface Params {
   containerRef: React.RefObject<HTMLDivElement | null>; chart: IChartApi | null;
-  series: ISeriesApi<'Candlestick'> | null; primitive: VexelDrawingsPrimitive | null; spec: SymbolSpec;
+  series: ISeriesApi<'Candlestick'> | null; primitive: TaviDrawingsPrimitive | null; spec: SymbolSpec;
 }
 
 type DragSession =
@@ -47,6 +48,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
     const setCursorStyle = (next: string) => { if (el.style.cursor !== next) el.style.cursor = next; };
     const lockChart = (locked: boolean) => { try { chart.applyOptions({ handleScroll: !locked, handleScale: !locked }); } catch { /* disposed */ } };
     setCursorStyle('crosshair');
+    const getLivePositions = () => { const rp = useReplayStore.getState(); return rp.status === 'active' ? rp.paper.positions : useWorkspaceStore.getState().positions; };
     const getCoordCtx = () => { const ws = useWorkspaceStore.getState(); return { chart, series, bars: getMarketDataset(ws.symbol, ws.timeframe).bars, stepSec: timeframeSeconds(ws.timeframe) }; };
     const localXY = (e: { clientX: number; clientY: number }) => {
       const r = el.getBoundingClientRect();
@@ -138,10 +140,9 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       }
 
       const posBar = usePositionBarStore.getState();
-      const posHit = hitOpenPositionLine(ws.positions, ws.symbol, series, y, posBar);
-      if (posHit) { sessionRef.current = { type: 'position', drag: posHit }; setSlTpDrag(posHit); setCursorStyle('ns-resize'); lockChart(true); return; }
-      const entryHit = hitPositionEntryLine(ws.positions, ws.symbol, series, y);
-      if (entryHit) { ds.selectDrawing(null); posBar.select(entryHit.id); return; }
+      const posHit = resolvePositionPointerHit(getLivePositions(), ws.symbol, series, y, primitive.hitTestPositionBadge(x, y), posBar);
+      if (posHit?.kind === 'drag') { sessionRef.current = { type: 'position', drag: posHit.drag }; setSlTpDrag(posHit.drag); setCursorStyle('ns-resize'); lockChart(true); return; }
+      if (posHit?.kind === 'entry') { ds.selectDrawing(null); posBar.select(posHit.positionId); return; }
 
       const found = ws.drawingsVisible ? findTopHit(ctx, x, y, width, height, ws.symbol) : null;
       if (found) {
@@ -194,9 +195,11 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       const inPane = x >= 0 && y >= 0 && x <= width && y <= height;
       const onAxis = x > width && y >= 0 && y <= height;
       const ws = useWorkspaceStore.getState();
-      if (ws.activeTool !== 'crosshair') { if (inPane) resolvePoint(x, y, e.shiftKey); else primitive.updateState({ snapHint: null }); setCursorStyle(onAxis ? 'ns-resize' : 'crosshair'); return; }
-      if (inPane && hitOpenPositionLine(ws.positions, ws.symbol, series, y, usePositionBarStore.getState())) { setCursorStyle('ns-resize'); primitive.updateState({ hoveredId: null, snapHint: null }); return; }
-      if (inPane && hitPositionEntryLine(ws.positions, ws.symbol, series, y)) { setCursorStyle('pointer'); primitive.updateState({ hoveredId: null, snapHint: null }); return; }
+      const posBar = usePositionBarStore.getState();
+      if (ws.activeTool !== 'crosshair') { posBar.setHovered(null); if (inPane) resolvePoint(x, y, e.shiftKey); else primitive.updateState({ snapHint: null }); setCursorStyle(onAxis ? 'ns-resize' : 'crosshair'); return; }
+      const posHover = inPane ? resolvePositionPointerHit(getLivePositions(), ws.symbol, series, y, primitive.hitTestPositionBadge(x, y), posBar) : null;
+      if (posHover) { posBar.setHovered(posHover.kind === 'drag' ? posHover.drag.positionId : posHover.positionId); setCursorStyle(posHover.kind === 'drag' ? 'ns-resize' : 'pointer'); primitive.updateState({ hoveredId: null, snapHint: null }); return; }
+      posBar.setHovered(null);
       if (inPane && ws.drawingsVisible) {
         const found = findTopHit(getCoordCtx(), x, y, width, height, ws.symbol);
         const locked = found ? ws.drawingsLocked || found.item.locked : false;
@@ -209,10 +212,8 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       const sess = sessionRef.current;
       if (!sess) return;
       const { x, y } = localXY(e);
-      if (sess.type === 'position') {
-        if (!sess.drag.isDraft) useWorkspaceStore.getState().commitPositionProtection(sess.drag.positionId, sess.drag.field, sess.drag.price);
-        setSlTpDrag(null); setCursorStyle('crosshair');
-      } else if (sess.type === 'create') {
+      if (sess.type === 'position') { if (!sess.drag.isDraft) useWorkspaceStore.getState().commitPositionProtection(sess.drag.positionId, sess.drag.field, sess.drag.price); setSlTpDrag(null); setCursorStyle('crosshair'); }
+      else if (sess.type === 'create') {
         if (sess.clickMode) return;
         if (Math.hypot(x - sess.downX, y - sess.downY) < 6 && !isFreehandTool(sess.draft.kind)) { sess.clickMode = true; lockChart(false); return; }
         const kind = sess.draft.kind;
@@ -236,7 +237,7 @@ export function useDrawingInteractions({ containerRef, chart, series, primitive,
       if (e.key === 'Enter' && finishPolySession()) e.preventDefault();
       else if (e.key === 'Escape') { if (!finishPolySession()) cancelActiveDraft(); usePositionBarStore.getState().clear(); }
     };
-    const onLeave = () => { if (!sessionRef.current) { primitive.updateState({ hoveredId: null, snapHint: null }); setCursorStyle('crosshair'); } };
+    const onLeave = () => { if (!sessionRef.current) { usePositionBarStore.getState().setHovered(null); primitive.updateState({ hoveredId: null, snapHint: null }); setCursorStyle('crosshair'); } };
     const unsubTool = useWorkspaceStore.subscribe((s, p) => { if (s.activeTool !== p.activeTool && s.activeTool !== 'crosshair') { primitive.updateState({ hoveredId: null }); setCursorStyle('crosshair'); } });
     el.addEventListener('pointerdown', onDown); el.addEventListener('pointerleave', onLeave); el.addEventListener('dblclick', onDblClick); el.addEventListener('contextmenu', onContext);
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('keydown', onKey);

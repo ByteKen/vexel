@@ -133,7 +133,7 @@ export function IndicatorSettingsModal() {
         role="dialog"
         aria-label={`${title} indicator settings`}
         style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
-        className="pointer-events-auto flex w-[364px] max-w-[92vw] flex-col overflow-hidden rounded-[8px] border border-line-focus bg-[#141414] text-ink shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
+        className="pointer-events-auto flex w-[364px] max-w-[92vw] flex-col overflow-hidden rounded-[8px] border border-line bg-surface text-ink shadow-[0_24px_64px_rgba(0,0,0,0.68)]"
       >
         {/* Draggable header */}
         <div onPointerDown={startDrag} className="flex cursor-grab items-center justify-between px-4 pt-3.5 pb-2 select-none active:cursor-grabbing">
@@ -197,7 +197,7 @@ export function IndicatorSettingsModal() {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-line bg-[#101010] px-4 py-2.5">
+        <div className="flex items-center justify-between border-t border-line bg-elevated px-4 py-2.5">
           <button
             type="button" onClick={handleDefaults}
             className="inline-flex h-[28px] items-center gap-1.5 rounded-[5px] border border-line px-2.5 text-[11px] font-medium text-ink-secondary hover:border-line-focus hover:text-ink cursor-pointer"

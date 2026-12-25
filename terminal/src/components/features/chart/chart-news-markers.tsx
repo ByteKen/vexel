@@ -28,6 +28,7 @@ export function ChartNewsMarkers({
   containerRef, chart, series, symbol, timeframe, hasBars,
 }: ChartNewsMarkersProps) {
   const showOnChart = useEconomicCalendarStore((s) => s.showOnChart);
+  const pinImpact = useEconomicCalendarStore((s) => s.pinImpact);
   const thisEvents = useEconomicCalendarStore((s) => s.weeks.this.events);
   const nextEvents = useEconomicCalendarStore((s) => s.weeks.next.events);
   const ensureWeek = useEconomicCalendarStore((s) => s.ensureWeek);
@@ -61,8 +62,8 @@ export function ChartNewsMarkers({
   const relevantItems = useMemo(() => {
     if (!showOnChart) return [];
     const combined = nextEvents.length > 0 ? [...thisEvents, ...nextEvents] : thisEvents;
-    return filterRelevantChartNews(combined, symbol, brokerOffset, stepSec);
-  }, [showOnChart, thisEvents, nextEvents, symbol, brokerOffset, stepSec]);
+    return filterRelevantChartNews(combined, symbol, brokerOffset, stepSec, pinImpact);
+  }, [showOnChart, thisEvents, nextEvents, symbol, brokerOffset, stepSec, pinImpact]);
 
   useEffect(() => {
     setPinnedId(null);
@@ -85,7 +86,7 @@ export function ChartNewsMarkers({
         const axisW = Math.max(52, chart.priceScale('right').width());
         const plotWidth = Math.max(0, el.clientWidth - axisW);
         const ctx = { chart, series, bars, stepSec };
-        const clusters = clusterVisibleNews(relevantItems, (slot) => timeToX(ctx, slot), plotWidth, Date.now(), 22);
+        const clusters = clusterVisibleNews(relevantItems, (slot) => timeToX(ctx, slot), plotWidth, Date.now(), 18);
         setLayout({ plotWidth, clusters });
       } catch {
         // Chart instance disposed during precision switch
@@ -157,7 +158,7 @@ export function ChartNewsMarkers({
               'absolute top-0 bottom-[28px] border-l border-dashed transition-opacity duration-100',
               c.maxImpact === 'high'
                 ? isActive ? 'border-[#f23645]/65' : 'border-[#f23645]/18'
-                : 'border-white/35',
+                : 'border-amber-400/50',
             )}
             style={{ left: c.x }}
           />
@@ -168,7 +169,10 @@ export function ChartNewsMarkers({
       {layout.clusters.map((c) => {
         const isActive = c.id === activeId;
         const singleCcy = c.currencies.length === 1 ? c.currencies[0] : null;
-        const isHigh = c.maxImpact === 'high';
+        const isHigh = c.highCount > 0;
+        const impactAria = c.highCount > 0 && c.mediumCount > 0
+          ? `${c.highCount} high, ${c.mediumCount} medium-impact`
+          : `${c.items.length} ${isHigh ? 'high' : 'medium'}-impact`;
         return (
           <div
             key={c.id}
@@ -180,28 +184,30 @@ export function ChartNewsMarkers({
           >
             <button
               type="button"
-              aria-label={`${c.items.length} ${c.maxImpact}-impact economic event${c.items.length > 1 ? 's' : ''}`}
+              aria-label={`${impactAria} economic event${c.items.length > 1 ? 's' : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setPinnedId((cur) => (cur === c.id ? null : c.id));
               }}
               className={cn(
-                'relative flex h-[21px] w-[21px] items-center justify-center rounded-full border bg-[#0c0c0c]/95 shadow-md transition-transform duration-100 cursor-pointer',
-                isHigh ? 'border-[#f23645]/85 ring-1 ring-[#f23645]/30' : 'border-white/50',
-                c.allPast && !isActive && 'opacity-55 hover:opacity-100',
+                'relative flex h-[21px] w-[21px] items-center justify-center rounded-full border bg-elevated/95 shadow-md transition-transform duration-100 cursor-pointer',
+                isHigh
+                  ? 'border-[#f23645]/85 ring-1 ring-[#f23645]/30'
+                  : 'border-amber-400/80 ring-1 ring-amber-400/25',
+                c.allPast && !isActive && 'opacity-60 hover:opacity-100',
                 isActive && 'scale-110 opacity-100',
               )}
             >
               {singleCcy && KNOWN_FLAG_CODES.has(singleCcy) ? (
                 <CurrencyFlagBadge ccy={singleCcy} px={14} />
               ) : (
-                <Zap className={cn('h-2.5 w-2.5', isHigh ? 'text-bear-bright' : 'text-ink')} />
+                <Zap className={cn('h-2.5 w-2.5', isHigh ? 'text-bear-bright' : 'text-amber-300')} />
               )}
               {c.items.length > 1 && (
                 <span
                   className={cn(
                     'absolute -top-1 -right-1 flex h-[12px] min-w-[12px] items-center justify-center rounded-full px-0.5 font-num text-[7.5px] font-bold leading-none',
-                    isHigh ? 'bg-[#f23645] text-white' : 'bg-white text-black',
+                    isHigh ? 'bg-[#f23645] text-white' : 'bg-amber-400 text-black',
                   )}
                 >
                   {c.items.length}
@@ -210,7 +216,7 @@ export function ChartNewsMarkers({
             </button>
             <div
               aria-hidden="true"
-              className={cn('mx-auto h-[4px] w-[1px]', isHigh ? 'bg-[#f23645]/80' : 'bg-white/45')}
+              className={cn('mx-auto h-[4px] w-[1px]', isHigh ? 'bg-[#f23645]/80' : 'bg-amber-400/75')}
             />
           </div>
         );

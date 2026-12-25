@@ -209,7 +209,7 @@ export function InlineTextEditorOverlay({ chart, series, boundsRef }: InlineText
         className={cn(
           'block resize-none overflow-hidden whitespace-pre border-[1.5px] border-white outline-none placeholder:text-white/35 select-text',
           placement.mode === 'callout' || placement.mode === 'badge'
-            ? 'rounded-[4px] bg-[#0a0a0a]/95 shadow-lg'
+            ? 'rounded-[4px] bg-elevated/95 shadow-lg'
             : placement.mode === 'box'
               ? 'rounded-[3px] bg-black/55'
               : 'rounded-[1px] bg-transparent',

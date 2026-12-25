@@ -13,7 +13,7 @@ export function BoxCheck({ checked, onToggle, label }: { checked: boolean; onTog
       onClick={onToggle}
       className={cn(
         'flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-[3px] border transition-colors cursor-pointer',
-        checked ? 'border-white bg-white text-black' : 'border-[#4a4a4a] bg-transparent text-transparent hover:border-[#787878]',
+        checked ? 'border-white bg-white text-black' : 'border-line-focus bg-transparent text-transparent hover:border-line-focus',
       )}
     >
       <Check className="h-[11px] w-[11px]" strokeWidth={3} />
@@ -50,8 +50,8 @@ export function FibLevelsGrid({ levels, allowAddRemove, onUpdate, onRemove, onAd
                 if (Number.isFinite(num)) onUpdate(idx, { ratio: num });
               }}
               className={cn(
-                'h-[28px] min-w-0 flex-1 rounded-[5px] border bg-[#121212] px-2 font-num text-[11.5px] outline-none transition-colors focus:border-[#2962ff]',
-                lvl.enabled ? 'border-[#333333] text-ink' : 'border-[#252525] text-[#666666]',
+                'h-[28px] min-w-0 flex-1 rounded-[5px] border bg-elevated px-2 font-num text-[11.5px] outline-none transition-colors focus:border-buy',
+                lvl.enabled ? 'border-line text-ink' : 'border-line text-ink-muted',
               )}
             />
             <FibColorPopover
@@ -65,7 +65,7 @@ export function FibLevelsGrid({ levels, allowAddRemove, onUpdate, onRemove, onAd
                 type="button"
                 title="Remove level"
                 onClick={() => onRemove(idx)}
-                className="flex h-[18px] w-[14px] shrink-0 items-center justify-center rounded text-[#5c5c5c] opacity-0 transition-opacity hover:text-bear-bright group-hover:opacity-100 cursor-pointer"
+                className="flex h-[18px] w-[14px] shrink-0 items-center justify-center rounded text-ink-muted opacity-0 transition-opacity hover:text-bear-bright group-hover:opacity-100 cursor-pointer"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -78,7 +78,7 @@ export function FibLevelsGrid({ levels, allowAddRemove, onUpdate, onRemove, onAd
         <button
           type="button"
           onClick={onAdd}
-          className="mt-2.5 inline-flex h-[26px] items-center gap-1 rounded-[4px] border border-dashed border-[#343434] px-2.5 text-[11px] text-[#9b9b9b] transition-colors hover:border-[#666666] hover:text-white cursor-pointer"
+          className="mt-2.5 inline-flex h-[26px] items-center gap-1 rounded-[4px] border border-dashed border-line px-2.5 text-[11px] text-ink-muted transition-colors hover:border-line-focus hover:text-white cursor-pointer"
         >
           <Plus className="h-3 w-3" />
           <span>Add level</span>

@@ -147,10 +147,10 @@ function PlotStyleRow({ label, checked, color, lineWidth, lineStyle, onToggle, o
       </label>
       <div className="flex shrink-0 items-center gap-1.5">
         <input type="color" value={normalizeHexInput(color)} onChange={(e) => onColor(e.target.value)} className="h-[24px] w-[28px] cursor-pointer rounded-[4px] border border-line bg-transparent p-0.5" />
-        <select value={lineWidth} onChange={(e) => onWidth(Number(e.target.value) as 1 | 2 | 3 | 4)} aria-label="Line width" className="h-[24px] rounded-[4px] border border-line bg-[#0c0c0c] px-1 font-num text-[10.5px] text-ink outline-none">
+        <select value={lineWidth} onChange={(e) => onWidth(Number(e.target.value) as 1 | 2 | 3 | 4)} aria-label="Line width" className="h-[24px] rounded-[4px] border border-line bg-surface-deep px-1 font-num text-[10.5px] text-ink outline-none">
           {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}px</option>)}
         </select>
-        <select value={lineStyle} onChange={(e) => onStyle(e.target.value as IndicatorLineStyle)} aria-label="Line style" className="h-[24px] rounded-[4px] border border-line bg-[#0c0c0c] px-1 text-[10.5px] text-ink outline-none">
+        <select value={lineStyle} onChange={(e) => onStyle(e.target.value as IndicatorLineStyle)} aria-label="Line style" className="h-[24px] rounded-[4px] border border-line bg-surface-deep px-1 text-[10.5px] text-ink outline-none">
           {LINE_STYLES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
         </select>
       </div>

@@ -58,7 +58,7 @@ export function DrawingToolbarView({ drawing, spec }: DrawingToolbarViewProps) {
       transition={{ duration: 0.14 }}
       data-text-editor-keep="true"
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[7px] border border-[#343434] bg-[#0a0a0a]/95 px-3 py-2 shadow-[0_14px_36px_rgba(0,0,0,0.88)] backdrop-blur-md"
+      className="pointer-events-auto absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[7px] border border-line bg-elevated/95 px-3 py-2 shadow-[0_14px_36px_rgba(0,0,0,0.88)] backdrop-blur-md"
     >
       {isEmojiTool ? (
         <EmojiToolbarControls drawing={drawing} />

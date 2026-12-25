@@ -9,14 +9,14 @@ import { useWorkspaceStore } from '@/stores/workspace-state';
 import { captureChartViewport, computeVisibleBarsPriceRange, readVisiblePriceRange } from './chart-viewport-utils';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { ChartPanMode, SymbolCode, Timeframe } from '@/lib/market/market.types';
-import type { VexelDrawingsPrimitive } from './primitives/drawings-primitive';
+import type { TaviDrawingsPrimitive } from './primitives/drawings-primitive';
 import type { GlideToLogicalRangeFn } from './use-chart-physics';
 
 interface UseChartViewportSyncParams {
   containerRef: React.RefObject<HTMLDivElement | null>;
   chart: IChartApi | null;
   series: ISeriesApi<'Candlestick'> | null;
-  primitive: VexelDrawingsPrimitive | null;
+  primitive: TaviDrawingsPrimitive | null;
   symbol: SymbolCode;
   timeframe: Timeframe;
   hasBars: boolean;

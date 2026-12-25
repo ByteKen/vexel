@@ -3,8 +3,8 @@ import { cloneFibConfig, defaultFibConfigForKind } from '@/lib/drawings/fib-pres
 import type { DrawingKind } from '@/lib/drawings/drawing.types';
 import type { FibConfig, FibTemplate } from '@/lib/drawings/fib.types';
 
-const TEMPLATES_KEY = 'vexel.fibTemplates.v1';
-const DEFAULTS_KEY = 'vexel.fibDefaults.v1';
+const TEMPLATES_KEY = 'tavi.fibTemplates.v1';
+const DEFAULTS_KEY = 'tavi.fibDefaults.v1';
 
 function loadTemplates(): FibTemplate[] {
   if (typeof window === 'undefined') return [];

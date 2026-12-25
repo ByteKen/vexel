@@ -60,7 +60,7 @@ export function FibColorPopover({ color, disabled, onChange, ariaLabel = 'Pick c
         aria-label={ariaLabel}
         onClick={toggle}
         className={cn(
-          'flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[5px] border border-[#323232] bg-[#141414] p-[3px] transition-colors hover:border-[#555555] cursor-pointer',
+          'flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[5px] border border-line bg-elevated p-[3px] transition-colors hover:border-line-focus cursor-pointer',
           disabled && 'opacity-50',
         )}
       >
@@ -72,7 +72,7 @@ export function FibColorPopover({ color, disabled, onChange, ariaLabel = 'Pick c
             ref={popRef}
             style={{ top: pos.top, left: pos.left }}
             onPointerDown={(e) => e.stopPropagation()}
-            className="fixed z-[120] w-[186px] rounded-[7px] border border-[#343434] bg-[#141414] p-2.5 shadow-[0_18px_42px_rgba(0,0,0,0.92)]"
+            className="fixed z-[120] w-[186px] rounded-[7px] border border-line bg-elevated p-2.5 shadow-[0_18px_42px_rgba(0,0,0,0.92)]"
           >
             <div className="grid grid-cols-6 gap-1.5">
               {FIB_COLOR_PALETTE.map((hex) => (
@@ -89,13 +89,13 @@ export function FibColorPopover({ color, disabled, onChange, ariaLabel = 'Pick c
                 />
               ))}
             </div>
-            <div className="mt-2.5 flex items-center gap-1.5 border-t border-[#262626] pt-2">
+            <div className="mt-2.5 flex items-center gap-1.5 border-t border-line pt-2">
               <input
                 type="color"
                 value={/^#[0-9a-fA-F]{6}$/.test(color) ? color : '#ffffff'}
                 onChange={(e) => onChange(e.target.value)}
                 aria-label="Custom color"
-                className="h-[24px] w-[26px] shrink-0 cursor-pointer rounded border border-[#333333] bg-transparent p-0"
+                className="h-[24px] w-[26px] shrink-0 cursor-pointer rounded border border-line bg-transparent p-0"
               />
               <input
                 type="text"
@@ -107,7 +107,7 @@ export function FibColorPopover({ color, disabled, onChange, ariaLabel = 'Pick c
                 }}
                 onBlur={() => setHexDraft(color)}
                 placeholder="#ffffff"
-                className="h-[24px] min-w-0 flex-1 rounded-[4px] border border-[#2c2c2c] bg-[#0b0b0b] px-1.5 font-num text-[10.5px] uppercase text-ink outline-none focus:border-[#2962ff]"
+                className="h-[24px] min-w-0 flex-1 rounded-[4px] border border-line bg-surface-deep px-1.5 font-num text-[10.5px] uppercase text-ink outline-none focus:border-buy"
               />
             </div>
           </div>,

@@ -54,7 +54,7 @@ export function FibTemplateMenu({ kind, config, onApply }: FibTemplateMenuProps)
       <button
         type="button"
         onClick={() => { setOpen((v) => !v); setSaving(false); }}
-        className="inline-flex h-[32px] items-center gap-1.5 rounded-[5px] border border-[#343434] bg-[#141414] px-3 text-[12px] text-[#d6d6d6] transition-colors hover:border-[#555555] hover:text-white cursor-pointer"
+        className="inline-flex h-[32px] items-center gap-1.5 rounded-[5px] border border-line bg-elevated px-3 text-[12px] text-ink transition-colors hover:border-line-focus hover:text-white cursor-pointer"
       >
         <span>Template</span>
         <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
@@ -62,7 +62,7 @@ export function FibTemplateMenu({ kind, config, onApply }: FibTemplateMenuProps)
       {notice && <span className="text-[10.5px] text-bull">{notice}</span>}
 
       {open && (
-        <div className="absolute bottom-[38px] left-0 z-30 w-[238px] rounded-[7px] border border-[#343434] bg-[#141414] py-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.92)]">
+        <div className="absolute bottom-[38px] left-0 z-30 w-[238px] rounded-[7px] border border-line bg-elevated py-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.92)]">
           {saving ? (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5">
               <input
@@ -75,7 +75,7 @@ export function FibTemplateMenu({ kind, config, onApply }: FibTemplateMenuProps)
                   if (e.key === 'Enter') handleSave();
                   if (e.key === 'Escape') { e.stopPropagation(); setSaving(false); }
                 }}
-                className="h-[26px] min-w-0 flex-1 rounded-[4px] border border-[#3a3a3a] bg-[#0b0b0b] px-2 text-[11.5px] text-ink outline-none focus:border-[#2962ff]"
+                className="h-[26px] min-w-0 flex-1 rounded-[4px] border border-line bg-surface-deep px-2 text-[11.5px] text-ink outline-none focus:border-buy"
               />
               <button
                 type="button"
@@ -89,7 +89,7 @@ export function FibTemplateMenu({ kind, config, onApply }: FibTemplateMenuProps)
             <button
               type="button"
               onClick={() => setSaving(true)}
-              className="flex w-full items-center px-3 py-1.5 text-left text-[11.5px] text-ink hover:bg-[#222222] cursor-pointer"
+              className="flex w-full items-center px-3 py-1.5 text-left text-[11.5px] text-ink hover:bg-hover cursor-pointer"
             >
               Save as…
             </button>
@@ -97,19 +97,19 @@ export function FibTemplateMenu({ kind, config, onApply }: FibTemplateMenuProps)
           <button
             type="button"
             onClick={() => { setKindDefault(kind, config); setOpen(false); flash('Default updated'); }}
-            className="flex w-full items-center px-3 py-1.5 text-left text-[11.5px] text-ink hover:bg-[#222222] cursor-pointer"
+            className="flex w-full items-center px-3 py-1.5 text-left text-[11.5px] text-ink hover:bg-hover cursor-pointer"
           >
             Save as default for tool
           </button>
           <button
             type="button"
             onClick={() => { clearKindDefault(kind); onApply(defaultFibConfigForKind(kind)); setOpen(false); }}
-            className="flex w-full items-center px-3 py-1.5 text-left text-[11.5px] text-ink-secondary hover:bg-[#222222] hover:text-white cursor-pointer"
+            className="flex w-full items-center px-3 py-1.5 text-left text-[11.5px] text-ink-secondary hover:bg-hover hover:text-white cursor-pointer"
           >
             Apply factory defaults
           </button>
 
-          <div className="my-1 border-t border-[#262626]" />
+          <div className="my-1 border-t border-line" />
           <div className="px-3 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
             Presets
           </div>
@@ -118,7 +118,7 @@ export function FibTemplateMenu({ kind, config, onApply }: FibTemplateMenuProps)
               key={tpl.id}
               type="button"
               onClick={() => { onApply(cloneFibConfig(tpl.config)); setOpen(false); }}
-              className="flex w-full items-center truncate px-3 py-1.5 text-left text-[11.5px] text-[#d0d0d0] hover:bg-[#222222] hover:text-white cursor-pointer"
+              className="flex w-full items-center truncate px-3 py-1.5 text-left text-[11.5px] text-ink hover:bg-hover hover:text-white cursor-pointer"
             >
               <span className="truncate">{tpl.name}</span>
             </button>
@@ -126,12 +126,12 @@ export function FibTemplateMenu({ kind, config, onApply }: FibTemplateMenuProps)
 
           {templates.length > 0 && (
             <>
-              <div className="my-1 border-t border-[#262626]" />
+              <div className="my-1 border-t border-line" />
               <div className="px-3 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                 Saved
               </div>
               {templates.map((tpl) => (
-                <div key={tpl.id} className="group flex items-center justify-between px-3 py-1 hover:bg-[#222222]">
+                <div key={tpl.id} className="group flex items-center justify-between px-3 py-1 hover:bg-hover">
                   <button
                     type="button"
                     onClick={() => { onApply(cloneFibConfig(tpl.config)); setOpen(false); }}

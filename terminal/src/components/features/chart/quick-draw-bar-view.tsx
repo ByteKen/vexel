@@ -146,8 +146,8 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
       style={style}
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
-        'pointer-events-auto absolute z-30 hidden md:inline-flex items-center gap-1 rounded-[7px] border bg-[#101010]/94 px-1.5 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.78)] backdrop-blur-md select-none',
-        dragging ? 'border-white/45' : reorder.dragState ? 'border-white/35' : 'border-[#2f2f2f]',
+        'pointer-events-auto absolute z-30 hidden md:inline-flex items-center gap-1 rounded-[7px] border bg-elevated/94 px-1.5 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.78)] backdrop-blur-md select-none',
+        dragging ? 'border-white/45' : reorder.dragState ? 'border-white/35' : 'border-line',
       )}
     >
       <button
@@ -205,8 +205,8 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
               active
                 ? 'bg-white text-black'
                 : isDragged
-                  ? 'bg-[#262626] text-white'
-                  : 'text-ink-secondary hover:bg-[#232323] hover:text-white',
+                  ? 'bg-active text-white'
+                  : 'text-ink-secondary hover:bg-hover hover:text-white',
             )}
           >
             <TvToolIcon id={id} className="h-[20px] w-[20px]" />
@@ -214,14 +214,14 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
         );
       })}
 
-      <span className="mx-1 h-5 w-px bg-[#2c2c2c]" />
+      <span className="mx-1 h-5 w-px bg-active" />
 
       <button
         type="button"
         title="Undo drawing (Ctrl+Z)"
         disabled={undoCount === 0}
         onClick={undo}
-        className="flex h-[34px] w-[32px] items-center justify-center rounded-[5px] text-ink-secondary hover:bg-[#232323] hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-default"
+        className="flex h-[34px] w-[32px] items-center justify-center rounded-[5px] text-ink-secondary hover:bg-hover hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-default"
       >
         <Undo2 className="h-4 w-4" />
       </button>
@@ -230,7 +230,7 @@ export function QuickDrawBarView({ boundsRef }: QuickDrawBarViewProps) {
         title="Redo drawing (Ctrl+Y)"
         disabled={redoCount === 0}
         onClick={redo}
-        className="flex h-[34px] w-[32px] items-center justify-center rounded-[5px] text-ink-secondary hover:bg-[#232323] hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-default"
+        className="flex h-[34px] w-[32px] items-center justify-center rounded-[5px] text-ink-secondary hover:bg-hover hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-default"
       >
         <Redo2 className="h-4 w-4" />
       </button>

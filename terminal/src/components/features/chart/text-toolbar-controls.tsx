@@ -46,7 +46,7 @@ export function TextToolbarControls({ drawing }: TextToolbarControlsProps) {
         className="h-[30px] rounded-[4px] border border-line bg-elevated px-2 font-num text-[11.5px] text-ink outline-none hover:border-line-focus cursor-pointer"
       >
         {TEXT_FONT_SIZES.map((sz) => (
-          <option key={sz} value={sz} className="bg-[#121212] text-ink">
+          <option key={sz} value={sz} className="bg-elevated text-ink">
             {sz}px
           </option>
         ))}

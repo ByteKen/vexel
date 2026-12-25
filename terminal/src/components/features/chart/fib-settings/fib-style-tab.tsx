@@ -55,7 +55,7 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
   const isSpiral = kind === 'fib-spiral';
 
   return (
-    <div className="space-y-3.5 text-[12px] text-[#d6d6d6]">
+    <div className="space-y-3.5 text-[12px] text-ink">
       {/* Trend line */}
       <div className="grid grid-cols-[120px_1fr] items-center gap-2">
         <label className="flex items-center gap-2.5 cursor-pointer select-none" onClick={() => patch({ showTrendLine: !config.showTrendLine })}>
@@ -73,7 +73,7 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
             type="button"
             title={`Trend line style: ${config.trendLineStyle}`}
             onClick={() => patch({ trendLineStyle: nextStrokeStyle(config.trendLineStyle) })}
-            className="flex h-[28px] items-center justify-center rounded-[5px] border border-[#323232] bg-[#141414] px-2.5 text-[#c8c8c8] hover:border-[#555555] cursor-pointer"
+            className="flex h-[28px] items-center justify-center rounded-[5px] border border-line bg-elevated px-2.5 text-ink-secondary hover:border-line-focus cursor-pointer"
           >
             <StrokePreview style={config.trendLineStyle} />
           </button>
@@ -82,13 +82,13 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
 
       {/* Levels line */}
       <div className="grid grid-cols-[120px_1fr] items-center gap-2">
-        <span className="text-[#c8c8c8]">{isSpiral ? 'Spiral line' : 'Levels line'}</span>
+        <span className="text-ink-secondary">{isSpiral ? 'Spiral line' : 'Levels line'}</span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             title={`Levels line style: ${config.levelsLineStyle}`}
             onClick={() => patch({ levelsLineStyle: nextStrokeStyle(config.levelsLineStyle) })}
-            className="flex h-[28px] items-center justify-center rounded-[5px] border border-[#323232] bg-[#141414] px-2.5 text-[#e5e5e5] hover:border-[#555555] cursor-pointer"
+            className="flex h-[28px] items-center justify-center rounded-[5px] border border-line bg-elevated px-2.5 text-ink hover:border-line-focus cursor-pointer"
           >
             <StrokePreview style={config.levelsLineStyle} width={config.levelsLineWidth} />
           </button>
@@ -96,7 +96,7 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
             type="button"
             title={`Line thickness: ${config.levelsLineWidth}px`}
             onClick={() => patch({ levelsLineWidth: nextWidth(config.levelsLineWidth) })}
-            className="flex h-[28px] min-w-[44px] items-center justify-center rounded-[5px] border border-[#323232] bg-[#141414] px-2 font-num text-[10.5px] text-[#c8c8c8] hover:border-[#555555] cursor-pointer"
+            className="flex h-[28px] min-w-[44px] items-center justify-center rounded-[5px] border border-line bg-elevated px-2 font-num text-[10.5px] text-ink-secondary hover:border-line-focus cursor-pointer"
           >
             {config.levelsLineWidth}px
           </button>
@@ -106,15 +106,15 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
       {/* Extend */}
       {showExtend && (
         <div className="grid grid-cols-[120px_1fr] items-center gap-2">
-          <span className="text-[#c8c8c8]">Extend</span>
+          <span className="text-ink-secondary">Extend</span>
           <select
             value={config.extendMode}
             onChange={(e) => patch({ extendMode: e.target.value as FibExtendMode })}
             aria-label="Extend lines"
-            className="h-[30px] max-w-[186px] rounded-[5px] border border-[#323232] bg-[#141414] px-2.5 text-[12px] text-ink outline-none focus:border-[#2962ff] cursor-pointer"
+            className="h-[30px] max-w-[186px] rounded-[5px] border border-line bg-elevated px-2.5 text-[12px] text-ink outline-none focus:border-buy cursor-pointer"
           >
             {FIB_EXTEND_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value} className="bg-[#121212] text-ink">
+              <option key={opt.value} value={opt.value} className="bg-elevated text-ink">
                 {opt.label}
               </option>
             ))}
@@ -132,7 +132,7 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
       />
 
       {/* Bottom style toggles */}
-      <div className="space-y-2.5 border-t border-[#242424] pt-3">
+      <div className="space-y-2.5 border-t border-line pt-3">
         {!isSpiral && (
           <div className="grid grid-cols-[120px_1fr] items-center gap-2">
             <label className="flex items-center gap-2.5 cursor-pointer select-none" onClick={() => patch({ showBackground: !config.showBackground })}>
@@ -182,7 +182,7 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
               <select
                 value={config.labelFormat}
                 onChange={(e) => patch({ labelFormat: e.target.value as FibLabelFormat })}
-                className="h-[26px] rounded-[4px] border border-[#323232] bg-[#141414] px-2 text-[11px] text-ink outline-none focus:border-[#2962ff] cursor-pointer"
+                className="h-[26px] rounded-[4px] border border-line bg-elevated px-2 text-[11px] text-ink outline-none focus:border-buy cursor-pointer"
               >
                 <option value="values">Values</option>
                 <option value="percent">Percent</option>
@@ -195,7 +195,7 @@ export function FibStyleTab({ kind, config, onChange }: FibStyleTabProps) {
                 <select
                   value={config.labelAlign}
                   onChange={(e) => patch({ labelAlign: e.target.value as FibLabelAlign })}
-                  className="h-[26px] rounded-[4px] border border-[#323232] bg-[#141414] px-2 text-[11px] text-ink outline-none focus:border-[#2962ff] cursor-pointer"
+                  className="h-[26px] rounded-[4px] border border-line bg-elevated px-2 text-[11px] text-ink outline-none focus:border-buy cursor-pointer"
                 >
                   <option value="left">Left</option>
                   <option value="center">Center</option>

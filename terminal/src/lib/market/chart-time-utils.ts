@@ -1,7 +1,7 @@
 import { getTimeframeSeconds } from './timeframe-utils';
 import type { Timeframe } from './market.types';
 
-const OFFSET_STORAGE_KEY = 'vexel.broker.offset.v1';
+const OFFSET_STORAGE_KEY = 'tavi.broker.offset.v1';
 const MAX_OFFSET_SEC = 14 * 3_600;
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

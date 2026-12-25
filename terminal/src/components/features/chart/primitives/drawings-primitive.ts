@@ -11,7 +11,7 @@ import {
   hasActiveReveal,
   resolveDrawingRevealProgress,
 } from './drawing-reveal-utils';
-import { renderLivePositionZonesBg, renderLivePositionZonesOverlay } from './live-position-zones-renderer';
+import { hitTestPositionBadges, renderPositionLineBadges } from './position-line-badges-renderer';
 import { renderPositionZonesBg } from './position-rr-renderer';
 import { priceBadgeEquals, renderPriceAxisBadge } from './price-axis-badge-renderer';
 import type {
@@ -23,11 +23,12 @@ import type {
   Time,
 } from 'lightweight-charts';
 import type { DrawingItem, GhostOrderLine, ScreenPoint } from '@/lib/drawings/drawing.types';
-import type { LivePositionOverlay } from '@/lib/drawings/live-position-zone-utils';
+import type { PositionBadgeInput } from '@/lib/drawings/position-line-badge-utils';
 import type { Bar, SymbolSpec } from '@/lib/market/market.types';
 import type { CoordContext } from './chart-coord-utils';
 import type { ActiveBuildCursor, BuildCursorSample } from './drawing-build-cursor';
 import type { BuildRipple, DrawingRevealState } from './drawing-reveal-utils';
+import type { PositionBadgeHitBox } from './position-line-badges-renderer';
 import type { PriceAxisBadgeState } from './price-axis-badge-renderer';
 
 export interface PrimitiveRenderState {
@@ -39,7 +40,7 @@ export interface PrimitiveRenderState {
   editingTextId?: string | null;
   snapHint: { point: ScreenPoint; label: string } | null;
   ghostOrders: GhostOrderLine[];
-  livePositions?: LivePositionOverlay[];
+  positionOverlays?: PositionBadgeInput[];
   isReplay?: boolean;
   reveal?: DrawingRevealState | null;
   spec: SymbolSpec;
@@ -49,7 +50,7 @@ export interface PrimitiveRenderState {
 
 const isPosKind = (k: DrawingItem['kind']) => k === 'position-rr' || k === 'long-position' || k === 'short-position';
 
-export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
+export class TaviDrawingsPrimitive implements ISeriesPrimitive<Time> {
   private attachedParam: SeriesAttachedParameter<Time> | null = null;
   private state: PrimitiveRenderState;
   private priceBadge: PriceAxisBadgeState | null = null;
@@ -57,6 +58,7 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
   private rafId: number | null = null;
   private revealOriginMs: number | null = null;
   private smoothCursor: ActiveBuildCursor | null = null;
+  private positionBadgeBoxes: PositionBadgeHitBox[] = [];
   private readonly paneViewList: readonly IPrimitivePaneView[];
   private readonly priceAxisViewList: readonly IPrimitivePaneView[];
 
@@ -87,6 +89,7 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
   paneViews(): readonly IPrimitivePaneView[] { return this.paneViewList; }
   priceAxisPaneViews(): readonly IPrimitivePaneView[] { return this.priceAxisViewList; }
   requestRedraw(): void { this.attachedParam?.requestUpdate(); }
+  hitTestPositionBadge(x: number, y: number): PositionBadgeHitBox | null { return hitTestPositionBadges(this.positionBadgeBoxes, x, y); }
 
   updateState(next: Partial<PrimitiveRenderState>): void {
     const prevSeq = this.state.reveal?.seq ?? -1;
@@ -154,9 +157,6 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
     const list: DrawingItem[] = [...(this.state.visible ? this.state.drawings : []), ...(this.state.draft ? [this.state.draft] : [])];
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, canvasWidth, canvasHeight); ctx.clip();
-    if (this.state.livePositions?.length) {
-      renderLivePositionZonesBg(ctx, this.state.livePositions, coordCtx, canvasWidth, canvasHeight, this.state.spec, Boolean(this.state.isReplay), priceToY);
-    }
     for (const item of list) {
       if (!isPosKind(item.kind)) continue;
       const prog = resolveDrawingRevealProgress(rev, item.id, elapsed);
@@ -233,9 +233,9 @@ export class VexelDrawingsPrimitive implements ISeriesPrimitive<Time> {
       ctx.restore();
     }
 
-    if (this.state.livePositions?.length) {
-      renderLivePositionZonesOverlay(ctx, this.state.livePositions, coordCtx, canvasWidth, canvasHeight, this.state.spec, Boolean(this.state.isReplay), priceToY);
-    }
+    this.positionBadgeBoxes = this.state.positionOverlays?.length
+      ? renderPositionLineBadges(ctx, this.state.positionOverlays, bars, canvasWidth, canvasHeight, this.state.spec, priceToY)
+      : [];
 
     if (revealActive && rev) {
       renderBuildRipples(ctx, ripples, canvasWidth, canvasHeight);

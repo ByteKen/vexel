@@ -9,6 +9,7 @@ import {
 import type { EconomicCalendarEvent } from '@/lib/bridge/mt5-mappers';
 
 export type EconWeekKey = 'this' | 'next';
+export type ChartPinImpactMode = 'high' | 'med+';
 
 interface WeekBucket {
   events: EconomicCalendarEvent[];
@@ -19,8 +20,27 @@ interface WeekBucket {
   loading: boolean;
 }
 
-const CHART_TOGGLE_KEY = 'vexel.econ.chart.v1';
+const CHART_TOGGLE_KEY = 'tavi.econ.chart.v1';
+const PIN_IMPACT_KEY = 'tavi.econ.pinImpact.v1';
 const inFlight = new Map<EconWeekKey, Promise<void>>();
+
+function loadPinImpact(): ChartPinImpactMode {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'med+';
+    return window.localStorage.getItem(PIN_IMPACT_KEY) === 'high' ? 'high' : 'med+';
+  } catch {
+    return 'med+';
+  }
+}
+
+function savePinImpact(mode: ChartPinImpactMode): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(PIN_IMPACT_KEY, mode);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function loadShowOnChart(): boolean {
   try {
@@ -56,8 +76,10 @@ function seedBucket(week: EconWeekKey): WeekBucket {
 interface EconomicCalendarStore {
   weeks: Record<EconWeekKey, WeekBucket>;
   showOnChart: boolean;
+  pinImpact: ChartPinImpactMode;
   todayHighCount: number;
   setShowOnChart: (enabled: boolean) => void;
+  setPinImpact: (mode: ChartPinImpactMode) => void;
   toggleShowOnChart: () => void;
   ensureWeek: (week: EconWeekKey, force?: boolean) => Promise<void>;
   refreshTodayBadge: () => void;
@@ -69,11 +91,17 @@ const initialNext = seedBucket('next');
 export const useEconomicCalendarStore = create<EconomicCalendarStore>((set, get) => ({
   weeks: { this: initialThis, next: initialNext },
   showOnChart: loadShowOnChart(),
+  pinImpact: loadPinImpact(),
   todayHighCount: countTodayHighImpact(initialThis.events),
 
   setShowOnChart: (enabled) => {
     saveShowOnChart(enabled);
     set({ showOnChart: enabled });
+  },
+
+  setPinImpact: (pinImpact) => {
+    savePinImpact(pinImpact);
+    set({ pinImpact });
   },
 
   toggleShowOnChart: () => {
