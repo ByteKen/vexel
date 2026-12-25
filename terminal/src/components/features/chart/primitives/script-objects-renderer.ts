@@ -17,14 +17,14 @@ export function buildBarCoordAnchor(bars: readonly Bar[], chart: IChartApi): Bar
   if (bars.length === 0) return null;
   const ts = chart.timeScale();
   const spacing = Math.max(1, ts.options().barSpacing);
-  const probes = [bars.length - 1, Math.floor(bars.length / 2), 0];
-  for (const idx of probes) {
-    const coord = ts.timeToCoordinate(bars[idx].time as UTCTimestamp);
-    if (coord !== null) return { idx, x: Number(coord), spacing };
-  }
   const vr = ts.getVisibleLogicalRange();
   if (vr) {
-    const idx = Math.max(0, Math.min(bars.length - 1, Math.round((vr.from + vr.to) / 2)));
+    const midIdx = Math.max(0, Math.min(bars.length - 1, Math.round((vr.from + vr.to) / 2)));
+    const coord = ts.timeToCoordinate(bars[midIdx].time as UTCTimestamp);
+    if (coord !== null) return { idx: midIdx, x: Number(coord), spacing };
+  }
+  const probes = [bars.length - 1, Math.floor(bars.length / 2), 0];
+  for (const idx of probes) {
     const coord = ts.timeToCoordinate(bars[idx].time as UTCTimestamp);
     if (coord !== null) return { idx, x: Number(coord), spacing };
   }
@@ -40,21 +40,21 @@ export function resolveScriptX(
   anchor: BarCoordAnchor | null,
 ): number | null {
   if (!Number.isFinite(rawX) || bars.length === 0) return null;
-  const ts = chart.timeScale();
-  if (xloc === 'bar_time') {
-    const sec = rawX > 1e11 ? Math.round(rawX / 1000) : Math.round(rawX);
-    const exact = ts.timeToCoordinate(sec as UTCTimestamp);
-    if (exact !== null) return Number(exact);
-    if (!anchor || bars.length < 2) return null;
-    const stepSec = Math.max(1, bars[bars.length - 1].time - bars[bars.length - 2].time);
-    const estIdx = bars.length - 1 + (sec - bars[bars.length - 1].time) / stepSec;
-    return anchor.x + (estIdx - anchor.idx) * anchor.spacing;
+  if (xloc === 'bar_index') {
+    if (anchor) return anchor.x + (rawX - anchor.idx) * anchor.spacing;
+    const ts = chart.timeScale();
+    const refIdx = Math.max(0, Math.min(bars.length - 1, Math.round(rawX)));
+    const refCoord = ts.timeToCoordinate(bars[refIdx].time as UTCTimestamp);
+    return refCoord !== null ? Number(refCoord) + (rawX - refIdx) * Math.max(1, ts.options().barSpacing) : null;
   }
-  const refIdx = Math.max(0, Math.min(bars.length - 1, Math.round(rawX)));
-  const refCoord = ts.timeToCoordinate(bars[refIdx].time as UTCTimestamp);
-  const spacing = Math.max(1, ts.options().barSpacing);
-  if (refCoord !== null) return Number(refCoord) + (rawX - refIdx) * spacing;
-  return anchor ? anchor.x + (rawX - anchor.idx) * anchor.spacing : null;
+  const ts = chart.timeScale();
+  const sec = rawX > 1e11 ? Math.round(rawX / 1000) : Math.round(rawX);
+  const exact = ts.timeToCoordinate(sec as UTCTimestamp);
+  if (exact !== null) return Number(exact);
+  if (!anchor || bars.length < 2) return null;
+  const stepSec = Math.max(1, bars[bars.length - 1].time - bars[bars.length - 2].time);
+  const estIdx = bars.length - 1 + (sec - bars[bars.length - 1].time) / stepSec;
+  return anchor.x + (estIdx - anchor.idx) * anchor.spacing;
 }
 
 function applyDash(ctx: CanvasRenderingContext2D, style: HlineStyleKind): void {

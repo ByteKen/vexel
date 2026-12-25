@@ -1,4 +1,5 @@
 import { logicalToScreenX, timeToLogicalIndex } from '@/lib/drawings/drawing-clip-utils';
+import { lowerBoundBarTime } from '@/lib/market/chart-render-perf-utils';
 import type { IChartApi, ISeriesApi, Logical, UTCTimestamp } from 'lightweight-charts';
 import type { ChartPoint, DrawingItem, ScreenPoint } from '@/lib/drawings/drawing.types';
 import type { ProjectedDrawingCoords } from '@/lib/drawings/drawing-geometry-utils';
@@ -100,8 +101,9 @@ export function projectDrawing(
     const tEnd = drawing.kind === 'anchored-vp' ? ctx.bars[ctx.bars.length - 1].time : (drawing.p2?.time ?? drawing.p1.time);
     const loT = Math.min(drawing.p1.time, tEnd); const hiT = Math.max(drawing.p1.time, tEnd);
     let minP = Infinity; let maxP = -Infinity;
-    for (const b of ctx.bars) {
-      if (b.time < loT || b.time > hiT) continue;
+    for (let i = lowerBoundBarTime(ctx.bars, loT); i < ctx.bars.length; i += 1) {
+      const b = ctx.bars[i];
+      if (b.time > hiT) break;
       if (b.low < minP) minP = b.low;
       if (b.high > maxP) maxP = b.high;
     }

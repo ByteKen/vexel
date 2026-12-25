@@ -1,7 +1,18 @@
+import { lowerBoundBarTime, sliceBarsByTimeRange } from '@/lib/market/chart-render-perf-utils';
 import type { Bar, Timeframe } from '@/lib/market/market.types';
 
 export const DEFAULT_VP_ROWS = 24;
 export const DEFAULT_VP_VALUE_AREA_PCT = 0.7;
+
+const vwapMemo = new WeakMap<readonly Bar[], Map<string, VwapPoint[]>>();
+const vpMemo = new WeakMap<readonly Bar[], Map<string, VolumeProfileResult | null>>();
+
+function barsTailSig(bars: readonly Bar[]): string {
+  const n = bars.length;
+  if (n === 0) return '0';
+  const last = bars[n - 1];
+  return `${n}:${bars[0].time}:${last.time}:${last.high}:${last.low}:${last.close}:${last.volume}`;
+}
 
 export interface VwapPoint {
   time: number;
@@ -11,12 +22,18 @@ export interface VwapPoint {
 }
 
 export function computeAnchoredVwap(bars: readonly Bar[], anchorTime: number): VwapPoint[] {
+  if (bars.length === 0) return [];
+  const key = `${anchorTime}|${barsTailSig(bars)}`;
+  let bucket = vwapMemo.get(bars);
+  const cached = bucket?.get(key);
+  if (cached) return cached;
+
   const out: VwapPoint[] = [];
   let sumVol = 0;
   let sumPV = 0;
   let sumP2V = 0;
-  for (const b of bars) {
-    if (b.time < anchorTime) continue;
+  for (let i = lowerBoundBarTime(bars, anchorTime); i < bars.length; i += 1) {
+    const b = bars[i];
     const tp = (b.high + b.low + b.close) / 3;
     const vol = Math.max(1, Number.isFinite(b.volume) ? b.volume : 1);
     sumVol += vol;
@@ -26,6 +43,10 @@ export function computeAnchoredVwap(bars: readonly Bar[], anchorTime: number): V
     const std = Math.sqrt(Math.max(0, sumP2V / sumVol - vwap * vwap));
     out.push({ time: b.time, vwap, upper: vwap + std, lower: vwap - std });
   }
+
+  if (!bucket) { bucket = new Map(); vwapMemo.set(bars, bucket); }
+  if (bucket.size > 24) bucket.clear();
+  bucket.set(key, out);
   return out;
 }
 
@@ -77,7 +98,7 @@ export function selectVolumeProfileBars(
 ): { bars: Bar[]; sourceTf?: Timeframe; minPrice: number; maxPrice: number } | null {
   const safeStep = Math.max(1, chartStepSec);
   const hiExclusive = hiT + safeStep;
-  const chartSlice = chartBars.filter((b) => b.time >= loT && b.time <= hiT);
+  const chartSlice = sliceBarsByTimeRange(chartBars, loT, hiT, false);
   if (chartSlice.length === 0) return null;
 
   let minPrice = Infinity;
@@ -88,7 +109,7 @@ export function selectVolumeProfileBars(
   }
 
   if (intrabarBars && intrabarBars.length > 0 && intrabarTf) {
-    const intraSlice = intrabarBars.filter((b) => b.time >= loT && b.time < hiExclusive);
+    const intraSlice = sliceBarsByTimeRange(intrabarBars, loT, hiExclusive, true);
     const first = intraSlice[0];
     const last = intraSlice[intraSlice.length - 1];
     const coversStart = first && first.time <= chartSlice[0].time + safeStep;
@@ -115,15 +136,18 @@ export function computeVolumeProfile(
 ): VolumeProfileResult | null {
   const loT = Math.min(tStart, tEnd);
   const hiT = Math.max(tStart, tEnd);
-  const selected = selectVolumeProfileBars(
-    bars,
-    loT,
-    hiT,
-    opts?.chartStepSec ?? 60,
-    opts?.intrabarBars,
-    opts?.intrabarTf,
-  );
-  if (!selected) return null;
+  const intraKey = opts?.intrabarBars ? barsTailSig(opts.intrabarBars) : '0';
+  const cacheKey = `${loT}|${hiT}|${rowCount}|${valueAreaPct}|${opts?.chartStepSec ?? 60}|${opts?.intrabarTf ?? ''}|${barsTailSig(bars)}|${intraKey}`;
+  let bucket = vpMemo.get(bars);
+  if (bucket?.has(cacheKey)) return bucket.get(cacheKey) ?? null;
+
+  const selected = selectVolumeProfileBars(bars, loT, hiT, opts?.chartStepSec ?? 60, opts?.intrabarBars, opts?.intrabarTf);
+  if (!selected) {
+    if (!bucket) { bucket = new Map(); vpMemo.set(bars, bucket); }
+    if (bucket.size > 32) bucket.clear();
+    bucket.set(cacheKey, null);
+    return null;
+  }
 
   const { bars: slice, sourceTf, minPrice: minP, maxPrice: maxP } = selected;
   const span = maxP - minP;
@@ -201,7 +225,7 @@ export function computeVolumeProfile(
     }
   }
 
-  return {
+  const res: VolumeProfileResult = {
     rows, maxVol, totalVol,
     pocPrice: rows[pocIdx].mid,
     vahPrice: rows[hiIdx].high,
@@ -212,4 +236,8 @@ export function computeVolumeProfile(
     endTime: slice[slice.length - 1].time,
     sourceTf,
   };
+  if (!bucket) { bucket = new Map(); vpMemo.set(bars, bucket); }
+  if (bucket.size > 32) bucket.clear();
+  bucket.set(cacheKey, res);
+  return res;
 }

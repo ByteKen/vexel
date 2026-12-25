@@ -1,6 +1,7 @@
 import { clipSegmentToViewport, isPointVisible } from '@/lib/drawings/drawing-clip-utils';
+import { resolveVpStyle } from '@/lib/drawings/drawing-style-utils';
 import { computeAnchoredVwap, computeVolumeProfile } from '@/lib/drawings/forecast-volume-utils';
-import { DEFAULT_VP_ROWS, resolveVpIntrabarTimeframe } from '@/lib/drawings/volume-profile-utils';
+import { resolveVpIntrabarTimeframe } from '@/lib/drawings/volume-profile-utils';
 import { ensureVpIntrabarBars } from '@/lib/drawings/vp-intrabar-cache';
 import { formatPrice } from '@/lib/risk/risk-utils';
 import { applyDash, drawBadge, drawHandle, hexToRgba } from './drawing-canvas-utils';
@@ -34,17 +35,30 @@ function renderAnchoredVwap(
   const screenLine: ScreenPoint[] = [];
   const screenUp: ScreenPoint[] = [];
   const screenDn: ScreenPoint[] = [];
+  let prevOffLeft: { x: number; vy: number; uy: number | null; dy: number | null } | null = null;
   for (const pt of pts) {
     const x = opts.timeToX(pt.time);
+    if (x === null) continue;
+    if (x < -32) {
+      const vy = opts.priceToY(pt.vwap);
+      if (vy !== null) prevOffLeft = { x, vy, uy: opts.priceToY(pt.upper), dy: opts.priceToY(pt.lower) };
+      continue;
+    }
+    if (prevOffLeft) {
+      screenLine.push({ x: prevOffLeft.x, y: prevOffLeft.vy });
+      if (prevOffLeft.uy !== null && prevOffLeft.dy !== null) {
+        screenUp.push({ x: prevOffLeft.x, y: prevOffLeft.uy });
+        screenDn.push({ x: prevOffLeft.x, y: prevOffLeft.dy });
+      }
+      prevOffLeft = null;
+    }
     const vy = opts.priceToY(pt.vwap);
+    if (vy === null) continue;
     const uy = opts.priceToY(pt.upper);
     const dy = opts.priceToY(pt.lower);
-    if (x === null || vy === null) continue;
     screenLine.push({ x, y: vy });
-    if (uy !== null && dy !== null) {
-      screenUp.push({ x, y: uy });
-      screenDn.push({ x, y: dy });
-    }
+    if (uy !== null && dy !== null) { screenUp.push({ x, y: uy }); screenDn.push({ x, y: dy }); }
+    if (x > w + 32) break;
   }
 
   // Shaded ±1σ band
@@ -101,6 +115,7 @@ function renderVolumeProfile(
   ctx: CanvasRenderingContext2D, d: DrawingItem, p1: ScreenPoint, p2: ScreenPoint | null,
   isAnchored: boolean, w: number, h: number, opts: RenderOptions, showHandles: boolean,
 ): void {
+  const vp = resolveVpStyle(d);
   const latestBar = opts.bars[opts.bars.length - 1];
   const tStart = d.p1.time;
   const tEnd = isAnchored ? (latestBar?.time ?? tStart) : (d.p2?.time ?? tStart);
@@ -110,7 +125,7 @@ function renderVolumeProfile(
   const intrabarBars = intraTf
     ? ensureVpIntrabarBars(opts.spec.code, intraTf, loT, hiT + opts.stepSec, opts.stepSec, opts.requestRedraw)
     : undefined;
-  const profile = computeVolumeProfile(opts.bars, tStart, tEnd, DEFAULT_VP_ROWS, 0.7, {
+  const profile = computeVolumeProfile(opts.bars, tStart, tEnd, vp.rows, vp.valueAreaPct / 100, {
     chartStepSec: opts.stepSec,
     intrabarBars,
     intrabarTf: intraTf,
@@ -143,8 +158,8 @@ function renderVolumeProfile(
 
   const topY = opts.priceToY(profile.maxPrice) ?? 0;
   const botY = opts.priceToY(profile.minPrice) ?? h;
-  if (right >= 0 && left <= w) {
-    ctx.fillStyle = 'rgba(41,98,255,0.035)';
+  if (vp.showVaShade && right >= 0 && left <= w) {
+    ctx.fillStyle = 'rgba(255,255,255,0.025)';
     ctx.fillRect(Math.max(0, left), Math.max(0, topY), Math.min(w, right) - Math.max(0, left), Math.min(h, botY) - Math.max(0, topY));
   }
 
@@ -152,7 +167,7 @@ function renderVolumeProfile(
     ? Math.max(44, Math.min(165, Math.min(w * 0.24, Math.max(rangeW * 0.42, 60))))
     : Math.max(18, Math.min(240, rangeW * 0.44));
 
-  // Stacked Up / Down horizontal histogram rows
+  // Stacked Up / Down horizontal histogram rows (configurable palette, default classic green/red)
   for (const row of profile.rows) {
     if (row.total <= 0 || profile.maxVol <= 0) continue;
     const yHi = opts.priceToY(row.high);
@@ -165,11 +180,11 @@ function renderVolumeProfile(
     const alpha = row.inValueArea ? 0.56 : 0.22;
 
     if (upW > 0.2) {
-      ctx.fillStyle = hexToRgba('#2962ff', alpha);
+      ctx.fillStyle = hexToRgba(vp.upColor, alpha);
       ctx.fillRect(left, yHi + 0.4, upW, rh);
     }
     if (dnW > 0.2) {
-      ctx.fillStyle = hexToRgba('#e5b84b', alpha);
+      ctx.fillStyle = hexToRgba(vp.downColor, alpha);
       ctx.fillRect(left + upW, yHi + 0.4, dnW, rh);
     }
   }
@@ -188,9 +203,13 @@ function renderVolumeProfile(
     ctx.fillText(label, Math.max(4, Math.min(w - 86, left + 4)), ry - 3);
   };
 
-  drawKeyLine(profile.vahPrice, 'rgba(209,212,220,0.65)', `VAH ${formatPrice(profile.vahPrice, opts.spec.precision)}`, false);
-  drawKeyLine(profile.valPrice, 'rgba(209,212,220,0.65)', `VAL ${formatPrice(profile.valPrice, opts.spec.precision)}`, false);
-  drawKeyLine(profile.pocPrice, '#f23645', `POC ${formatPrice(profile.pocPrice, opts.spec.precision)}`, true, 1.5);
+  if (vp.showVaLines) {
+    drawKeyLine(profile.vahPrice, hexToRgba(vp.vaLineColor, 0.7), `VAH ${formatPrice(profile.vahPrice, opts.spec.precision)}`, false);
+    drawKeyLine(profile.valPrice, hexToRgba(vp.vaLineColor, 0.7), `VAL ${formatPrice(profile.valPrice, opts.spec.precision)}`, false);
+  }
+  if (vp.showPoc) {
+    drawKeyLine(profile.pocPrice, vp.pocColor, `POC ${formatPrice(profile.pocPrice, opts.spec.precision)}`, true, 1.5);
+  }
 
   if (showHandles) {
     if (isPointVisible(p1, w, h)) drawHandle(ctx, p1.x, p1.y, '#ffffff');
