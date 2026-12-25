@@ -81,7 +81,6 @@ export function AppearanceTabView() {
 
           <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line-muted pt-2.5">
             <CheckOption checked={cfg.showPriceLine} label="Last price horizontal line" onChange={(showPriceLine) => update({ showPriceLine })} />
-            <CheckOption checked={cfg.showPositionZones} label="Live position R:R zones" onChange={(showPositionZones) => update({ showPositionZones })} />
           </div>
         </div>
       </SettingsSection>

@@ -25,20 +25,29 @@ import {
 
 interface DesktopShellSettingsSectionProps {
   onFlash: (msg: string) => void;
+  revision?: number;
+  onPrefChange?: (nextAutostart?: boolean) => void;
 }
 
-export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSectionProps) {
+export function DesktopShellSettingsSection({
+  onFlash,
+  revision = 0,
+  onPrefChange,
+}: DesktopShellSettingsSectionProps) {
   const [autostart, setAutostart] = useState(false);
   const [autoBootMt5, setAutoBootMt5] = useState(() => loadAutoBootMt5());
   const [closeToTray, setCloseToTray] = useState(() => loadCloseToTray());
   const [uiScale, setUiScale] = useState(() => loadUiScale());
 
   useEffect(() => {
+    setAutoBootMt5(loadAutoBootMt5());
+    setCloseToTray(loadCloseToTray());
+    setUiScale(loadUiScale());
     if (mt5Client.isNative()) {
       void mt5Client.getAutostart().then(setAutostart).catch(() => {});
     }
     return subscribeUiScale((next) => setUiScale(next));
-  }, []);
+  }, [revision]);
 
   const handleAutostart = async () => {
     const next = !autostart;
@@ -47,6 +56,7 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
       await mt5Client.setAutostart(next);
       const cur = useWorkspaceStore.getState().mt5Profile;
       useWorkspaceStore.getState().saveMt5Profile({ ...cur, autoStartOnBoot: next });
+      onPrefChange?.(next);
       onFlash(next ? 'System startup enabled' : 'System startup disabled');
     } catch (err) {
       setAutostart(!next);
@@ -57,10 +67,10 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
   const os = detectDesktopOs();
   const autostartDetail =
     os === 'macos'
-      ? 'Opens Vexel with the boot splash on sign-in via LaunchAgents plist (release builds)'
+      ? 'Opens Tavi with the boot splash on sign-in via LaunchAgents plist (release builds)'
       : os === 'linux'
-        ? 'Opens Vexel with the boot splash on sign-in via XDG autostart entry (release builds)'
-        : 'Opens Vexel with the boot splash on sign-in via HKCU Run registry (release builds)';
+        ? 'Opens Tavi with the boot splash on sign-in via XDG autostart entry (release builds)'
+        : 'Opens Tavi with the boot splash on sign-in via HKCU Run registry (release builds)';
 
   const handleScale = (preset: number) => {
     const applied = applyUiScale(preset, 'user');
@@ -103,30 +113,32 @@ export function DesktopShellSettingsSection({ onFlash }: DesktopShellSettingsSec
         </div>
 
         <ShellToggleRow
-          label="Auto-Boot MT5 When Vexel Opens"
+          label="Auto-Boot MT5 When Tavi Opens"
           detail="Silently boots your last MT5 account hidden in the background"
           checked={autoBootMt5}
           onChange={() => {
             const next = !autoBootMt5;
             setAutoBootMt5(next);
             saveAutoBootMt5(next);
+            onPrefChange?.();
             onFlash(next ? 'Auto-boot MT5 enabled' : 'Auto-boot MT5 disabled');
           }}
         />
         <ShellToggleRow
           label="Close Button Minimizes to System Tray"
-          detail="Clicking X hides Vexel & keeps MT5/MCP alive (quit from tray icon)"
+          detail="Clicking X hides Tavi & keeps MT5/MCP alive (quit from tray icon)"
           checked={closeToTray}
           onChange={() => {
             const next = !closeToTray;
             setCloseToTray(next);
             saveCloseToTray(next);
             void mt5Client.setCloseToTray(next).catch(() => {});
-            onFlash(next ? 'Close to tray enabled' : 'Close button will quit Vexel');
+            onPrefChange?.();
+            onFlash(next ? 'Close to tray enabled' : 'Close button will quit Tavi');
           }}
         />
         <ShellToggleRow
-          label="Launch Vexel on System Startup"
+          label="Launch Tavi on System Startup"
           detail={autostartDetail}
           checked={autostart}
           onChange={() => void handleAutostart()}

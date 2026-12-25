@@ -13,7 +13,7 @@ const GROUPS: ShortcutGroup[] = [
     items: [
       { keys: ['Ctrl', 'K'], action: 'Open Command Palette (search symbols, timeframes, commands)' },
       { keys: ['Ctrl', ','], action: 'Open Workspace Settings modal' },
-      { keys: ['Ctrl', 'B'], action: 'Toggle right sidebar drawer (Agent / Trading / Watchlist)' },
+      { keys: ['Ctrl', 'B'], action: 'Toggle right sidebar drawer (Agent / Execution / Watchlist / Objects)' },
       { keys: ['Ctrl', 'J'], action: 'Open Trade Journal modal' },
       { keys: ['Q'], action: 'Open Radial Favorites drawing dial (hold or tap to pin)' },
       { keys: ['Ctrl', '+ / - / 0'], action: 'Zoom UI scale up, down, or reset to 100%' },

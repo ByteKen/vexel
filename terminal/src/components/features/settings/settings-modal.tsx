@@ -10,8 +10,10 @@ import { useWorkspaceStore } from '@/stores/workspace-state';
 import { AboutTabView } from './about-tab-view';
 import { AiAgentTabView } from './ai-agent-tab-view';
 import { AppearanceTabView } from './appearance-tab-view';
+import { SettingsConfirmDialog, SettingsUnsavedBar } from './settings-confirm-dialog';
 import { SETTINGS_FOCUS_RING } from './settings-primitives';
 import { ShortcutsTabView } from './shortcuts-tab-view';
+import { useSettingsSession } from './use-settings-session';
 import { WorkspaceTabView } from './workspace-tab-view';
 import type { SettingsModalTab } from '@/lib/market/market.types';
 
@@ -48,6 +50,22 @@ export function SettingsModal() {
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const session = useSettingsSession(open, closeSettingsModal);
+  const { confirmOpen, setConfirmOpen, requestClose } = session;
+
+  useEffect(() => {
+    if (!open) return;
+    const onCloseShortcut = (e: KeyboardEvent) => {
+      const isCloseKey = e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.key === ',');
+      if (!isCloseKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (confirmOpen) setConfirmOpen(false);
+      else requestClose();
+    };
+    window.addEventListener('keydown', onCloseShortcut, true);
+    return () => window.removeEventListener('keydown', onCloseShortcut, true);
+  }, [open, confirmOpen, requestClose, setConfirmOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -93,7 +111,7 @@ export function SettingsModal() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reducedMotion ? 0 : 0.14 }}
-          onClick={closeSettingsModal}
+          onClick={requestClose}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
         >
           <motion.div
@@ -107,7 +125,7 @@ export function SettingsModal() {
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 6 }}
             transition={{ duration: reducedMotion ? 0 : 0.15, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[min(600px,86vh)] w-full max-w-[780px] flex-col overflow-hidden rounded-[8px] border border-line-focus bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)] outline-none"
+            className="relative flex h-[min(600px,86vh)] w-full max-w-[780px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_28px_72px_rgba(0,0,0,0.92)] outline-none"
           >
             {/* Header */}
             <div className="flex h-[44px] shrink-0 items-center justify-between border-b border-line bg-surface-deep px-4">
@@ -126,7 +144,7 @@ export function SettingsModal() {
                   type="button"
                   aria-label="Close settings"
                   title="Close settings (Esc)"
-                  onClick={closeSettingsModal}
+                  onClick={requestClose}
                   className={cn(
                     'flex h-7 w-7 items-center justify-center rounded-[5px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink cursor-pointer',
                     SETTINGS_FOCUS_RING,
@@ -179,7 +197,13 @@ export function SettingsModal() {
                 </div>
 
                 {activeTab === 'appearance' && <AppearanceTabView />}
-                {activeTab === 'workspace' && <WorkspaceTabView onClose={closeSettingsModal} />}
+                {activeTab === 'workspace' && (
+                  <WorkspaceTabView
+                    onClose={requestClose}
+                    shellRevision={session.shellRevision}
+                    onShellPrefChange={session.handleShellPrefChange}
+                  />
+                )}
                 {(activeTab === 'ai' || activeTab === 'mcp') && (
                   <AiAgentTabView
                     subTab={activeTab}
@@ -192,6 +216,22 @@ export function SettingsModal() {
                 {activeTab === 'about' && <AboutTabView />}
               </main>
             </div>
+
+            <SettingsUnsavedBar
+              isDirty={session.isDirty}
+              savedNotice={session.savedNotice}
+              changedSections={session.changedSections}
+              onDiscard={() => void session.handleDiscard(false)}
+              onSave={() => session.handleSave(false)}
+            />
+
+            <SettingsConfirmDialog
+              open={confirmOpen}
+              changedSections={session.changedSections}
+              onDiscard={() => void session.handleDiscard(true)}
+              onCancel={() => setConfirmOpen(false)}
+              onSave={() => session.handleSave(true)}
+            />
           </motion.div>
         </motion.div>
       )}

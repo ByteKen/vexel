@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { ArrowUpRight, CheckCircle2, Download, Info, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
-import { VexelMark } from '@/components/ui/vexel-mark';
+import { TaviMark } from '@/components/ui/tavi-mark';
 import { platformLabel } from '@/lib/platform';
-import { VEXEL_GITHUB_REPO } from '@/lib/updates/update-check-utils';
+import { TAVI_GITHUB_REPO } from '@/lib/updates/update-check-utils';
 import { openExternalReleaseUrl } from '@/lib/updates/updater-client';
 import { cn } from '@/lib/utils';
 import { useUpdateStore } from '@/stores/update-state';
@@ -39,11 +39,11 @@ export function AboutTabView() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-[7px] border border-line-focus bg-surface">
-              <VexelMark className="h-5 w-5" />
+              <TaviMark className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[14px] font-semibold tracking-[0.02em] text-ink">Vexel</span>
+                <span className="text-[14px] font-semibold tracking-[0.02em] text-ink">Tavi</span>
                 <span className="rounded-[3px] border border-line bg-surface px-1.5 py-0.5 font-num text-[10px] font-medium text-ink-secondary">
                   v{appVersion}
                 </span>
@@ -150,8 +150,8 @@ export function AboutTabView() {
           <InfoRow label="Application Version" value={`v${appVersion}`} mono />
           <InfoRow label="Desktop Runtime" value={tauriVersion ? `Tauri v${tauriVersion} · Rust Core` : 'Web Preview'} mono />
           <InfoRow label="Platform" value={`${platformLabel()} · Windows / macOS / Linux`} mono />
-          <InfoRow label="MT5 Bridge EA" value={`VexelBridge v${eaVersion ?? bundledEaVersion ?? '1.48'}`} mono />
-          <InfoRow label="Context Engine" value="vexel.market_context.v2 (deterministic)" mono />
+          <InfoRow label="MT5 Bridge EA" value={`TaviBridge v${eaVersion ?? bundledEaVersion ?? '1.49'}`} mono />
+          <InfoRow label="Context Engine" value="tavi.market_context.v2 (deterministic)" mono />
           <InfoRow label="License" value="GPL-3.0-only (see LICENSE & NOTICE)" mono />
           <div className="flex items-center justify-between gap-3 px-3.5 py-2">
             <span className="text-ink-muted">Charting Engine</span>
@@ -171,13 +171,13 @@ export function AboutTabView() {
             <span className="text-ink-muted">Source Repository</span>
             <button
               type="button"
-              onClick={() => void openExternalReleaseUrl(`https://github.com/${VEXEL_GITHUB_REPO}`)}
+              onClick={() => void openExternalReleaseUrl(`https://github.com/${TAVI_GITHUB_REPO}`)}
               className={cn(
                 'inline-flex min-h-[26px] items-center gap-1 rounded-[4px] px-1 font-num text-[10.5px] text-ink-secondary transition-colors hover:text-ink cursor-pointer',
                 SETTINGS_FOCUS_RING,
               )}
             >
-              github.com/{VEXEL_GITHUB_REPO}
+              github.com/{TAVI_GITHUB_REPO}
               <ArrowUpRight className="h-3 w-3" />
             </button>
           </div>
@@ -187,12 +187,12 @@ export function AboutTabView() {
       <div className="flex items-start gap-2 rounded-[6px] border border-line bg-surface-deep px-3.5 py-2.5 text-[10.5px] leading-relaxed text-ink-muted">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink" />
         <span>
-          Local-first architecture: zero Vexel accounts, zero telemetry, OS keychain credential vault, and strictly read-only MCP/AI isolation. Outbound network calls are limited to Google Fonts, optional jsDelivr ticker/model icons, GitHub Releases update checks, your configured BYOK AI provider (and optional web research), and one-time Hugging Face download if you enable offline Moonshine voice dictation.
+          Local-first architecture: zero Tavi accounts, zero telemetry, OS keychain credential vault, and strictly read-only MCP/AI isolation. Outbound network calls are limited to Google Fonts, optional jsDelivr ticker/model icons, GitHub Releases update checks, your configured BYOK AI provider (and optional web research), and one-time Hugging Face download if you enable offline Moonshine voice dictation.
         </span>
       </div>
 
       <p className="px-1 text-[10px] leading-relaxed text-ink-muted">
-        Charting powered by TradingView Lightweight Charts™ (Copyright © 2023 TradingView, Inc., Apache-2.0). Vexel is an independent open-source project and is not affiliated with or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. Trading involves substantial risk of loss; software is provided &ldquo;AS IS&rdquo; without warranty.
+        Charting powered by TradingView Lightweight Charts™ (Copyright © 2023 TradingView, Inc., Apache-2.0). Tavi is an independent open-source project and is not affiliated with or endorsed by MetaQuotes Ltd., TradingView, Inc., or any broker. Trading involves substantial risk of loss; software is provided &ldquo;AS IS&rdquo; without warranty.
       </p>
     </div>
   );

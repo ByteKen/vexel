@@ -12,7 +12,17 @@ import {
   SettingsSegmentedControl,
 } from './settings-primitives';
 
-export function WorkspaceTabView({ onClose }: { onClose: () => void }) {
+interface WorkspaceTabViewProps {
+  onClose: () => boolean;
+  shellRevision?: number;
+  onShellPrefChange?: (nextAutostart?: boolean) => void;
+}
+
+export function WorkspaceTabView({
+  onClose,
+  shellRevision = 0,
+  onShellPrefChange,
+}: WorkspaceTabViewProps) {
   const chartPanMode = useWorkspaceStore((s) => s.chartPanMode);
   const setChartPanMode = useWorkspaceStore((s) => s.setChartPanMode);
   const requestChartViewReset = useWorkspaceStore((s) => s.requestChartViewReset);
@@ -86,7 +96,7 @@ export function WorkspaceTabView({ onClose }: { onClose: () => void }) {
           </button>
           <button
             type="button"
-            onClick={() => { onClose(); dispatchSplashPreview(); }}
+            onClick={() => { if (onClose()) dispatchSplashPreview(); }}
             className={actionBtn}
           >
             <Play className="h-3 w-3" /> Replay Boot Screen
@@ -94,7 +104,11 @@ export function WorkspaceTabView({ onClose }: { onClose: () => void }) {
         </div>
       </SettingsSection>
 
-      <DesktopShellSettingsSection onFlash={flash} />
+      <DesktopShellSettingsSection
+        onFlash={flash}
+        revision={shellRevision}
+        onPrefChange={onShellPrefChange}
+      />
     </div>
   );
 }

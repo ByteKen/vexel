@@ -38,8 +38,8 @@ export function McpTabView() {
 
   const snippet =
     client === 'antigravity'
-      ? JSON.stringify({ mcpServers: { vexel: { serverUrl: telemetry.mcpUrl } } }, null, 2)
-      : JSON.stringify({ mcpServers: { vexel: { url: telemetry.mcpUrl } } }, null, 2);
+      ? JSON.stringify({ mcpServers: { tavi: { serverUrl: telemetry.mcpUrl } } }, null, 2)
+      : JSON.stringify({ mcpServers: { tavi: { url: telemetry.mcpUrl } } }, null, 2);
 
   const activeMeta = CLIENT_TABS.find((t) => t.id === client) ?? CLIENT_TABS[0];
 
