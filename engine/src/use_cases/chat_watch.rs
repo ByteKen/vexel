@@ -21,6 +21,7 @@ pub fn suggest_watch_tool_definition() -> Value {
     json!({
         "name": "suggest_watch",
         "description": "Propose a one-shot candle-close watch for user approval. Does NOT activate automatically — shows a Start watching / Dismiss card. Evaluates strictly on closed bars of the target timeframe (ignoring intrabar wicks) and triggers a single follow-up AI turn in this thread once met. Use when waiting for a specific bar-close confirmation (e.g. close above/below a level or close outside/inside a range).",
+        "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
         "inputSchema": {
             "type": "object",
             "required": ["condition", "plan"],
@@ -203,5 +204,15 @@ mod tests {
         assert!(parse_watch_suggestion(&json!({ "condition": "closes_outside", "low": 100.0, "high": 100.0, "plan": "x" }), "GOLD", "15m", "w3".into()).is_err());
         assert!(parse_watch_suggestion(&json!({ "condition": "closes_above", "price": 0.0, "plan": "x" }), "GOLD", "15m", "w4".into()).is_err());
         assert!(parse_watch_suggestion(&json!({ "condition": "closes_above", "price": 100.0, "plan": "  " }), "GOLD", "15m", "w5".into()).is_err());
+    }
+
+    #[test]
+    fn suggest_watch_definition_declares_all_mcp_annotation_hints() {
+        let def = suggest_watch_tool_definition();
+        assert_eq!(def.pointer("/inputSchema/type").and_then(Value::as_str), Some("object"));
+        assert_eq!(def.pointer("/annotations/readOnlyHint").and_then(Value::as_bool), Some(true));
+        assert_eq!(def.pointer("/annotations/destructiveHint").and_then(Value::as_bool), Some(false));
+        assert_eq!(def.pointer("/annotations/idempotentHint").and_then(Value::as_bool), Some(false));
+        assert_eq!(def.pointer("/annotations/openWorldHint").and_then(Value::as_bool), Some(false));
     }
 }
