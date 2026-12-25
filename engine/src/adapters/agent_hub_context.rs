@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use crate::adapters::agent_hub::AgentHub;
+use crate::adapters::agent_script_validator::static_pine_fallback;
 use crate::adapters::econ_calendar::cached_macro_items;
 use crate::domain::ai_chart_plan::AiChartPlan;
 use crate::domain::context_v2::{
@@ -150,6 +151,21 @@ impl AgentHub {
         let expected = symbol.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
         self.emit_ui("tavi://snapshot-req", serde_json::json!({ "reqId": req_id, "symbol": expected }));
         self.snapshots.await_or_cached(&req_id, expected.as_deref(), rx, timeout).await
+    }
+
+    pub async fn request_script_validation(
+        &self, code: String, symbol: String, timeframe: String, run_backtest: bool, timeout: Duration,
+    ) -> Value {
+        let req_id = self.next_id("sval");
+        let rx = self.script_validator.register_waiter(req_id.clone());
+        self.emit_ui("tavi://script-validate-req", serde_json::json!({
+            "reqId": req_id, "code": code, "symbol": symbol, "timeframe": timeframe, "runBacktest": run_backtest,
+        }));
+        self.script_validator.await_result(&req_id, rx, timeout).await.unwrap_or_else(|| static_pine_fallback(&code))
+    }
+
+    pub fn submit_script_validation(&self, req_id: &str, result: Value) -> bool {
+        self.script_validator.submit(req_id, result)
     }
 
     pub fn set_chart_plan(&self, plan: Option<AiChartPlan>) {

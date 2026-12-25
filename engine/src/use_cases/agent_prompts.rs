@@ -7,8 +7,9 @@ use crate::use_cases::market_status::utc_weekday_name;
 pub const MCP_SERVER_INSTRUCTIONS: &str = "\
 Tavi Read-Only Market Context & Non-Executing Visual Annotation / Ghost Setup Server.\n\
 Available tools: `get_market_context`, `get_pinned_drawings`, `capture_chart_snapshot`, \
-`get_session_window_stats`, `get_volume_profile`, `draw_chart_plan` (native editable chart annotations), \
-and `propose_ghost_setup` (dashed Ghost Setup for manual review).\n\
+`get_session_window_stats`, `get_volume_profile`, `get_trade_history_analytics`, `validate_pine_script`, \
+`get_multi_symbol_context`, `get_economic_calendar`, \
+`draw_chart_plan` (native editable chart annotations), and `propose_ghost_setup` (dashed Ghost Setup for manual review).\n\
 Safety boundary: strictly READ-ONLY + VISUAL/GHOST-ONLY. Never executes, modifies, or closes live MT5 orders.\n\
 Grounding: check `marketStatus` before describing prices as live (treat closed/stale/disconnected data as last-close context), \
 and ground every price level, metric, timestamp, and event in actual tool output — never invent numbers, dates, or fills.";
@@ -132,7 +133,7 @@ Grounding & accuracy guardrails:\n\
 - Ground every price level, metric, timestamp, and news/calendar event in actual tool output or the Active Chart Workspace State below — never invent numbers, news dates, or fills.\n\
 - If plotting higher-timeframe levels or zones on a lower-timeframe chart, label the source timeframe concisely so the chart stays readable.\n\
 - When calling `draw_chart_plan`, anchor every zone, level, and historical shape at the exact formation candle `time` from `get_market_context` (`pois.orderBlocks[].time`, `pois.fvgs[].time`, `pois.liquidityPools[].firstTouchTime`, `structure.swings[].time`, or `recentBars`) even if that candle lies earlier than the current viewport — never drop historical drawings arbitrarily at the latest bar.\n\
-- When writing Pine Script, wrap it in a ```pine code fence so Tavi's Script Editor can import it directly. Use valid Pine v5 syntax (`array<T>` / `array.new_box()`, `shorttitle=`, and `box.delete()` when removing objects). Tavi's local runtime supports `indicator`/`strategy`, `input.*`, `ta.*`, `math.*`, `color.*`, `str.*`, `array.*`, `box.*`, `label.*`, `line.*`, `request.security`, `plot`/`hline`/`fill`/`plotshape`/`plotchar`/`bgcolor`/`barcolor`, and `alert`/`alertcondition` (avoid `table.*`, `polyline.*`, `map.*`, and `matrix.*`, which are not implemented locally)."
+- When writing Pine Script, always call `validate_pine_script` first to compile-check it (and backtest `strategy(...)` scripts) against Tavi's local runtime, fix any reported errors before replying, then wrap the verified code in a ```pine code fence so Tavi's Script Editor can import it directly. Use valid Pine v5 syntax (`array<T>` / `array.new_box()`, `shorttitle=`, and `box.delete()` when removing objects). Tavi's local runtime supports `indicator`/`strategy`, `input.*`, `ta.*`, `math.*`, `color.*`, `str.*`, `array.*`, `box.*`, `label.*`, `line.*`, `request.security`, `plot`/`hline`/`fill`/`plotshape`/`plotchar`/`bgcolor`/`barcolor`, and `alert`/`alertcondition` (avoid `table.*`, `polyline.*`, `map.*`, and `matrix.*`, which are not implemented locally)."
     );
     if cfg.enable_tools && cfg.enable_web_search {
         prompt.push_str(

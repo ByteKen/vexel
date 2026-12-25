@@ -26,7 +26,8 @@ use domain::bridge_protocol::EaInboundMsg;
 use domain::market::RiskGuardConfig;
 use handlers::agent_handler::{
     clear_ai_chart_plan, clear_ghost_setup, emit_test_trigger, get_agent_telemetry,
-    get_latest_snapshot, get_market_context, propose_ghost_setup, submit_chart_snapshot, update_agent_config,
+    get_latest_snapshot, get_market_context, propose_ghost_setup, submit_chart_snapshot,
+    submit_script_validation, update_agent_config,
 };
 use handlers::alert_handler::{
     clear_alert_logs, delete_price_alert, dispatch_fired_alerts, load_price_alerts,
@@ -221,7 +222,7 @@ pub fn run() {
             load_workspace_snapshot, upsert_drawing, delete_drawing, clear_symbol_drawings,
             insert_trade_history, upsert_journal_entry, delete_journal_entry,
             get_market_context, get_agent_telemetry, update_agent_config, propose_ghost_setup, clear_ghost_setup,
-            clear_ai_chart_plan, submit_chart_snapshot, get_latest_snapshot, emit_test_trigger,
+            clear_ai_chart_plan, submit_chart_snapshot, submit_script_validation, get_latest_snapshot, emit_test_trigger,
             get_ai_chat_settings, save_ai_chat_config, save_ai_api_key, delete_ai_api_key,
             test_ai_connection, send_ai_chat_message, submit_ai_chat_question_answer, cancel_ai_chat_stream,
             get_local_whisper_status, download_local_whisper_model, cancel_local_whisper_download,

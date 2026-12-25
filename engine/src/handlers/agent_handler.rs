@@ -137,6 +137,11 @@ pub fn submit_chart_snapshot(
 }
 
 #[tauri::command]
+pub fn submit_script_validation(state: State<'_, AppState>, req_id: String, result: Value) -> bool {
+    state.agent_hub.submit_script_validation(&req_id, result)
+}
+
+#[tauri::command]
 pub fn get_latest_snapshot(state: State<'_, AppState>, symbol: Option<String>) -> Option<SnapshotMeta> {
     state.agent_hub.latest_snapshot(symbol.as_deref())
 }

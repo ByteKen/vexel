@@ -25,14 +25,11 @@ use crate::use_cases::web_guard::host_label;
 
 const MAX_TOOL_ROUNDS: usize = 10;
 const ALLOWED_TOOLS: &[&str] = &[
-    "get_market_context", "get_pinned_drawings", "capture_chart_snapshot", "propose_ghost_setup",
-    "get_session_window_stats", "get_volume_profile", "draw_chart_plan",
+    "get_market_context", "get_pinned_drawings", "capture_chart_snapshot", "propose_ghost_setup", "get_session_window_stats",
+    "get_volume_profile", "draw_chart_plan", "get_trade_history_analytics", "validate_pine_script", "get_multi_symbol_context", "get_economic_calendar",
 ];
 const WEB_TOOLS: &[&str] = &["search_web", "fetch_webpage"];
-
-fn strip_data_url_prefix(raw: &str) -> String {
-    raw.split(',').nth(1).unwrap_or(raw).trim().to_string()
-}
+fn strip_data_url_prefix(raw: &str) -> String { raw.split(',').nth(1).unwrap_or(raw).trim().to_string() }
 
 fn extract_tool_result_parts(res: &Value) -> (String, Option<String>, bool) {
     let is_err = res.get("isError").and_then(Value::as_bool).unwrap_or(false);
@@ -56,7 +53,7 @@ fn extract_tool_result_parts(res: &Value) -> (String, Option<String>, bool) {
 fn summarize_tool_args(name: &str, args: &Value, fallback_sym: &str, fallback_tf: &str) -> String {
     let s = |k: &str| args.get(k).and_then(Value::as_str);
     match name {
-        "get_market_context" | "get_volume_profile" => format!("{} {}", s("symbol").unwrap_or(fallback_sym), s("timeframe").unwrap_or(fallback_tf)),
+        "get_market_context" | "get_volume_profile" | "validate_pine_script" => format!("{} {}", s("symbol").unwrap_or(fallback_sym), s("timeframe").unwrap_or(fallback_tf)),
         "get_pinned_drawings" | "capture_chart_snapshot" => s("symbol").unwrap_or(fallback_sym).to_string(),
         "propose_ghost_setup" => {
             let entry = args.get("entry").and_then(Value::as_f64).map(|v| format!("{v}")).unwrap_or_default();
@@ -68,6 +65,9 @@ fn summarize_tool_args(name: &str, args: &Value, fallback_sym: &str, fallback_tf
             format!("{} {a}-{b}", s("symbol").unwrap_or(fallback_sym)).trim().to_string()
         }
         "draw_chart_plan" => s("title").unwrap_or(fallback_sym).chars().take(42).collect(),
+        "get_trade_history_analytics" => format!("{} ({}d)", s("symbol").unwrap_or("All"), args.get("days").and_then(Value::as_u64).unwrap_or(90)),
+        "get_multi_symbol_context" => args.get("symbols").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" vs ")).unwrap_or_default(),
+        "get_economic_calendar" => format!("{} {}", s("week").unwrap_or("this"), s("impact").unwrap_or("med+")),
         "suggest_watch" => summarize_watch_args(args, fallback_sym, fallback_tf),
         "search_web" => s("query").unwrap_or("").chars().take(42).collect(),
         "fetch_webpage" => { let u = s("url").unwrap_or(""); host_label(u).unwrap_or_else(|| u.chars().take(36).collect()) }

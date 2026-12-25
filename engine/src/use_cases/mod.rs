@@ -14,6 +14,9 @@ pub mod market_context;
 pub mod market_context_v2;
 pub mod market_status;
 pub mod mt5_ini;
+pub mod multi_symbol_smt;
+#[cfg(test)]
+mod multi_symbol_smt_tests;
 pub mod pois_v2;
 pub mod regime_v2;
 pub mod replay_eval;
@@ -29,6 +32,9 @@ pub mod structure_indicators;
 pub mod structure_v2;
 pub mod swings_v2;
 pub mod symbol_meta;
+pub mod trade_history_analytics;
+#[cfg(test)]
+mod trade_history_analytics_tests;
 pub mod volume_profile;
 pub mod web_extract;
 pub mod web_guard;

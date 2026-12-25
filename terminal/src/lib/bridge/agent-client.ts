@@ -1,8 +1,17 @@
 import { isTauriRuntime } from './mt5-client';
-import type { AiChartPlan } from './ai-chart-plan.types';
+import type {
+  AgentServerTelemetry,
+  AgentStreamConfig,
+  AgentTriggerEvent,
+  GhostSetupProposal,
+  ScriptValidateReqPayload,
+  SnapshotMeta,
+} from './agent-client.types';
 import type { AnyMarketContextSnapshot, ContextSchemaVersion } from './agent-context-v2.types';
-import type { Bar, OrderSide, SymbolCode, Timeframe } from '@/lib/market/market.types';
+import type { AiChartPlan } from './ai-chart-plan.types';
+import type { OrderSide, SymbolCode, Timeframe } from '@/lib/market/market.types';
 
+export type * from './agent-client.types';
 export type * from './agent-context-v2.types';
 export type { AiChartPlan } from './ai-chart-plan.types';
 export { isMarketContextV2, toOverlayStructure } from './agent-context-utils';
@@ -10,141 +19,6 @@ export { isMarketContextV2, toOverlayStructure } from './agent-context-utils';
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<T>(cmd, args);
-}
-
-export type MarketBias = 'BULLISH' | 'BEARISH' | 'RANGING' | 'UNKNOWN';
-export type TradingSession = 'ASIA' | 'LONDON' | 'LDN_NY_OVERLAP' | 'NEW_YORK' | 'ROLLOVER';
-
-export interface SwingPointDto {
-  kind: 'HIGH' | 'LOW';
-  time: number;
-  price: number;
-}
-
-export interface StructureBreakDto {
-  kind: 'BOS' | 'CHOCH';
-  direction: 'UP' | 'DOWN';
-  level: number;
-  closePrice: number;
-  time: number;
-}
-
-export interface LiquiditySweepDto {
-  kind: string;
-  level: number;
-  wickExtreme: number;
-  closePrice: number;
-  time: number;
-}
-
-export interface DerivedStructureDto {
-  bias: MarketBias;
-  session: TradingSession;
-  barCount: number;
-  atr14: number;
-  ema21: number;
-  vwapSession: number;
-  pdh: number | null;
-  pdl: number | null;
-  sessionHigh: number | null;
-  sessionLow: number | null;
-  lastBos: StructureBreakDto | null;
-  lastChoch: StructureBreakDto | null;
-  recentSwings: SwingPointDto[];
-  sweeps: LiquiditySweepDto[];
-}
-
-export interface GhostSetupProposal {
-  id: string;
-  symbol: SymbolCode;
-  side: OrderSide;
-  orderType: 'LIMIT' | 'STOP' | 'MARKET';
-  entry: number;
-  sl: number;
-  tp: number;
-  lots: number;
-  riskReward: number;
-  rationale: string;
-  source: string;
-  createdAtUtc: string;
-  citedIds?: string[];
-  groundingVerified?: boolean;
-}
-
-export interface AgentStreamConfig {
-  enabledFeeds: string[];
-  onBarClose: boolean;
-  onLevelTouch: boolean;
-  onFill: boolean;
-  onSpreadSpike: boolean;
-  spreadSpikePips: number;
-  onBos: boolean;
-  schemaVersion?: ContextSchemaVersion;
-}
-
-export interface AgentTriggerEvent {
-  id: string;
-  trigger: string;
-  symbol: string;
-  timeframe: string;
-  summary: string;
-  tsUtc: string;
-  detail: unknown;
-}
-
-export interface SnapshotMeta {
-  symbol: string;
-  timeframe: string;
-  width: number;
-  height: number;
-  bytes: number;
-  capturedAtUtc: string;
-  savedPath: string | null;
-  dataUrl: string;
-}
-
-export interface MarketContextSnapshot {
-  schema: string;
-  tsUtc: string;
-  symbol: string;
-  timeframe: string;
-  dataReady?: boolean;
-  error?: string;
-  connected: boolean;
-  mt5BridgeRttMs: number;
-  executionMode: string;
-  estimatedTokens: number;
-  buildMs: number;
-  quote?: { bid: number; ask: number; mid: number; spreadPips: number; tsMs: number };
-  recentBars?: Bar[];
-  structure?: DerivedStructureDto;
-  pinnedDrawings?: unknown[];
-  accountExposure?: {
-    login: string;
-    server: string;
-    balance: number;
-    equity: number;
-    freeMargin: number;
-    openPositions: number;
-    totalLots: number;
-  };
-  proposedGhost?: GhostSetupProposal;
-  snapshotAvailable?: boolean;
-}
-
-export interface AgentServerTelemetry {
-  mcpUrl: string;
-  mcpListening: boolean;
-  mcpRequests: number;
-  wsUrl: string;
-  wsListening: boolean;
-  wsClients: number;
-  cachedSeries: number;
-  lastTokens: number;
-  lastBuildMs: number;
-  config: AgentStreamConfig;
-  activeGhost: GhostSetupProposal | null;
-  recentTriggers: AgentTriggerEvent[];
 }
 
 export const agentClient = {
@@ -217,6 +91,11 @@ export const agentClient = {
     });
   },
 
+  async submitScriptValidation(reqId: string, result: unknown): Promise<boolean> {
+    if (!isTauriRuntime()) return false;
+    return call<boolean>('submit_script_validation', { reqId, result });
+  },
+
   async getLatestSnapshot(symbol?: string): Promise<SnapshotMeta | null> {
     if (!isTauriRuntime()) return null;
     return call<SnapshotMeta | null>('get_latest_snapshot', { symbol: symbol ?? null });
@@ -232,6 +111,7 @@ export const agentClient = {
     onChartPlan?: (plan: AiChartPlan | null) => void;
     onTrigger: (ev: AgentTriggerEvent) => void;
     onSnapshotReq: (req: { reqId: string; symbol?: string | null }) => void;
+    onScriptValidateReq?: (req: ScriptValidateReqPayload) => void;
   }): Promise<() => void> {
     if (!isTauriRuntime()) return () => {};
     const { listen } = await import('@tauri-apps/api/event');
@@ -240,6 +120,7 @@ export const agentClient = {
       listen<AiChartPlan | null>('tavi://ai-chart-plan', (e) => handlers.onChartPlan?.(e.payload)),
       listen<AgentTriggerEvent>('tavi://agent-trigger', (e) => handlers.onTrigger(e.payload)),
       listen<{ reqId: string; symbol?: string | null }>('tavi://snapshot-req', (e) => handlers.onSnapshotReq(e.payload)),
+      listen<ScriptValidateReqPayload>('tavi://script-validate-req', (e) => handlers.onScriptValidateReq?.(e.payload)),
     ]);
     return () => {
       for (const fn of unsubs) fn();

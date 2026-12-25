@@ -7,6 +7,8 @@ pub mod context_v2;
 pub mod context_v2_pois;
 pub mod context_v2_structure;
 pub mod market;
+pub mod multi_symbol_smt;
 pub mod structure;
 pub mod supervisor;
+pub mod trade_analytics;
 pub mod workspace;

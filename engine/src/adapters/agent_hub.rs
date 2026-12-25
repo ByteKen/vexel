@@ -6,6 +6,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use tokio::sync::broadcast;
 use crate::adapters::agent_hub_context::{detect_bos_trigger, estimate_broker_offset, now_utc_secs, save_broker_offset_file};
+use crate::adapters::agent_script_validator::ScriptValidationStore;
 use crate::adapters::agent_snapshot::SnapshotStore;
 use crate::adapters::mt5_bridge::EventSink;
 use crate::adapters::mtf_cache::MtfBarCache;
@@ -54,6 +55,7 @@ pub struct AgentHub {
     ws_tx: broadcast::Sender<String>,
     sink: Mutex<Option<EventSink>>,
     pub(crate) snapshots: SnapshotStore,
+    pub(crate) script_validator: ScriptValidationStore,
     seq: AtomicU64,
     mcp_requests: AtomicU64,
     ws_clients: AtomicUsize,
@@ -66,7 +68,7 @@ impl Default for AgentHub {
         let (ws_tx, _) = broadcast::channel(128);
         Self {
             inner: Mutex::new(HubInner::default()),
-            ws_tx, sink: Mutex::new(None), snapshots: SnapshotStore::default(),
+            ws_tx, sink: Mutex::new(None), snapshots: SnapshotStore::default(), script_validator: ScriptValidationStore::default(),
             seq: AtomicU64::new(0), mcp_requests: AtomicU64::new(0), ws_clients: AtomicUsize::new(0),
             mcp_listening: AtomicBool::new(false), ws_listening: AtomicBool::new(false),
         }

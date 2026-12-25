@@ -2,6 +2,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use crate::adapters::mcp_plan_tools::{handle_plan_tool_call, plan_tool_definitions};
 use crate::adapters::mcp_server::{build_warm_context_json, McpDeps};
+use crate::adapters::mcp_wave_a_tools::{handle_wave_a_tool_call, wave_a_tool_definitions};
+use crate::adapters::mcp_wave_b_tools::{handle_wave_b_tool_call, wave_b_tool_definitions};
 use crate::domain::context_v2::ContextSchemaVersion;
 use crate::domain::market::OrderSide;
 use crate::use_cases::market_context::{build_validated_ghost_setup, extract_pinned_drawings, now_iso_utc};
@@ -52,6 +54,8 @@ pub fn tool_definitions() -> Value {
         }),
     ];
     list.extend(plan_tool_definitions());
+    list.extend(wave_a_tool_definitions());
+    list.extend(wave_b_tool_definitions());
     Value::Array(list)
 }
 
@@ -80,6 +84,12 @@ pub async fn handle_tool_call_with_source(
     ghost_source: &str,
 ) -> Value {
     if let Some(res) = handle_plan_tool_call(deps, name, args, default_tz_offset_min).await {
+        return res;
+    }
+    if let Some(res) = handle_wave_a_tool_call(deps, name, args).await {
+        return res;
+    }
+    if let Some(res) = handle_wave_b_tool_call(deps, name, args).await {
         return res;
     }
     match name {
@@ -167,6 +177,10 @@ mod tests {
             "propose_ghost_setup",
             "get_session_window_stats",
             "get_volume_profile",
+            "get_trade_history_analytics",
+            "validate_pine_script",
+            "get_multi_symbol_context",
+            "get_economic_calendar",
             "draw_chart_plan",
             "search_web",
             "fetch_webpage",
