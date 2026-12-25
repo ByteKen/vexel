@@ -16,9 +16,9 @@ export interface MicPcmSession {
   stop: () => void;
 }
 
-const WORKLET_PROCESSOR_NAME = 'vexel-pcm-capture';
+const WORKLET_PROCESSOR_NAME = 'tavi-pcm-capture';
 const WORKLET_SOURCE = `
-class VexelPcmCaptureProcessor extends AudioWorkletProcessor {
+class TaviPcmCaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this._buf = new Float32Array(2048);
@@ -43,7 +43,7 @@ class VexelPcmCaptureProcessor extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('${WORKLET_PROCESSOR_NAME}', VexelPcmCaptureProcessor);
+registerProcessor('${WORKLET_PROCESSOR_NAME}', TaviPcmCaptureProcessor);
 `;
 
 function getAudioContextCtor(): typeof AudioContext | null {

@@ -98,20 +98,20 @@ export function ChatQuestionCard({ requestId, record, onSubmit }: ChatQuestionCa
     return (
       <div className="my-1.5 w-full">
         <button type="button" onClick={() => setReceiptOpen((v) => !v)} aria-expanded={receiptOpen}
-          className="inline-flex items-center gap-1.5 rounded-[7px] border border-white/[0.08] bg-[#0e0e13] px-2.5 py-1 text-[11.5px] text-[#a0a0ac] transition-colors hover:border-white/18 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer">
+          className="inline-flex items-center gap-1.5 rounded-[7px] border border-white/[0.08] bg-elevated px-2.5 py-1 text-[11.5px] text-ink-secondary transition-colors hover:border-white/18 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer">
           <ChevronRight className={cn('h-3 w-3 transition-transform', receiptOpen && 'rotate-90')} />
-          <Check className={cn('h-3 w-3', record.status === 'answered' ? 'text-bull-bright' : 'text-[#838390]')} />
+          <Check className={cn('h-3 w-3', record.status === 'answered' ? 'text-bull-bright' : 'text-ink-muted')} />
           <span>{summaryLabel}</span>
         </button>
         {receiptOpen && (
-          <div className="mt-1.5 space-y-1.5 rounded-[10px] border border-white/[0.08] bg-[#0b0b10] px-3 py-2.5 text-[12px]">
+          <div className="mt-1.5 space-y-1.5 rounded-[10px] border border-white/[0.08] bg-surface-deep px-3 py-2.5 text-[12px]">
             {questions.map((item) => {
               const a = sub?.answers.find((x) => x.questionId === item.id);
               const vals = [...(a?.selected ?? []), ...(a?.otherText?.trim() ? [a.otherText.trim()] : [])];
               return (
                 <div key={item.id} className="flex flex-col gap-0.5">
-                  <span className="text-[11px] text-[#8d8d98]">{item.prompt}</span>
-                  <span className="text-[#e6e6ee]">{vals.length > 0 ? vals.join(', ') : 'Skipped'}</span>
+                  <span className="text-[11px] text-ink-muted">{item.prompt}</span>
+                  <span className="text-ink">{vals.length > 0 ? vals.join(', ') : 'Skipped'}</span>
                 </div>
               );
             })}
@@ -129,11 +129,11 @@ export function ChatQuestionCard({ requestId, record, onSubmit }: ChatQuestionCa
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.985 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={reducedMotion ? { duration: 0.1 } : STEP_SPRING}
-      className="my-2 w-full overflow-hidden rounded-[13px] border border-white/[0.12] bg-[#101015] shadow-[0_14px_38px_rgba(0,0,0,0.6)]"
+      className="my-2 w-full overflow-hidden rounded-[13px] border border-white/[0.12] bg-elevated shadow-[0_14px_38px_rgba(0,0,0,0.6)]"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#14141b] px-3.5 py-2.5">
-        <span className="inline-flex min-w-0 items-center gap-2 text-[12px] font-medium text-[#b4b4c0]">
-          <ListChecks className="h-3.5 w-3.5 shrink-0 text-[#8e8e9c]" />
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-elevated px-3.5 py-2.5">
+        <span className="inline-flex min-w-0 items-center gap-2 text-[12px] font-medium text-ink-secondary">
+          <ListChecks className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
           <span className="truncate">{title}</span>
         </span>
         <div className="flex shrink-0 items-center gap-2">
@@ -142,7 +142,7 @@ export function ChatQuestionCard({ requestId, record, onSubmit }: ChatQuestionCa
               <span key={item.id} className={cn('h-1.5 w-1.5 rounded-full transition-colors', i === step ? 'bg-white' : i < step ? 'bg-white/50' : 'bg-white/18')} />
             ))}
           </div>
-          <span className="font-num text-[11px] text-[#8d8d98]">{step + 1} of {total}</span>
+          <span className="font-num text-[11px] text-ink-muted">{step + 1} of {total}</span>
         </div>
       </div>
 
@@ -156,7 +156,7 @@ export function ChatQuestionCard({ requestId, record, onSubmit }: ChatQuestionCa
           className="px-3.5 py-3"
         >
           <p className="m-0 text-[13.5px] font-semibold tracking-[-0.01em] text-white">{q.prompt}</p>
-          {q.multiSelect && <p className="mt-0.5 mb-0 text-[11px] text-[#8d8d98]">Select one or more</p>}
+          {q.multiSelect && <p className="mt-0.5 mb-0 text-[11px] text-ink-muted">Select one or more</p>}
           <div className="mt-2.5 space-y-1.5">
             {choiceList.map((opt, idx) => {
               const active = curSelected.includes(opt.value);
@@ -167,20 +167,20 @@ export function ChatQuestionCard({ requestId, record, onSubmit }: ChatQuestionCa
                     onClick={() => toggleChoice(opt.value)}
                     className={cn(
                       'flex w-full items-center justify-between gap-2.5 rounded-[9px] border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer',
-                      active ? 'border-white/30 bg-white/[0.09] text-white' : 'border-white/[0.07] bg-white/[0.02] text-[#c8c8d4] hover:border-white/18 hover:bg-white/[0.05]',
+                      active ? 'border-white/30 bg-white/[0.09] text-white' : 'border-white/[0.07] bg-white/[0.02] text-ink-secondary hover:border-white/18 hover:bg-white/[0.05]',
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] font-num text-[10.5px] font-semibold', active ? 'bg-white text-black' : 'border border-white/16 bg-white/[0.04] text-[#9e9eaa]')}>
+                      <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] font-num text-[10.5px] font-semibold', active ? 'bg-white text-black' : 'border border-white/16 bg-white/[0.04] text-ink-secondary')}>
                         {LETTERS[idx] ?? idx + 1}
                       </span>
                       <span className="min-w-0">
                         <span className="block text-[12.5px] font-medium leading-tight">{opt.label}</span>
-                        {opt.desc && <span className="mt-0.5 block text-[11px] text-[#8d8d98]">{opt.desc}</span>}
+                        {opt.desc && <span className="mt-0.5 block text-[11px] text-ink-muted">{opt.desc}</span>}
                       </span>
                     </span>
                     {opt.recommended && (
-                      <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#d4d4de]">
+                      <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-ink">
                         Recommended
                       </span>
                     )}
@@ -191,7 +191,7 @@ export function ChatQuestionCard({ requestId, record, onSubmit }: ChatQuestionCa
                       onChange={(e) => setOthers((p) => ({ ...p, [q.id]: e.target.value }))}
                       onKeyDown={(e) => { if (e.key === 'Enter' && canContinue) { e.preventDefault(); commitCurrent(false); } }}
                       placeholder="Type your answer…"
-                      className="w-full rounded-[8px] border border-white/22 bg-[#0b0b0f] px-3 py-1.5 text-[12.5px] text-white placeholder:text-[#7e7e8c] outline-none focus:border-white/45"
+                      className="w-full rounded-[8px] border border-white/22 bg-surface-deep px-3 py-1.5 text-[12.5px] text-white placeholder:text-ink-muted outline-none focus:border-white/45"
                     />
                   )}
                 </div>
@@ -201,24 +201,24 @@ export function ChatQuestionCard({ requestId, record, onSubmit }: ChatQuestionCa
         </motion.div>
       </AnimatePresence>
 
-      <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0e0e13] px-3.5 py-2">
+      <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-elevated px-3.5 py-2">
         <div className="flex items-center gap-2">
           {step > 0 && (
-            <button type="button" onClick={() => setStep((s) => Math.max(0, s - 1))} className="inline-flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11.5px] text-[#a0a0ac] hover:text-white cursor-pointer">
+            <button type="button" onClick={() => setStep((s) => Math.max(0, s - 1))} className="inline-flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11.5px] text-ink-secondary hover:text-white cursor-pointer">
               <ArrowLeft className="h-3 w-3" /><span>Back</span>
             </button>
           )}
-          <button type="button" onClick={() => finishAll(answersMap, true)} className="rounded-[6px] px-1.5 py-1 text-[11.5px] text-[#8d8d98] hover:text-white cursor-pointer">
+          <button type="button" onClick={() => finishAll(answersMap, true)} className="rounded-[6px] px-1.5 py-1 text-[11.5px] text-ink-muted hover:text-white cursor-pointer">
             Skip all
           </button>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => commitCurrent(true)} className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11.5px] text-[#9a9aa6] hover:text-white cursor-pointer">
-            <span>Skip</span><span className="rounded-[3px] border border-white/12 px-1 font-num text-[9.5px] text-[#838390]">Esc</span>
+          <button type="button" onClick={() => commitCurrent(true)} className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11.5px] text-ink-muted hover:text-white cursor-pointer">
+            <span>Skip</span><span className="rounded-[3px] border border-white/12 px-1 font-num text-[9.5px] text-ink-muted">Esc</span>
           </button>
           <button
             type="button" disabled={!canContinue} onClick={() => commitCurrent(false)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-black transition-colors hover:bg-neutral-200 disabled:bg-white/15 disabled:text-[#838390] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-black transition-colors hover:bg-neutral-200 disabled:bg-white/15 disabled:text-ink-muted cursor-pointer"
           >
             <span>{isLast ? 'Submit' : 'Continue'}</span><CornerDownLeft className="h-3 w-3" />
           </button>

@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils';
 import { useAgentStore } from '@/stores/agent-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
-import { GhostScenarioCard } from './ghost-scenario-card';
 import { StructureReadoutCard } from './structure-readout-card';
 
 const FEED_CHIPS = [
@@ -24,19 +23,14 @@ const FEED_CHIPS = [
 export function AgentStructurePanel() {
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
-  const ghostVisible = useWorkspaceStore((s) => s.ghostSetupVisible);
-  const toggleGhost = useWorkspaceStore((s) => s.toggleGhostSetup);
-  const loadTicketPreset = useWorkspaceStore((s) => s.loadTicketPreset);
   const appendLog = useWorkspaceStore((s) => s.appendBridgeLog);
 
   const allDrawings = useDrawingStore((s) => s.drawings);
   const context = useAgentStore((s) => s.context);
   const telemetry = useAgentStore((s) => s.telemetry);
-  const proposedGhost = useAgentStore((s) => s.proposedGhost);
   const activeSnapshot = useAgentStore((s) => s.snapshotsBySymbol[symbol.toUpperCase()] ?? null);
   const setConfig = useAgentStore((s) => s.setConfig);
   const setLatestSnapshot = useAgentStore((s) => s.setLatestSnapshot);
-  const setProposedGhost = useAgentStore((s) => s.setProposedGhost);
 
   const [copied, setCopied] = useState(false);
   const [snapBusy, setSnapBusy] = useState(false);
@@ -136,17 +130,6 @@ export function AgentStructurePanel() {
 
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
         <StructureReadoutCard spec={spec} timeframe={timeframe} context={activeCtx} />
-
-        {proposedGhost && proposedGhost.symbol === symbol && (
-          <GhostScenarioCard
-            ghost={proposedGhost}
-            spec={spec}
-            ghostVisible={ghostVisible}
-            onToggleGhost={toggleGhost}
-            onDismiss={() => { setProposedGhost(null); void agentClient.clearGhost(); }}
-            onLoadTicket={(g) => loadTicketPreset({ symbol: g.symbol, side: g.side, orderType: g.orderType, entry: g.entry, sl: g.sl, tp: g.tp, lots: g.lots })}
-          />
-        )}
 
         {activeSnapshot && (
           <div className="overflow-hidden rounded-[4px] border border-line bg-surface-deep">

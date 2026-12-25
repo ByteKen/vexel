@@ -23,7 +23,7 @@ export function patchWatchStatusInMessages(
   );
 }
 
-const WATCH_STORAGE_KEY = 'vexel.chat.watches.v1';
+const WATCH_STORAGE_KEY = 'tavi.chat.watches.v1';
 const MAX_ACTIVE_WATCHES = 8;
 
 export function formatWatchConditionText(watch: ChatWatchProposal): string {

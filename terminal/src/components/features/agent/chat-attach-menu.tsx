@@ -55,7 +55,7 @@ export function ChatAttachMenu({
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer',
           hasAttachment || open
             ? 'border-white/75 bg-white text-black'
-            : 'border-white/12 bg-white/[0.04] text-[#b4b4be] hover:border-white/25 hover:bg-white/[0.09] hover:text-white',
+            : 'border-white/12 bg-white/[0.04] text-ink-secondary hover:border-white/25 hover:bg-white/[0.09] hover:text-white',
         )}
       >
         <Plus className={cn('h-3.5 w-3.5 transition-transform duration-150', open && 'rotate-45')} />
@@ -70,7 +70,7 @@ export function ChatAttachMenu({
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: isUp ? 6 : -5, scale: 0.97 }}
             transition={reducedMotion ? { duration: 0.1 } : MENU_SPRING}
             className={cn(
-              'absolute left-0 z-50 min-w-[208px] overflow-hidden rounded-[10px] border border-white/15 bg-[#0e0e12] p-1 text-[12px] text-[#e8e8ee] shadow-[0_18px_46px_rgba(0,0,0,0.88)]',
+              'absolute left-0 z-50 min-w-[208px] overflow-hidden rounded-[10px] border border-white/15 bg-elevated p-1 text-[12px] text-ink shadow-[0_18px_46px_rgba(0,0,0,0.88)]',
               isUp ? 'bottom-[calc(100%+10px)] origin-bottom' : 'top-[calc(100%+10px)] origin-top',
             )}
           >
@@ -80,9 +80,9 @@ export function ChatAttachMenu({
               onClick={() => { setOpen(false); onPickImage(); }}
               className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
             >
-              <ImagePlus className="h-3.5 w-3.5 shrink-0 text-[#9e9ea8]" />
+              <ImagePlus className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
               <span className="flex-1 font-medium">Attach image</span>
-              <span className="font-num text-[9.5px] text-[#838390]">Ctrl+V / Drop</span>
+              <span className="font-num text-[9.5px] text-ink-muted">Ctrl+V / Drop</span>
             </button>
             <button
               type="button"
@@ -90,7 +90,7 @@ export function ChatAttachMenu({
               onClick={() => { setOpen(false); onCaptureChart(); }}
               className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
             >
-              <Camera className="h-3.5 w-3.5 shrink-0 text-[#9e9ea8]" />
+              <Camera className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
               <span className="flex-1 font-medium">{isChartAttached ? 'Retake chart view' : 'Capture chart view'}</span>
               {isChartAttached && <Check className="h-3.5 w-3.5 shrink-0 text-bull-bright" />}
             </button>

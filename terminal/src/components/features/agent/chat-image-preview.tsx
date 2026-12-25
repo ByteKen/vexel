@@ -81,7 +81,7 @@ export function ChatImagePreview({ image, onRetakeChart, onRemove }: ChatImagePr
               exit={{ scale: 0.96, opacity: 0 }}
               transition={{ duration: 0.14 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-h-[85vh] max-w-[85vw] overflow-hidden rounded-[8px] border border-line-focus bg-[#0b0b0b] shadow-2xl cursor-default"
+              className="relative max-h-[85vh] max-w-[85vw] overflow-hidden rounded-[8px] border border-line bg-surface-deep shadow-2xl cursor-default"
             >
               <div className="flex items-center justify-between border-b border-line px-3 py-1.5 font-num text-[10px] text-ink-secondary">
                 <span>{image.name}</span>

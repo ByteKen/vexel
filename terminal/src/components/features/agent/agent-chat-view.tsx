@@ -86,7 +86,7 @@ export function AgentChatView() {
   const latestAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null;
 
   return (
-    <LayoutGroup id="vexel-chat">
+    <LayoutGroup id="tavi-chat">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface">
         {isEmpty ? (
           <ChatEmptyHero
@@ -112,7 +112,7 @@ export function AgentChatView() {
                   <button
                     type="button"
                     onClick={feed.loadOlderMessages}
-                    className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-deep px-3 py-1 font-num text-[11px] text-[#9a9aa6] transition-colors hover:border-line-focus hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+                    className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-deep px-3 py-1 font-num text-[11px] text-ink-muted transition-colors hover:border-line-focus hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
                   >
                     <ArrowUp className="h-3 w-3" />
                     <span>Load earlier messages ({feed.hiddenCount})</span>
@@ -148,7 +148,7 @@ export function AgentChatView() {
                     exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.92 }}
                     transition={reducedMotion ? { duration: 0.1 } : FLOAT_SPRING}
                     onClick={() => feed.scrollToLatest(true)}
-                    className="absolute bottom-3 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/20 bg-[#121216]/95 px-3 py-1 font-num text-[11px] font-medium text-ink shadow-xl backdrop-blur-md hover:bg-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+                    className="absolute bottom-3 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/20 bg-elevated/95 px-3 py-1 font-num text-[11px] font-medium text-ink shadow-xl backdrop-blur-md hover:bg-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                     <span>Latest</span>

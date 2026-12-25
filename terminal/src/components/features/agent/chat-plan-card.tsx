@@ -22,11 +22,17 @@ export function ChatPlanReceipt({ record }: { record: ChatChartPlanRecord }) {
   if (status === 'pending') return null;
 
   const kept = status === 'kept';
+  const activeKept = kept && liveCount > 0;
+  const label = activeKept
+    ? `Kept ${liveCount} chart ${liveCount === 1 ? 'drawing' : 'drawings'}`
+    : kept
+      ? 'Replaced or removed chart drawings'
+      : 'Cleared chart drawings';
   return (
-    <div className="my-1 inline-flex max-w-full items-center gap-1.5 rounded-[7px] border border-white/[0.08] bg-[#141418] px-2.5 py-1.5 text-[11.5px] text-[#9e9ea8]">
-      {kept ? <Check className="h-3 w-3 shrink-0 text-bull-bright" /> : <X className="h-3 w-3 shrink-0 text-[#8a8a96]" />}
+    <div className="my-1 inline-flex max-w-full items-center gap-1.5 rounded-[7px] border border-white/[0.08] bg-elevated px-2.5 py-1.5 text-[11.5px] text-ink-secondary">
+      {activeKept ? <Check className="h-3 w-3 shrink-0 text-bull-bright" /> : <X className="h-3 w-3 shrink-0 text-ink-muted" />}
       <span className="truncate font-num">
-        {kept ? `Kept ${liveCount} chart ${liveCount === 1 ? 'drawing' : 'drawings'}` : 'Cleared chart drawings'} · {plan.title}
+        {label} · {plan.title}
       </span>
     </div>
   );
@@ -66,12 +72,12 @@ export function ChatPlanFloatingCard({ requestId, record, fallbackTimeframe, pag
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#9898a6]">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#b4b4c2]" />
+        <div className="flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-ink-muted">
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
           <span className="truncate">Chart Drawings Ready</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-num text-[10.5px] text-[#9898a6]">
+          <span className="inline-flex items-center gap-1.5 font-num text-[10.5px] text-ink-muted">
             <span
               className={cn(
                 'h-1.5 w-1.5 rounded-full',
@@ -89,11 +95,11 @@ export function ChatPlanFloatingCard({ requestId, record, fallbackTimeframe, pag
           <span className="font-num">{plan.symbol}{tf ? ` ${tf}` : ''}:</span> {plan.title}
         </p>
         {plan.summary && (
-          <p className="m-0 text-[12px] leading-[1.48] text-[#b4b4c2]">
+          <p className="m-0 text-[12px] leading-[1.48] text-ink-secondary">
             {plan.summary}
           </p>
         )}
-        <p className="m-0 text-[11.5px] leading-[1.45] text-[#8d8d9b]">
+        <p className="m-0 text-[11.5px] leading-[1.45] text-ink-muted">
           All drawings are editable on your chart. Keep to save them to {plan.symbol}, or Clear to remove them.
         </p>
       </div>
@@ -111,7 +117,7 @@ export function ChatPlanFloatingCard({ requestId, record, fallbackTimeframe, pag
         <button
           type="button"
           onClick={handleClear}
-          className="inline-flex h-[32px] items-center justify-center rounded-[7px] px-3 text-[12px] font-medium text-[#a4a4b2] transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+          className="inline-flex h-[32px] items-center justify-center rounded-[7px] px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
         >
           Clear
         </button>

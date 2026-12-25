@@ -59,8 +59,8 @@ export function ChatHistoryMenu({
         onClick={() => setOpen((v) => !v)}
         title="Switch or manage saved chats"
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-35 cursor-pointer',
-          open ? 'bg-white/[0.08] text-white' : 'text-[#8a8a96] hover:bg-white/[0.05] hover:text-white',
+          'inline-flex h-[26px] items-center gap-1.5 rounded-[6px] px-2 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus disabled:opacity-35 cursor-pointer',
+          open ? 'bg-hover text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
         )}
       >
         <History className="h-3.5 w-3.5" />
@@ -75,17 +75,17 @@ export function ChatHistoryMenu({
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: placement === 'up' ? 4 : -4, scale: 0.98 }}
             transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              'absolute z-50 w-[290px] overflow-hidden rounded-[11px] border border-white/[0.12] bg-[#0e0e13] shadow-[0_14px_36px_rgba(0,0,0,0.72)]',
+              'absolute z-50 w-[290px] overflow-hidden rounded-[10px] border border-line-focus/70 bg-elevated shadow-[0_14px_36px_rgba(0,0,0,0.52)]',
               align === 'right' ? 'right-0' : 'left-0',
               placement === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
             )}
           >
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2">
-              <span className="text-[11px] font-semibold text-[#e6e6ee]">Recent Chats</span>
+            <div className="flex items-center justify-between border-b border-line px-3 py-2">
+              <span className="text-[11px] font-semibold text-ink">Recent Chats</span>
               <button
                 type="button"
                 onClick={() => { setOpen(false); onNewChat(); }}
-                className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[10.5px] font-medium text-[#9ea0ae] hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[10.5px] font-medium text-ink-secondary hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer"
               >
                 <SquarePen className="h-3 w-3" />
                 <span>New</span>
@@ -110,12 +110,12 @@ export function ChatHistoryMenu({
                       className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
                     >
                       <span className="flex w-full items-center gap-1.5">
-                        <MessageSquare className={cn('h-3 w-3 shrink-0', isActive ? 'text-sky-300' : 'text-[#6c6e7c]')} />
-                        <span className={cn('truncate text-[11.5px]', isActive ? 'font-medium text-white' : 'text-[#d4d4de]')}>
+                        <MessageSquare className={cn('h-3 w-3 shrink-0', isActive ? 'text-sky-300' : 'text-ink-muted')} />
+                        <span className={cn('truncate text-[11.5px]', isActive ? 'font-medium text-accent-bright' : 'text-ink')}>
                           {t.title}
                         </span>
                       </span>
-                      <span className="flex items-center gap-1.5 pl-4.5 font-num text-[10px] text-[#7c7e8c]">
+                      <span className="flex items-center gap-1.5 pl-4.5 font-num text-[10px] text-ink-muted">
                         {t.symbol && <span>{t.symbol}{t.timeframe ? ` ${t.timeframe}` : ''}</span>}
                         {t.symbol && rel && <span>·</span>}
                         {rel && <span>{rel}</span>}
@@ -126,7 +126,7 @@ export function ChatHistoryMenu({
                       aria-label={`Delete chat ${t.title}`}
                       title="Delete chat"
                       onClick={(e) => { e.stopPropagation(); onDelete(t.id); }}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-[#6d6f7d] opacity-0 transition-opacity hover:bg-bear/15 hover:text-bear-bright group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-ink-muted opacity-0 transition-opacity hover:bg-bear/15 hover:text-bear-bright group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>

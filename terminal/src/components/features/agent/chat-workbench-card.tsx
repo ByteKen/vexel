@@ -32,8 +32,8 @@ const STEP_EASE = { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 function StepIcon({ status, reducedMotion }: { status: ChatActivityStep['status']; reducedMotion: boolean }) {
   if (status === 'running') return <Loader2 className={cn('h-3.5 w-3.5 shrink-0 text-sky-300', !reducedMotion && 'animate-spin')} />;
   if (status === 'error') return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-bear-bright" />;
-  if (status === 'skipped') return <MinusCircle className="h-3.5 w-3.5 shrink-0 text-[#666a78]" />;
-  if (status === 'pending') return <Circle className="h-3.5 w-3.5 shrink-0 text-[#686c7a]" />;
+  if (status === 'skipped') return <MinusCircle className="h-3.5 w-3.5 shrink-0 text-ink-muted" />;
+  if (status === 'pending') return <Circle className="h-3.5 w-3.5 shrink-0 text-ink-muted" />;
   return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6e8f80]" />;
 }
 
@@ -55,10 +55,10 @@ function findPrimaryActiveId(steps: ChatActivityStep[]): string | null {
 }
 
 function stepTextTone(status: ChatActivityStep['status'], isActive: boolean): string {
-  if (isActive) return 'text-[#f2f3f7]';
-  if (status === 'done') return 'text-[#7a7e8c]';
-  if (status === 'skipped') return 'text-[#727684] line-through';
-  if (status === 'pending') return 'text-[#969aa8]';
+  if (isActive) return 'text-ink';
+  if (status === 'done') return 'text-ink-muted';
+  if (status === 'skipped') return 'text-ink-muted line-through';
+  if (status === 'pending') return 'text-ink-muted';
   return 'text-bear-bright';
 }
 
@@ -109,8 +109,8 @@ export function ChatWorkbenchCard({
   const pillLayoutId = reducedMotion ? undefined : `wb-active-${message.id}`;
 
   return (
-    <div className="w-full overflow-hidden rounded-[12px] border border-white/[0.11] bg-[#0a0a0d] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-      <div className="relative flex h-[34px] items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0d0d11] px-3">
+    <div className="w-full overflow-hidden rounded-[12px] border border-white/[0.11] bg-surface-deep shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+      <div className="relative flex h-[34px] items-center justify-between gap-2 border-b border-white/[0.06] bg-elevated px-3">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${isCodeMode ? 'code' : headerLeaf}-${headerRoot}`}
@@ -120,13 +120,13 @@ export function ChatWorkbenchCard({
             transition={{ duration: 0.14 }}
             className="flex min-w-0 items-center gap-1.5 text-[11.5px]"
           >
-            <HeaderIcon className="h-3.5 w-3.5 shrink-0 text-[#8e92a0]" />
-            <span className="truncate text-[#8e92a0]">{headerRoot}</span>
-            <ChevronRight className="h-3 w-3 shrink-0 text-[#727684]" />
-            <span className="truncate font-medium text-[#f0f1f6]">{headerLeaf}</span>
+            <HeaderIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+            <span className="truncate text-ink-muted">{headerRoot}</span>
+            <ChevronRight className="h-3 w-3 shrink-0 text-ink-muted" />
+            <span className="truncate font-medium text-ink">{headerLeaf}</span>
           </motion.div>
         </AnimatePresence>
-        <span className="shrink-0 font-num text-[10.5px] text-[#8a8e9c]">{headerMeta}</span>
+        <span className="shrink-0 font-num text-[10.5px] text-ink-muted">{headerMeta}</span>
 
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden">
           {isCodeMode || steps.length === 0 ? (
@@ -163,7 +163,7 @@ export function ChatWorkbenchCard({
                 transition={STEP_EASE}
                 className="flex flex-col gap-1.5"
               >
-                <div className="relative flex items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-[12px] text-[#f2f3f7]">
+                <div className="relative flex items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-[12px] text-ink">
                   <motion.span
                     layoutId={pillLayoutId}
                     aria-hidden="true"
@@ -218,7 +218,7 @@ export function ChatWorkbenchCard({
                         <StepIcon status={step.status} reducedMotion={reducedMotion} />
                         <span className={cn('truncate', isActive && 'font-medium')}>{step.label}</span>
                       </span>
-                      {dur && <span className="relative z-10 shrink-0 font-num text-[10.5px] text-[#7e8290]">{dur}</span>}
+                      {dur && <span className="relative z-10 shrink-0 font-num text-[10.5px] text-ink-muted">{dur}</span>}
                     </motion.div>
                   );
                 })}
@@ -229,7 +229,7 @@ export function ChatWorkbenchCard({
         </div>
       )}
 
-      <div className="flex h-[34px] items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0e0e12] px-3 text-[11.5px]">
+      <div className="flex h-[34px] items-center justify-between gap-2 border-t border-white/[0.06] bg-elevated px-3 text-[11.5px]">
         <div className="flex min-w-0 items-center gap-2">
           <span className="chat-status-orb" aria-hidden="true" />
           <span className="chat-shimmer-text truncate font-medium">
@@ -238,8 +238,8 @@ export function ChatWorkbenchCard({
               : describeChatActivity(message)}
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-2 font-num text-[11px] text-[#9094a2]">
-          {isCodeMode && codePreview && <span className="text-[#7c808e]">{formatScriptLangBadge(codePreview.lang)}</span>}
+        <div className="flex shrink-0 items-center gap-2 font-num text-[11px] text-ink-muted">
+          {isCodeMode && codePreview && <span className="text-ink-muted">{formatScriptLangBadge(codePreview.lang)}</span>}
           <span>{elapsedLabel}</span>
         </div>
       </div>

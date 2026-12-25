@@ -164,6 +164,7 @@ export interface LiquidityPoolPoiDto {
   clusterRange: [number, number];
   touches: number;
   status: 'INTACT' | 'SWEPT' | 'SWEPT_AND_BROKEN';
+  firstTouchTime?: number;
   lastTouchTime: number;
 }
 
@@ -198,7 +199,7 @@ export interface MarketStatusSnapshotDto {
 }
 
 export interface MarketContextV2Snapshot {
-  schema: 'vexel.market_context.v2';
+  schema: 'tavi.market_context.v2';
   tsUtc: string;
   symbol: string;
   timeframe: string;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { useChatStore } from '@/stores/chat-state';
 import { AgentChatView } from './agent-chat-view';
@@ -7,11 +7,12 @@ import { AgentStructurePanel } from './agent-structure-panel';
 import { ChatHistoryMenu } from './chat-history-menu';
 
 const SUBTAB_EASE = { duration: 0.14, ease: [0.22, 1, 0.36, 1] as const };
-const PILL_SPRING = { type: 'spring' as const, stiffness: 520, damping: 38, mass: 0.6 };
+const LINE_SPRING = { type: 'spring' as const, stiffness: 520, damping: 38, mass: 0.6 };
 
 type AgentDockTab = 'chat' | 'structure';
 
 export function AgentDockView() {
+  const reducedMotion = useReducedMotion();
   const [tab, setTab] = useState<AgentDockTab>('chat');
   const threads = useChatStore((s) => s.threads);
   const activeThreadId = useChatStore((s) => s.activeThreadId);
@@ -22,8 +23,8 @@ export function AgentDockView() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-surface">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-2.5 py-2">
-        <div className="flex rounded-[4px] border border-line bg-surface-deep p-0.5 text-[10px]">
+      <div className="flex h-[38px] shrink-0 items-center justify-between gap-2 border-b border-line px-4">
+        <div role="tablist" aria-label="Agent workspace" className="flex h-full items-stretch gap-5">
           {([
             { id: 'chat', label: 'AI Chat' },
             { id: 'structure', label: 'Structure' },
@@ -33,20 +34,22 @@ export function AgentDockView() {
               <button
                 key={item.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  'relative rounded-[2px] px-2 py-0.5 font-medium transition-colors cursor-pointer',
-                  active ? 'font-semibold text-black' : 'text-ink-muted hover:text-ink',
+                  'relative flex items-center text-[12px] tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus cursor-pointer',
+                  active ? 'font-semibold text-accent-bright' : 'font-medium text-ink-muted hover:text-ink',
                 )}
               >
+                <span>{item.label}</span>
                 {active && (
                   <motion.span
-                    layoutId="agent-dock-subtab"
-                    transition={PILL_SPRING}
-                    className="absolute inset-0 rounded-[2px] bg-white"
+                    layoutId={reducedMotion ? undefined : 'agent-dock-subtab'}
+                    transition={reducedMotion ? { duration: 0 } : LINE_SPRING}
+                    className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-accent"
                   />
                 )}
-                <span className="relative z-10">{item.label}</span>
               </button>
             );
           })}
@@ -72,9 +75,9 @@ export function AgentDockView() {
           {tab === 'chat' ? (
             <motion.div
               key="chat"
-              initial={{ opacity: 0, y: 4 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
               transition={SUBTAB_EASE}
               className="flex min-h-0 flex-1 flex-col overflow-hidden"
             >
@@ -83,9 +86,9 @@ export function AgentDockView() {
           ) : (
             <motion.div
               key="structure"
-              initial={{ opacity: 0, y: 4 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
               transition={SUBTAB_EASE}
               className="flex min-h-0 flex-1 flex-col overflow-hidden"
             >

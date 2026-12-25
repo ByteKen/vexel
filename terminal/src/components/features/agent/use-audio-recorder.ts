@@ -161,7 +161,7 @@ export function useAudioRecorder(
     if (status !== 'idle') return;
     setError(null);
     if (!whisperModelClient.isNative()) {
-      setError('Local Moonshine voice dictation requires the Vexel desktop app.');
+      setError('Local Moonshine voice dictation requires the Tavi desktop app.');
       return;
     }
     // Unlock AudioContext synchronously while WebKit user activation is still active.

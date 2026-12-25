@@ -10,7 +10,7 @@ import type {
 } from './agent-context-v2.types';
 
 export function isMarketContextV2(ctx: AnyMarketContextSnapshot | null | undefined): ctx is MarketContextV2Snapshot {
-  return Boolean(ctx && ctx.schema === 'vexel.market_context.v2');
+  return Boolean(ctx && ctx.schema === 'tavi.market_context.v2');
 }
 
 /** Projects either a v1 or v2 context snapshot into the chart overlay structure shape. */

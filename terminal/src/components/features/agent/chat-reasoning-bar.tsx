@@ -25,13 +25,13 @@ export function ChatReasoningBar({ value, onChange }: ChatReasoningBarProps) {
   const activeHint = EFFORT_OPTIONS.find((o) => o.id === value)?.hint ?? 'Model default';
 
   return (
-    <div className="border-t border-white/[0.08] bg-[#101016] px-2.5 py-2">
+    <div className="border-t border-white/[0.08] bg-elevated px-2.5 py-2">
       <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
-        <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#8a8e9c]">
-          <Brain className="h-3 w-3 shrink-0 text-[#969aa8]" />
+        <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
+          <Brain className="h-3 w-3 shrink-0 text-ink-muted" />
           <span>Reasoning</span>
         </span>
-        <span className="text-[10.5px] text-[#828694]">{activeHint}</span>
+        <span className="text-[10.5px] text-ink-muted">{activeHint}</span>
       </div>
       <div
         role="radiogroup"
@@ -51,7 +51,7 @@ export function ChatReasoningBar({ value, onChange }: ChatReasoningBarProps) {
                 'rounded-[5px] py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer',
                 active
                   ? 'bg-white/[0.12] font-medium text-white ring-1 ring-inset ring-white/[0.14]'
-                  : 'text-[#9296a4] hover:bg-white/[0.04] hover:text-[#e6e8f0]',
+                  : 'text-ink-muted hover:bg-white/[0.04] hover:text-ink',
               )}
             >
               {opt.label}

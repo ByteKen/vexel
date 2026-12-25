@@ -43,25 +43,25 @@ export function ChatSlashMenu({
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: placement === 'up' ? 4 : -4, scale: 0.985 }}
           transition={{ duration: 0.13, ease: [0.16, 1, 0.3, 1] }}
           className={cn(
-            'absolute inset-x-0 z-40 overflow-hidden rounded-[12px] border border-white/[0.13] bg-[#0e0e13] shadow-[0_14px_38px_rgba(0,0,0,0.74)]',
+            'absolute inset-x-0 z-40 overflow-hidden rounded-[12px] border border-white/[0.13] bg-elevated shadow-[0_14px_38px_rgba(0,0,0,0.74)]',
             placement === 'up' ? 'bottom-full mb-2' : 'top-full mt-2',
           )}
         >
           <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-1.5">
-            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[#8a8c9a]">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-ink-muted">
               <Sparkles className="h-3 w-3 text-sky-300" />
               <span>Agent Skills</span>
-              {query && <span className="font-num lowercase text-[#c8cad6]">/{query}</span>}
+              {query && <span className="font-num lowercase text-ink-secondary">/{query}</span>}
             </span>
-            <span className="font-num text-[10px] text-[#747684]">
+            <span className="font-num text-[10px] text-ink-muted">
               {attachedIds.length}/{MAX_ATTACHED_SKILLS} attached
             </span>
           </div>
 
           <div className="max-h-[210px] overflow-y-auto p-1.5">
             {skills.length === 0 ? (
-              <div className="px-2.5 py-3 text-center text-[11.5px] text-[#848694]">
-                No matching skills for <span className="font-num text-[#d4d6e0]">/{query}</span>
+              <div className="px-2.5 py-3 text-center text-[11.5px] text-ink-muted">
+                No matching skills for <span className="font-num text-ink">/{query}</span>
               </div>
             ) : (
               skills.map((skill, idx) => {
@@ -87,7 +87,7 @@ export function ChatSlashMenu({
                         <span className="rounded-[4px] border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.2 font-num text-[10px] font-medium text-sky-200">
                           /{skill.slug}
                         </span>
-                        <span className="truncate text-[12px] font-medium text-[#f0f0f6]">
+                        <span className="truncate text-[12px] font-medium text-ink">
                           {skill.name}
                         </span>
                         {isAttached && (
@@ -95,7 +95,7 @@ export function ChatSlashMenu({
                         )}
                       </span>
                       {skill.description && (
-                        <span className="line-clamp-1 text-[11px] text-[#8b8d9b]">
+                        <span className="line-clamp-1 text-[11px] text-ink-muted">
                           {skill.description}
                         </span>
                       )}
@@ -106,7 +106,7 @@ export function ChatSlashMenu({
                       title={`Edit ${skill.name}`}
                       aria-label={`Edit ${skill.name}`}
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); onEditSkill(skill); }}
-                      className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-[#7a7c8a] opacity-0 transition-opacity hover:bg-white/[0.08] hover:text-white group-hover/sk:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                      className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-ink-muted opacity-0 transition-opacity hover:bg-white/[0.08] hover:text-white group-hover/sk:opacity-100 focus-visible:opacity-100 cursor-pointer"
                     >
                       <Pencil className="h-3 w-3" />
                     </button>
@@ -116,8 +116,8 @@ export function ChatSlashMenu({
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#0b0b0f] px-2.5 py-1.5">
-            <span className="text-[10px] text-[#747684]">
+          <div className="flex items-center justify-between border-t border-white/[0.07] bg-surface-deep px-2.5 py-1.5">
+            <span className="text-[10px] text-ink-muted">
               {atLimit ? 'Max 3 skills attached' : '↑↓ navigate · Enter attach · Esc close'}
             </span>
             <button

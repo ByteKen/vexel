@@ -27,7 +27,7 @@ type WorkerOutMsg =
   | { type: 'result'; id: number; text: string; final: boolean }
   | { type: 'error'; id?: number; message: string };
 
-const MODEL_VIRTUAL_PREFIX = '/__vexel_model__/';
+const MODEL_VIRTUAL_PREFIX = '/__tavi_model__/';
 const nativeFetch = globalThis.fetch.bind(globalThis);
 
 let asrPipeline: AsrPipeline | null = null;
@@ -56,7 +56,7 @@ function configureOfflineRuntime(baseUrl: string): void {
   env.allowLocalModels = true;
   env.useBrowserCache = false;
   // Keep localModelPath relative so Transformers.js v4 `_get_file_metadata` treats it as local
-  // (it skips `http://` paths), then rewrite via `env.fetch` to the local `vexel-model` protocol.
+  // (it skips `http://` paths), then rewrite via `env.fetch` to the local `tavi-model` protocol.
   env.localModelPath = MODEL_VIRTUAL_PREFIX;
   env.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     if (typeof input === 'string') {

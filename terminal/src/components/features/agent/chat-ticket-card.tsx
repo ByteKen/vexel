@@ -47,10 +47,10 @@ export function ChatTicketReceipt({ requestId, record }: { requestId: string; re
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-[7px] border border-white/[0.08] bg-[#141418] px-2.5 py-1.5 text-[11.5px] text-[#9e9ea8] transition-colors hover:border-white/15 hover:text-[#d4d4dc] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 cursor-pointer"
+        className="inline-flex max-w-full items-center gap-1.5 rounded-[7px] border border-white/[0.08] bg-elevated px-2.5 py-1.5 text-[11.5px] text-ink-secondary transition-colors hover:border-white/15 hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 cursor-pointer"
       >
         {expanded ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronRight className="h-3 w-3 shrink-0" />}
-        {isLoaded ? <Check className="h-3 w-3 shrink-0 text-bull-bright" /> : <X className="h-3 w-3 shrink-0 text-[#8a8a96]" />}
+        {isLoaded ? <Check className="h-3 w-3 shrink-0 text-bull-bright" /> : <X className="h-3 w-3 shrink-0 text-ink-muted" />}
         <span className="truncate font-num">
           {isLoaded ? 'Ticket loaded' : 'Suggestion dismissed'} · {proposal.side} {proposal.orderType} {proposal.symbol} @{' '}
           {formatPrice(proposal.entry, spec.precision)} (1:{proposal.riskReward.toFixed(2)})
@@ -58,11 +58,11 @@ export function ChatTicketReceipt({ requestId, record }: { requestId: string; re
       </button>
 
       {expanded && (
-        <div className="mt-1.5 rounded-[8px] border border-white/[0.08] bg-[#121216] p-2.5">
+        <div className="mt-1.5 rounded-[8px] border border-white/[0.08] bg-elevated p-2.5">
           <PriceGrid proposal={proposal} precision={spec.precision} />
-          {proposal.rationale && <p className="mt-2 text-[11.5px] leading-snug text-[#a5a5b2]">{proposal.rationale}</p>}
+          {proposal.rationale && <p className="mt-2 text-[11.5px] leading-snug text-ink-secondary">{proposal.rationale}</p>}
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="font-num text-[10.5px] text-[#8d8d9b]">
+            <span className="font-num text-[10.5px] text-ink-muted">
               {proposal.lots.toFixed(2)} lots · {stopPips.toFixed(1)} pips · -{formatMoney(estRiskUsd)}
             </span>
             <button
@@ -113,8 +113,8 @@ export function ChatTicketFloatingCard({ requestId, record, timeframe, pager }: 
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#9898a6]">
-          <Crosshair className="h-3.5 w-3.5 shrink-0 text-[#b4b4c2]" />
+        <div className="flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-ink-muted">
+          <Crosshair className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
           <span className="truncate">Agent Suggests a Ticket</span>
           {proposal.citedIds && proposal.citedIds.length > 0 && (
             <span
@@ -122,7 +122,7 @@ export function ChatTicketFloatingCard({ requestId, record, timeframe, pager }: 
                 'inline-flex items-center gap-0.5 rounded-[4px] border px-1.5 py-0.25 font-num text-[9.5px] tracking-normal',
                 proposal.groundingVerified
                   ? 'border-bull/40 bg-bull/12 text-bull-bright'
-                  : 'border-white/12 bg-white/[0.04] text-[#9898a6]',
+                  : 'border-white/12 bg-white/[0.04] text-ink-muted',
               )}
             >
               <ShieldCheck className="h-2.5 w-2.5" />
@@ -131,7 +131,7 @@ export function ChatTicketFloatingCard({ requestId, record, timeframe, pager }: 
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="font-num text-[11px] font-medium text-[#d2d2dc]">1:{proposal.riskReward.toFixed(2)}</span>
+          <span className="font-num text-[11px] font-medium text-ink">1:{proposal.riskReward.toFixed(2)}</span>
           {pager}
         </div>
       </div>
@@ -142,18 +142,18 @@ export function ChatTicketFloatingCard({ requestId, record, timeframe, pager }: 
           <span className={cn('font-num', isLong ? 'text-bull-bright' : 'text-bear-bright')}>
             {proposal.side} {proposal.orderType}
           </span>
-          <span className="font-num text-[#e6e6ee]">@ {formatPrice(proposal.entry, spec.precision)}</span>
+          <span className="font-num text-ink">@ {formatPrice(proposal.entry, spec.precision)}</span>
         </p>
 
         <PriceGrid proposal={proposal} precision={spec.precision} />
 
         {proposal.rationale && (
-          <p className="m-0 text-[12px] leading-[1.48] text-[#b4b4c2]">
+          <p className="m-0 text-[12px] leading-[1.48] text-ink-secondary">
             {proposal.rationale}
           </p>
         )}
 
-        <p className="m-0 font-num text-[11px] leading-[1.45] text-[#8d8d9b]">
+        <p className="m-0 font-num text-[11px] leading-[1.45] text-ink-muted">
           {proposal.lots.toFixed(2)} lots · {stopPips.toFixed(1)} pips (-{formatMoney(estRiskUsd)}) · Pre-fills your Order Ticket for manual confirm.
         </p>
       </div>
@@ -176,7 +176,7 @@ export function ChatTicketFloatingCard({ requestId, record, timeframe, pager }: 
             'inline-flex h-[32px] items-center justify-center gap-1.5 rounded-[7px] border px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer',
             isPreviewOn
               ? 'border-white/28 bg-white/[0.10] text-white'
-              : 'border-white/[0.10] bg-white/[0.03] text-[#b4b4c2] hover:border-white/20 hover:text-white',
+              : 'border-white/[0.10] bg-white/[0.03] text-ink-secondary hover:border-white/20 hover:text-white',
           )}
         >
           {isPreviewOn ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -186,7 +186,7 @@ export function ChatTicketFloatingCard({ requestId, record, timeframe, pager }: 
         <button
           type="button"
           onClick={handleDismiss}
-          className="inline-flex h-[32px] items-center justify-center rounded-[7px] px-3 text-[12px] font-medium text-[#a4a4b2] transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+          className="inline-flex h-[32px] items-center justify-center rounded-[7px] px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
         >
           Dismiss
         </button>
@@ -197,17 +197,17 @@ export function ChatTicketFloatingCard({ requestId, record, timeframe, pager }: 
 
 function PriceGrid({ proposal, precision }: { proposal: ChatTicketSuggestion['proposal']; precision: number }) {
   return (
-    <div className="grid grid-cols-3 gap-2 rounded-[7px] border border-white/[0.07] bg-[#0b0b0f] px-2.5 py-1.5 font-num">
+    <div className="grid grid-cols-3 gap-2 rounded-[7px] border border-white/[0.07] bg-surface-deep px-2.5 py-1.5 font-num">
       <div>
-        <div className="text-[9.5px] uppercase tracking-wider text-[#8d8d9b]">Entry</div>
+        <div className="text-[9.5px] uppercase tracking-wider text-ink-muted">Entry</div>
         <div className="mt-0.5 text-[12px] font-medium text-ink">{formatPrice(proposal.entry, precision)}</div>
       </div>
       <div>
-        <div className="text-[9.5px] uppercase tracking-wider text-[#8d8d9b]">Stop Loss</div>
+        <div className="text-[9.5px] uppercase tracking-wider text-ink-muted">Stop Loss</div>
         <div className="mt-0.5 text-[12px] font-medium text-bear-bright">{formatPrice(proposal.sl, precision)}</div>
       </div>
       <div>
-        <div className="text-[9.5px] uppercase tracking-wider text-[#8d8d9b]">Take Profit</div>
+        <div className="text-[9.5px] uppercase tracking-wider text-ink-muted">Take Profit</div>
         <div className="mt-0.5 text-[12px] font-medium text-bull-bright">{formatPrice(proposal.tp, precision)}</div>
       </div>
     </div>

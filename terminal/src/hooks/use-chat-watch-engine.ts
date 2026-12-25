@@ -97,7 +97,7 @@ export function useChatWatchEngine(): void {
             const prompt = buildWatchTriggerPrompt(consumed.watch, matchedBar);
             playAlertChime();
             void alertClient.testDesktop(
-              `Vexel · Watch Triggered`,
+              `Tavi · Watch Triggered`,
               `${headline} — ${consumed.watch.plan}`,
               true,
             ).catch(() => {});

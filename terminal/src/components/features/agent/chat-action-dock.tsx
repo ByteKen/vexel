@@ -99,12 +99,12 @@ export function ChatActionDock({
   const active = items[Math.min(index, Math.max(0, items.length - 1))] ?? null;
 
   const pager = items.length > 1 ? (
-    <div className="flex shrink-0 items-center gap-1 font-num text-[10.5px] text-[#9898a6]">
+    <div className="flex shrink-0 items-center gap-1 font-num text-[10.5px] text-ink-muted">
       <button
         type="button"
         onClick={() => setIndex((i) => (i - 1 + items.length) % items.length)}
         aria-label="Previous pending action"
-        className="flex h-5 w-5 items-center justify-center rounded-[5px] text-[#9898a6] transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+        className="flex h-5 w-5 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
       >
         <ChevronLeft className="h-3.5 w-3.5" />
       </button>
@@ -113,7 +113,7 @@ export function ChatActionDock({
         type="button"
         onClick={() => setIndex((i) => (i + 1) % items.length)}
         aria-label="Next pending action"
-        className="flex h-5 w-5 items-center justify-center rounded-[5px] text-[#9898a6] transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+        className="flex h-5 w-5 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
       >
         <ChevronRight className="h-3.5 w-3.5" />
       </button>
@@ -125,14 +125,14 @@ export function ChatActionDock({
       <AnimatePresence initial={false}>
         {active && (
           <motion.div
-            key="vexel-action-dock"
+            key="tavi-action-dock"
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.985 }}
             transition={reducedMotion ? { duration: 0.12 } : DOCK_SPRING}
             className="relative z-20 shrink-0 px-3 pt-1.5 pb-1"
           >
-            <div className="overflow-hidden rounded-[12px] border border-white/[0.12] bg-[#111116]/95 px-4 py-3.5 shadow-[0_14px_38px_rgba(0,0,0,0.68)] backdrop-blur-md">
+            <div className="overflow-hidden rounded-[12px] border border-white/[0.12] bg-elevated/95 px-4 py-3.5 shadow-[0_14px_38px_rgba(0,0,0,0.68)] backdrop-blur-md">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={active.key}

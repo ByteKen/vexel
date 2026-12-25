@@ -21,7 +21,7 @@ const FALLBACK_STATUS: WhisperModelStatus = {
   modelId: 'onnx-community/moonshine-base-ONNX',
   totalBytes: 66_910_622,
   installedBytes: 0,
-  baseUrl: 'http://vexel-model.localhost/',
+  baseUrl: 'http://tavi-model.localhost/',
 };
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -39,7 +39,7 @@ export const whisperModelClient = {
 
   async downloadModel(): Promise<WhisperModelStatus> {
     if (!isTauriRuntime()) {
-      throw new Error('Local Whisper Base model storage requires the Vexel desktop app.');
+      throw new Error('Local Whisper Base model storage requires the Tavi desktop app.');
     }
     return call<WhisperModelStatus>('download_local_whisper_model');
   },
@@ -59,6 +59,6 @@ export const whisperModelClient = {
   ): Promise<() => void> {
     if (!isTauriRuntime()) return () => {};
     const { listen } = await import('@tauri-apps/api/event');
-    return listen<WhisperDownloadProgress>('vexel://whisper-download', (e) => onProgress(e.payload));
+    return listen<WhisperDownloadProgress>('tavi://whisper-download', (e) => onProgress(e.payload));
   },
 };

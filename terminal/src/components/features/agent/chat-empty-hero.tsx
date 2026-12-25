@@ -1,6 +1,6 @@
 import { Activity, ArrowRight, Code2, Crosshair, Layers, MessageSquare } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { VexelMark } from '@/components/ui/vexel-mark';
+import { TaviMark } from '@/components/ui/tavi-mark';
 import { formatThreadRelativeTime } from '@/lib/chat/chat-threads-storage';
 import { CHAT_QUICK_PROMPTS } from '@/lib/chat/chat.types';
 import type { ReactNode } from 'react';
@@ -48,11 +48,11 @@ export function ChatEmptyHero({
           transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center text-center"
         >
-          <VexelMark className="h-7 w-7 opacity-95" />
+          <TaviMark className="h-7 w-7 opacity-95" />
           <h2 className="mt-3 m-0 text-[19px] font-semibold tracking-[-0.025em] text-white">
             What are we analyzing?
           </h2>
-          <span className="mt-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 font-num text-[11px] text-[#9a9aa6]">
+          <span className="mt-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 font-num text-[11px] text-ink-muted">
             {symbol} · {timeframe}
           </span>
         </motion.div>
@@ -75,9 +75,9 @@ export function ChatEmptyHero({
                   whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                   disabled={streaming}
                   onClick={() => onQuickPrompt(q.prompt(symbol, timeframe))}
-                  className="inline-flex items-center gap-2 rounded-[10px] border border-white/[0.09] bg-[#111116] px-3 py-2 text-left text-[12px] font-medium text-[#d0d0da] transition-colors hover:border-white/22 hover:bg-[#181820] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-45 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-[10px] border border-white/[0.09] bg-elevated px-3 py-2 text-left text-[12px] font-medium text-ink transition-colors hover:border-white/22 hover:bg-hover hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-45 cursor-pointer"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-[#8a8a96]" />
+                  <Icon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                   <span className="truncate">{q.label}</span>
                 </motion.button>
               );
@@ -93,20 +93,20 @@ export function ChatEmptyHero({
             className="relative z-10 mt-4 w-full max-w-[440px]"
           >
             <div className="mb-1 flex items-center justify-between px-0.5">
-              <span className="text-[10.5px] font-medium text-[#828492]">Your latest chat</span>
+              <span className="text-[10.5px] font-medium text-ink-muted">Your latest chat</span>
               {historyTrigger}
             </div>
             <button
               type="button"
               onClick={onResumeLatest}
-              className="group/rec flex w-full items-center gap-2.5 rounded-[10px] border border-white/[0.08] bg-[#0e0e13] px-3 py-2 text-left transition-colors hover:border-white/20 hover:bg-[#14141b] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+              className="group/rec flex w-full items-center gap-2.5 rounded-[10px] border border-white/[0.08] bg-elevated px-3 py-2 text-left transition-colors hover:border-white/20 hover:bg-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
             >
-              <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[#828492] group-hover/rec:text-sky-300" />
+              <MessageSquare className="h-3.5 w-3.5 shrink-0 text-ink-muted group-hover/rec:text-sky-300" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[12px] font-medium text-[#dcdce6] group-hover/rec:text-white">
+                <div className="truncate text-[12px] font-medium text-ink group-hover/rec:text-white">
                   {latestThread.title}
                 </div>
-                <div className="flex items-center gap-1.5 font-num text-[10px] text-[#7c7e8c]">
+                <div className="flex items-center gap-1.5 font-num text-[10px] text-ink-muted">
                   {latestThread.symbol && (
                     <span>
                       {latestThread.symbol}
@@ -117,13 +117,13 @@ export function ChatEmptyHero({
                   {latestRel && <span>{latestRel}</span>}
                 </div>
               </div>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6e707e] transition-transform group-hover/rec:translate-x-0.5 group-hover/rec:text-white" />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform group-hover/rec:translate-x-0.5 group-hover/rec:text-white" />
             </button>
           </motion.div>
         )}
       </div>
 
-      <p className="mt-auto pt-4 m-0 text-center text-[10.5px] text-[#838390]">
+      <p className="mt-auto pt-4 m-0 text-center text-[10.5px] text-ink-muted">
         AI can make mistakes · Strictly read-only, never executes live orders
       </p>
     </div>

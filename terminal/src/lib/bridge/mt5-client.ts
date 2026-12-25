@@ -225,20 +225,20 @@ export const mt5Client = {
     if (!isTauriRuntime()) return () => {};
     const { listen } = await import('@tauri-apps/api/event');
     const unsubs = await Promise.all([
-      listen<LiveTickEvent>('vexel://tick', (e) => handlers.onTick(e.payload)),
-      listen<LiveAccountEvent>('vexel://account', (e) => handlers.onAccount(e.payload)),
-      listen<RawBrokerPosition[]>('vexel://positions', (e) =>
+      listen<LiveTickEvent>('tavi://tick', (e) => handlers.onTick(e.payload)),
+      listen<LiveAccountEvent>('tavi://account', (e) => handlers.onAccount(e.payload)),
+      listen<RawBrokerPosition[]>('tavi://positions', (e) =>
         handlers.onPositions(e.payload.map(mapBrokerPosition).filter((p): p is Position => p !== null)),
       ),
-      listen<RawBrokerOrder[]>('vexel://orders', (e) =>
+      listen<RawBrokerOrder[]>('tavi://orders', (e) =>
         handlers.onOrders(e.payload.map(mapBrokerOrder).filter((o): o is PendingOrder => o !== null)),
       ),
-      listen<RawBrokerDeal[]>('vexel://deals', (e) =>
+      listen<RawBrokerDeal[]>('tavi://deals', (e) =>
         handlers.onDeals(e.payload.map(mapBrokerDeal).filter((d): d is TradeHistoryRecord => d !== null)),
       ),
-      listen<BrokerSymbolsCatalog>('vexel://symbols', (e) => handlers.onSymbols?.(e.payload)),
-      listen<LiveBridgeLogEvent>('vexel://bridge-log', (e) => handlers.onLog(e.payload)),
-      listen<{ connected: boolean }>('vexel://bridge-status', (e) =>
+      listen<BrokerSymbolsCatalog>('tavi://symbols', (e) => handlers.onSymbols?.(e.payload)),
+      listen<LiveBridgeLogEvent>('tavi://bridge-log', (e) => handlers.onLog(e.payload)),
+      listen<{ connected: boolean }>('tavi://bridge-status', (e) =>
         handlers.onStatus(Boolean(e.payload?.connected)),
       ),
     ]);

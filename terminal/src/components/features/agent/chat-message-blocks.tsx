@@ -19,12 +19,12 @@ export function FormattedTextBlock({ text, animateBlocks = false }: { text: stri
       {segments.map((seg, sIdx) => {
         if (seg.kind === 'table') {
           return (
-            <div key={`t-${sIdx}`} className={cn('my-2 overflow-x-auto rounded-[10px] border border-white/[0.1] bg-[#0a0a0e]', animCls)}>
+            <div key={`t-${sIdx}`} className={cn('my-2 overflow-x-auto rounded-[10px] border border-white/[0.1] bg-surface-deep', animCls)}>
               <table className="w-full min-w-[260px] border-collapse font-num text-[12px]">
                 <thead>
-                  <tr className="border-b border-white/[0.08] bg-[#121218]">
+                  <tr className="border-b border-white/[0.08] bg-elevated">
                     {seg.headers.map((h, ci) => (
-                      <th key={ci} className={cn('px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#9e9eaa]', ALIGN_CLS[seg.alignments[ci] ?? 'left'])}>
+                      <th key={ci} className={cn('px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-ink-secondary', ALIGN_CLS[seg.alignments[ci] ?? 'left'])}>
                         {renderInlineText(h, `th-${sIdx}-${ci}`)}
                       </th>
                     ))}
@@ -34,7 +34,7 @@ export function FormattedTextBlock({ text, animateBlocks = false }: { text: stri
                   {seg.rows.map((row, ri) => (
                     <tr key={ri} className={cn('transition-colors hover:bg-white/[0.03]', ri > 0 && 'border-t border-white/[0.05]', animCls)}>
                       {row.map((cell, ci) => (
-                        <td key={ci} className={cn('px-3 py-1.5 text-[#dedee6]', ALIGN_CLS[seg.alignments[ci] ?? 'left'])}>
+                        <td key={ci} className={cn('px-3 py-1.5 text-ink', ALIGN_CLS[seg.alignments[ci] ?? 'left'])}>
                           {renderInlineText(cell, `td-${sIdx}-${ri}-${ci}`)}
                         </td>
                       ))}
@@ -61,7 +61,7 @@ export function FormattedTextBlock({ text, animateBlocks = false }: { text: stri
               }
               if (/^#{1,6}\s+/.test(trimmed)) {
                 return (
-                  <div key={i} className={cn('pt-2.5 pb-0.5 text-[14.5px] font-semibold tracking-[-0.015em] text-white', animCls)}>
+                  <div key={i} className={cn('pt-2.5 pb-0.5 text-[14.5px] font-semibold tracking-[-0.015em] text-accent-bright', animCls)}>
                     {renderInlineText(trimmed.replace(/^#{1,6}\s+/, ''), `h-${sIdx}-${i}`)}
                   </div>
                 );
@@ -112,9 +112,9 @@ export function CodeBlockCard({
   };
 
   return (
-    <div className={cn('my-2 overflow-hidden rounded-[10px] border border-white/[0.1] bg-[#08080b]', animateBlocks && 'chat-reveal-block')}>
-      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#101015] px-3 py-1.5">
-        <span className="font-num text-[10.5px] uppercase tracking-[0.06em] text-[#8d8d98]">{lang}</span>
+    <div className={cn('my-2 overflow-hidden rounded-[10px] border border-white/[0.1] bg-surface-deep', animateBlocks && 'chat-reveal-block')}>
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-elevated px-3 py-1.5">
+        <span className="font-num text-[10.5px] uppercase tracking-[0.06em] text-ink-muted">{lang}</span>
         <button
           type="button"
           onClick={() => void handleCopy()}
@@ -124,7 +124,7 @@ export function CodeBlockCard({
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="m-0 max-h-[260px] overflow-auto p-3 font-num text-[12px] leading-[1.55] text-[#e0e0e5]">{code}</pre>
+      <pre className="m-0 max-h-[260px] overflow-auto p-3 font-num text-[12px] leading-[1.55] text-ink">{code}</pre>
     </div>
   );
 }
@@ -132,11 +132,11 @@ export function CodeBlockCard({
 function renderInlineText(line: string, keyPrefix: string) {
   return tokenizeInlineMarkdown(line).map((tok, idx) => {
     const key = `${keyPrefix}-${idx}`;
-    if (tok.kind === 'bold') return <strong key={key} className="font-semibold text-white">{tok.value}</strong>;
+    if (tok.kind === 'bold') return <strong key={key} className="font-semibold text-accent-bright">{tok.value}</strong>;
     if (tok.kind === 'italic') return <em key={key} className="italic text-ink">{tok.value}</em>;
     if (tok.kind === 'code') {
       return (
-        <code key={key} className="rounded-[4px] border border-white/10 bg-white/[0.06] px-1.5 py-0.25 font-num text-[12px] text-amber-200">
+        <code key={key} className="rounded-[4px] border border-line bg-elevated px-1.5 py-0.25 font-num text-[12px] text-[#e2c48c]">
           {tok.value}
         </code>
       );

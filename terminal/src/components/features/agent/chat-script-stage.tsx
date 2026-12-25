@@ -23,11 +23,11 @@ const TOKEN_RE = /(\/\/.*$|"[^"]*"|'[^']*'|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_]\w*\b)/;
 function highlightCodeLine(line: string, lineKey: string) {
   const trimmed = line.trimStart();
   if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
-    return <span className="text-[#6f7683]">{line}</span>;
+    return <span className="text-ink-muted">{line}</span>;
   }
   return line.split(TOKEN_RE).map((part, idx) => {
     if (!part) return null;
-    if (part.startsWith('//')) return <span key={`${lineKey}-${idx}`} className="text-[#6f7683]">{part}</span>;
+    if (part.startsWith('//')) return <span key={`${lineKey}-${idx}`} className="text-ink-muted">{part}</span>;
     if ((part.startsWith('"') && part.endsWith('"')) || (part.startsWith("'") && part.endsWith("'"))) {
       return <span key={`${lineKey}-${idx}`} className="text-amber-200">{part}</span>;
     }
@@ -169,10 +169,10 @@ export function ChatScriptStreamStage({
               key={lineNum}
               className={cn(
                 'flex items-center gap-2.5 rounded-[4px] px-1.5 py-0.5',
-                isLast ? 'bg-white/[0.055] text-[#f4f4f8]' : 'text-[#a8b0be]',
+                isLast ? 'bg-white/[0.055] text-ink' : 'text-ink-secondary',
               )}
             >
-              <span className={cn('w-[24px] shrink-0 select-none text-right text-[10px]', isLast ? 'text-[#d8e6f8]' : 'text-[#737885]')}>
+              <span className={cn('w-[24px] shrink-0 select-none text-right text-[10px]', isLast ? 'text-[#d8e6f8]' : 'text-ink-muted')}>
                 {lineNum}
               </span>
               <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-pre">

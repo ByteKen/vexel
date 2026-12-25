@@ -93,14 +93,14 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
         onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void handleImportFile(f); }}
       />
 
-      <div className="flex max-h-[84vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[14px] border border-white/[0.12] bg-[#0c0c10] shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
+      <div className="flex max-h-[84vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[12px] border border-line bg-surface shadow-[0_24px_64px_rgba(0,0,0,0.68)]">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-sky-300" />
             <div>
               <h3 className="m-0 text-[13.5px] font-semibold text-white">Agent Skills</h3>
-              <p className="m-0 text-[11px] text-[#8a8c9a]">
-                Opt-in workflows attached via <span className="font-num text-[#d4d6e0]">/</span> — never forced unless attached.
+              <p className="m-0 text-[11px] text-ink-muted">
+                Opt-in workflows attached via <span className="font-num text-ink">/</span> — never forced unless attached.
               </p>
             </div>
           </div>
@@ -108,7 +108,7 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-[7px] border border-white/[0.11] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#d4d6e0] hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[7px] border border-white/[0.11] bg-white/[0.03] px-2.5 text-[11px] font-medium text-ink hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
             >
               <FileUp className="h-3.5 w-3.5" />
               <span>Import .md</span>
@@ -117,7 +117,7 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
               type="button"
               onClick={onClose}
               aria-label="Close Agent Skills"
-              className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#8a8c9a] hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-[7px] text-ink-muted hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -125,7 +125,7 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[210px_1fr]">
-          <div className="flex flex-col border-b border-white/[0.07] bg-[#09090d] p-2.5 sm:border-b-0 sm:border-r">
+          <div className="flex flex-col border-b border-white/[0.07] bg-surface-deep p-2.5 sm:border-b-0 sm:border-r">
             <button
               type="button"
               onClick={() => loadIntoForm(null)}
@@ -149,14 +149,14 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
                     onClick={() => loadIntoForm(sk)}
                     className="min-w-0 flex-1 text-left focus-visible:outline-none cursor-pointer"
                   >
-                    <div className="truncate text-[11.5px] font-medium text-[#e8e8f0]">{sk.name}</div>
+                    <div className="truncate text-[11.5px] font-medium text-ink">{sk.name}</div>
                     <div className="truncate font-num text-[10px] text-sky-300/85">/{sk.slug}</div>
                   </button>
                   <button
                     type="button"
                     aria-label={`Delete ${sk.name}`}
                     onClick={() => { deleteSkill(sk.id); if (editingId === sk.id) loadIntoForm(null); }}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-[#6d6f7d] opacity-0 hover:bg-bear/15 hover:text-bear-bright group-hover/item:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-ink-muted opacity-0 hover:bg-bear/15 hover:text-bear-bright group-hover/item:opacity-100 focus-visible:opacity-100 cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -167,7 +167,7 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
             <button
               type="button"
               onClick={restoreStarterSkills}
-              className="mt-2 inline-flex items-center justify-center gap-1 rounded-[6px] py-1 text-[10.5px] text-[#7c7e8c] hover:bg-white/[0.04] hover:text-[#c8cad6] cursor-pointer"
+              className="mt-2 inline-flex items-center justify-center gap-1 rounded-[6px] py-1 text-[10.5px] text-ink-muted hover:bg-white/[0.04] hover:text-ink-secondary cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Restore starter templates</span>
@@ -177,46 +177,46 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
           <div className="flex flex-col gap-2.5 overflow-y-auto p-4">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-[#b4b6c4]">Skill Name</span>
+                <span className="text-[11px] font-medium text-ink-secondary">Skill Name</span>
                 <input
                   type="text" value={name} maxLength={48} placeholder="e.g. ICT Liquidity Sweep"
                   onChange={(e) => {
                     setName(e.target.value);
                     if (!slugTouched) setSlug(normalizeSkillSlug(e.target.value));
                   }}
-                  className="h-8 rounded-[7px] border border-white/[0.11] bg-[#08080c] px-2.5 text-[12px] text-white placeholder:text-[#666876] outline-none focus:border-white/30"
+                  className="h-8 rounded-[7px] border border-white/[0.11] bg-surface-deep px-2.5 text-[12px] text-white placeholder:text-ink-muted outline-none focus:border-white/30"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-[#b4b6c4]">Slash Command</span>
-                <div className="flex h-8 items-center rounded-[7px] border border-white/[0.11] bg-[#08080c] px-2.5 focus-within:border-white/30">
-                  <span className="font-num text-[12px] text-[#747684]">/</span>
+                <span className="text-[11px] font-medium text-ink-secondary">Slash Command</span>
+                <div className="flex h-8 items-center rounded-[7px] border border-white/[0.11] bg-surface-deep px-2.5 focus-within:border-white/30">
+                  <span className="font-num text-[12px] text-ink-muted">/</span>
                   <input
                     type="text" value={slug} maxLength={32} placeholder="ict-sweep"
                     onChange={(e) => { setSlugTouched(true); setSlug(e.target.value.replace(/^\/+/, '')); }}
-                    className="min-w-0 flex-1 bg-transparent pl-0.5 font-num text-[12px] text-sky-200 placeholder:text-[#666876] outline-none"
+                    className="min-w-0 flex-1 bg-transparent pl-0.5 font-num text-[12px] text-sky-200 placeholder:text-ink-muted outline-none"
                   />
                 </div>
               </label>
             </div>
 
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-[#b4b6c4]">Short Description</span>
+              <span className="text-[11px] font-medium text-ink-secondary">Short Description</span>
               <input
                 type="text" value={description} maxLength={140}
                 placeholder="One-line summary shown in the / command menu"
                 onChange={(e) => setDescription(e.target.value)}
-                className="h-8 rounded-[7px] border border-white/[0.11] bg-[#08080c] px-2.5 text-[12px] text-white placeholder:text-[#666876] outline-none focus:border-white/30"
+                className="h-8 rounded-[7px] border border-white/[0.11] bg-surface-deep px-2.5 text-[12px] text-white placeholder:text-ink-muted outline-none focus:border-white/30"
               />
             </label>
 
             <label className="flex flex-1 flex-col gap-1">
-              <span className="text-[11px] font-medium text-[#b4b6c4]">Instructions (Markdown)</span>
+              <span className="text-[11px] font-medium text-ink-secondary">Instructions (Markdown)</span>
               <textarea
                 rows={7} value={instructions} maxLength={4000}
                 placeholder="Write the methodology, checklist, or output format this skill should follow when attached…"
                 onChange={(e) => setInstructions(e.target.value)}
-                className="min-h-[140px] flex-1 resize-y rounded-[8px] border border-white/[0.11] bg-[#08080c] p-2.5 font-num text-[11.5px] leading-[1.5] text-[#e6e6ee] placeholder:text-[#666876] outline-none focus:border-white/30"
+                className="min-h-[140px] flex-1 resize-y rounded-[8px] border border-white/[0.11] bg-surface-deep p-2.5 font-num text-[11.5px] leading-[1.5] text-ink placeholder:text-ink-muted outline-none focus:border-white/30"
               />
             </label>
 
@@ -225,7 +225,7 @@ export function ChatSkillModal({ open, initialSkill, onClose }: ChatSkillModalPr
               <div className="flex items-center gap-2">
                 <button
                   type="button" disabled={!canSave} onClick={() => handleSave(false)}
-                  className="h-8 rounded-[7px] border border-white/[0.13] px-3 text-[11.5px] font-medium text-[#d8d8e2] hover:border-white/30 hover:text-white disabled:opacity-40 cursor-pointer"
+                  className="h-8 rounded-[7px] border border-white/[0.13] px-3 text-[11.5px] font-medium text-ink hover:border-white/30 hover:text-white disabled:opacity-40 cursor-pointer"
                 >
                   Save
                 </button>

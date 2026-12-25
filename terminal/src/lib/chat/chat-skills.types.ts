@@ -44,7 +44,7 @@ export const BUILTIN_AGENT_SKILLS: readonly AgentSkill[] = [
     name: 'Pine Script v5 Guard',
     description: 'Write clean, non-repainting Pine Script v5 with grouped inputs and alerts.',
     instructions: [
-      'When writing Pine Script v5 code for Vexel:',
+      'When writing Pine Script v5 code for Tavi:',
       '1. Always start with `//@version=5` and avoid repainting (`barmerge.lookahead_off` on `request.security`, confirmed bar closes for signals).',
       '2. Group tunable parameters cleanly with `input.*(..., group=...)` and sensible defaults for the active symbol/timeframe.',
       '3. Include clear visual plots/labels, explicit invalidation/SL/TP logic if requested, and `alertcondition` hooks.',

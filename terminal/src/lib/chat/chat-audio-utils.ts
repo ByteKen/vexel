@@ -118,7 +118,7 @@ export function formatMicPermissionError(err: unknown): string {
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
     const os = detectDesktopOs();
     if (os === 'macos') {
-      return 'Microphone access blocked. Allow microphone permission for Vexel in System Settings -> Privacy & Security -> Microphone and retry.';
+      return 'Microphone access blocked. Allow microphone permission for Tavi in System Settings -> Privacy & Security -> Microphone and retry.';
     }
     if (os === 'linux') {
       return 'Microphone access blocked. Allow microphone permission in your desktop audio settings (PipeWire / PulseAudio) and retry.';

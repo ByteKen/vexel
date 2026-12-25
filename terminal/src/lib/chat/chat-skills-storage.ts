@@ -1,7 +1,7 @@
 import { BUILTIN_AGENT_SKILLS, MAX_STORED_SKILLS } from './chat-skills.types';
 import type { AgentSkill, AgentSkillInput } from './chat-skills.types';
 
-const SKILLS_STORAGE_KEY = 'vexel.ai.agent.skills.v1';
+const SKILLS_STORAGE_KEY = 'tavi.ai.agent.skills.v1';
 
 export function normalizeSkillSlug(raw: string): string {
   const clean = raw

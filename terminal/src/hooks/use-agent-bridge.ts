@@ -2,11 +2,12 @@ import { useEffect } from 'react';
 import { buildRevealEntries } from '@/components/features/chart/primitives/drawing-reveal-utils';
 import { getMarketDataset } from '@/hooks/use-market-stream';
 import { agentClient } from '@/lib/bridge/agent-client';
-import { aiChartPlanToDrawings } from '@/lib/bridge/ai-chart-plan.types';
+import { aiChartPlanToDrawings, resolveReplacedAiDrawingIds } from '@/lib/bridge/ai-chart-plan.types';
 import { captureActiveChartPng } from '@/lib/bridge/chart-snapshot-utils';
 import { getBrokerOffsetSec } from '@/lib/market/chart-time-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
 import { useAgentStore } from '@/stores/agent-state';
+import { useChatStore } from '@/stores/chat-state';
 import { useDrawingStore } from '@/stores/drawing-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { SymbolCode, Timeframe } from '@/lib/market/market.types';
@@ -31,7 +32,7 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
     void agentClient
       .subscribeEvents({
         onGhost: (ghost) => {
-          useAgentStore.getState().setProposedGhost(ghost);
+          useAgentStore.getState().receiveGhostProposal(ghost);
           if (ghost) {
             const ws = useWorkspaceStore.getState();
             if (!ws.ghostSetupVisible) ws.toggleGhostSetup();
@@ -61,14 +62,14 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
             fallbackHigh,
             fallbackLow,
           });
-          const removePrevIds =
-            ag.activeChartPlan?.symbol.toUpperCase() === sym.toUpperCase()
-              ? ag.activePlanDrawingIds
-              : [];
+          const drawStore = useDrawingStore.getState();
+          const shouldReplace = plan.replaceExisting !== false;
+          const removePrevIds = resolveReplacedAiDrawingIds(drawStore.drawings, sym, shouldReplace);
           if (!ws.drawingsVisible) ws.toggleDrawingsVisible();
+          if (shouldReplace) useChatStore.getState().supersedePendingChartPlans(sym, plan.id);
           // Start procedural reveal BEFORE inserting drawings so frame 0 begins at 0% with zero flash.
           ag.setActiveChartPlan(plan, created.map((d) => d.id), buildRevealEntries(created));
-          useDrawingStore.getState().replaceDrawingsBatch(removePrevIds, created);
+          drawStore.replaceDrawingsBatch(removePrevIds, created);
           ws.appendBridgeLog('INFO', `AI Chart Plan drawn: ${plan.title} (${created.length} editable drawings)`);
         },
         onTrigger: (ev) => {

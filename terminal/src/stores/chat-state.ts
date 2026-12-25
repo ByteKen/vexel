@@ -5,6 +5,7 @@ import { buildOutgoingChatTurn, maybeRecordVerifiedModelOnDone } from '@/lib/cha
 import {
   applyChatStreamEvent, extractChatError, loadSavedCustomModels,
   MAX_STORED_MESSAGES, recordVerifiedCustomModel, removeSavedCustomModel,
+  supersedePendingChartPlansInMessages,
 } from '@/lib/chat/chat-stream-utils';
 import { clearLiveThought, updateLiveThoughtFromEvent } from '@/lib/chat/chat-thought-preview';
 import {
@@ -54,6 +55,7 @@ interface ChatStore {
   submitQuestionAnswer: (submission: ChatQuestionSubmission) => Promise<void>;
   updateTicketSuggestionStatus: (requestId: string, callId: string, status: 'loaded' | 'dismissed') => void;
   updateChartPlanStatus: (requestId: string, callId: string, status: 'kept' | 'cleared') => void;
+  supersedePendingChartPlans: (symbol: string, keepPlanId?: string) => void;
   updateScriptStatus: (requestId: string, blockIndex: number, status: 'loaded' | 'dismissed') => void;
   updateWatchSuggestionStatus: (requestId: string, callId: string, status: ChatWatchSuggestionStatus, meta?: { triggeredPrice?: number; triggeredBarTime?: number }) => void;
   stopStream: () => Promise<void>;
@@ -204,6 +206,7 @@ export const useChatStore = create<ChatStore>((set, get) => {
     },
     updateTicketSuggestionStatus: (requestId, callId, status) => set((s) => { const next = s.messages.map((m) => (m.id !== requestId || !m.ticketSuggestions ? m : { ...m, ticketSuggestions: m.ticketSuggestions.map((t) => (t.callId === callId ? { ...t, status } : t)) })); return { messages: next, threads: persistActive(s.threads, s.activeThreadId, next) }; }),
     updateChartPlanStatus: (requestId, callId, status) => set((s) => { const next = s.messages.map((m) => (m.id !== requestId || !m.chartPlans ? m : { ...m, chartPlans: m.chartPlans.map((p) => (p.callId === callId ? { ...p, status } : p)) })); return { messages: next, threads: persistActive(s.threads, s.activeThreadId, next) }; }),
+    supersedePendingChartPlans: (symbol, keepPlanId) => set((s) => { const next = supersedePendingChartPlansInMessages(s.messages, symbol, keepPlanId); return next === s.messages ? s : { messages: next, threads: persistActive(s.threads, s.activeThreadId, next) }; }),
     updateScriptStatus: (requestId, blockIndex, status) => set((s) => { const next = s.messages.map((m) => (m.id !== requestId ? m : { ...m, scriptStatuses: { ...(m.scriptStatuses ?? {}), [blockIndex]: status } })); return { messages: next, threads: persistActive(s.threads, s.activeThreadId, next) }; }),
     updateWatchSuggestionStatus: (requestId, callId, status, meta) => set((s) => {
       const next = patchWatchStatusInMessages(s.messages, requestId, callId, status, meta);

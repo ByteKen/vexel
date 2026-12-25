@@ -160,7 +160,7 @@ export function ChatComposer(p: ChatComposerProps) {
 
       <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
         {!isCentered && p.showNewChat && p.onNewChat && (
-          <button type="button" onClick={p.onNewChat} disabled={p.streaming} title="Start a new chat (current chat is saved)" className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-medium text-[#8a8a96] transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-35 cursor-pointer">
+          <button type="button" onClick={p.onNewChat} disabled={p.streaming} title="Start a new chat (current chat is saved)" className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-medium text-ink-muted transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-35 cursor-pointer">
             <SquarePen className="h-3.5 w-3.5" />
             <span>New chat</span>
           </button>
@@ -172,7 +172,7 @@ export function ChatComposer(p: ChatComposerProps) {
           onClick={() => { setDismissedDraft(null); setManualSlash((v) => !v); }}
           className={cn(
             'ml-auto inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-35 cursor-pointer',
-            slashOpen || attachedIds.length > 0 ? 'bg-sky-400/12 text-sky-200' : 'text-[#8a8a96] hover:bg-white/[0.05] hover:text-white',
+            slashOpen || attachedIds.length > 0 ? 'bg-sky-400/12 text-sky-200' : 'text-ink-muted hover:bg-white/[0.05] hover:text-white',
           )}
         >
           <span className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-current/25 font-num text-[10px] font-semibold leading-none">/</span>
@@ -181,11 +181,12 @@ export function ChatComposer(p: ChatComposerProps) {
       </div>
 
       <motion.div
-        layoutId={reducedMotion ? undefined : 'vexel-chat-composer'}
+        data-chat-composer-box=""
+        layoutId={reducedMotion ? undefined : 'tavi-chat-composer'}
         transition={reducedMotion ? { duration: 0 } : COMPOSER_SPRING}
         className={cn(
-          'relative rounded-[14px] border bg-[#0d0d11] p-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.42)] transition-colors',
-          dragOver ? 'border-white/55 bg-[#121218]' : 'border-white/[0.11] focus-within:border-white/28',
+          'relative rounded-[14px] border bg-elevated p-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.34)] transition-colors',
+          dragOver ? 'border-line-focus bg-hover' : 'border-line focus-within:border-line-focus',
         )}
       >
         <ChatSlashMenu
@@ -212,7 +213,7 @@ export function ChatComposer(p: ChatComposerProps) {
           ref={textareaRef} rows={1} value={p.draft} disabled={p.needsKey}
           onChange={(e) => { setDismissedDraft(null); p.onDraftChange(e.target.value); }} onKeyDown={handleKeyDown} onPaste={handlePaste}
           placeholder={placeholder}
-          className="min-h-[38px] max-h-[132px] w-full resize-none bg-transparent px-1 py-1 text-[13.5px] leading-[1.48] text-[#f2f2f5] placeholder:text-[#868694] outline-none disabled:opacity-50"
+          className="min-h-[38px] max-h-[132px] w-full resize-none bg-transparent px-1 py-1 text-[13.5px] leading-[1.48] text-ink placeholder:text-ink-muted outline-none disabled:opacity-50"
         />
 
         <ChatComposerToolbar

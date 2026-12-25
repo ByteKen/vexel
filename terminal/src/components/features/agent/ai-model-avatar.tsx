@@ -94,7 +94,7 @@ export function AiModelAvatar({
       aria-hidden="true"
       className={cn(
         'inline-flex shrink-0 items-center justify-center rounded-full border',
-        onLightBg ? 'border-black/15 bg-black/5' : 'border-white/12 bg-[#141414]',
+        onLightBg ? 'border-black/15 bg-black/5' : 'border-white/12 bg-elevated',
         PILL_SIZE[size],
         className,
       )}

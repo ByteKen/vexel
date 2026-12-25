@@ -11,7 +11,7 @@ import { getEffectiveChartBars, useReplayStore } from '@/stores/replay-state';
 import { useScriptStore } from '@/stores/script-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 
-/** Builds a compact, grounded snapshot of everything currently visible on the user's Vexel chart. */
+/** Builds a compact, grounded snapshot of everything currently visible on the user's Tavi chart. */
 export function buildActiveChartContextSummary(): string {
   const ws = useWorkspaceStore.getState();
   const ind = useIndicatorSettingsStore.getState();

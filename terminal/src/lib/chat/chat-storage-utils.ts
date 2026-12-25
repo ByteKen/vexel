@@ -1,7 +1,7 @@
 import type { AiProviderId, ChatMessage } from './chat.types';
 
-const HISTORY_STORAGE_KEY = 'vexel.ai.chat.history.v1';
-const CUSTOM_MODELS_STORAGE_KEY = 'vexel.ai.custom_models.v1';
+const HISTORY_STORAGE_KEY = 'tavi.ai.chat.history.v1';
+const CUSTOM_MODELS_STORAGE_KEY = 'tavi.ai.custom_models.v1';
 export const MAX_STORED_MESSAGES = 40;
 export const MAX_CONTEXT_TURNS = 16;
 export const MAX_CUSTOM_MODELS_PER_PROVIDER = 16;

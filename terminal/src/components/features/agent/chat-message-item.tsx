@@ -116,7 +116,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
         <div
           ref={bodyRef}
           onContextMenu={handleContextMenu}
-          className="max-w-[88%] rounded-[12px] border border-white/[0.08] bg-[#18181d] px-3.5 py-2.5 text-[13.5px] leading-[1.52] text-[#f2f2f5] shadow-sm select-text"
+          className="max-w-[88%] rounded-[12px] border border-white/[0.08] bg-elevated px-3.5 py-2.5 text-[13.5px] leading-[1.52] text-ink shadow-sm select-text"
         >
           {message.imagePreviewUrl && (
             <img
@@ -127,14 +127,14 @@ export const ChatMessageItem = memo(function ChatMessageItem({
           )}
           <div className="whitespace-pre-wrap break-words">{message.content}</div>
           {(message.hasChartPng || message.symbol || (message.attachedSkills?.length ?? 0) > 0) && (
-            <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5 font-num text-[10px] text-[#8d8d98]">
+            <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5 font-num text-[10px] text-ink-muted">
               {message.attachedSkills?.map((slug) => (
                 <span key={slug} className="rounded-[4px] border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.25 text-sky-200">
                   /{slug}
                 </span>
               ))}
               {message.hasChartPng && (
-                <span className="inline-flex items-center gap-1 rounded-[4px] border border-white/10 bg-black/40 px-1.5 py-0.25 text-[#c0c0ca]">
+                <span className="inline-flex items-center gap-1 rounded-[4px] border border-white/10 bg-black/40 px-1.5 py-0.25 text-ink-secondary">
                   {message.imageName && !message.imageName.endsWith('chart') ? <ImageIcon className="h-2.5 w-2.5" /> : <Camera className="h-2.5 w-2.5" />}
                   <span>{message.imageName ? 'IMG' : 'Chart'}</span>
                 </span>
@@ -151,9 +151,9 @@ export const ChatMessageItem = memo(function ChatMessageItem({
     <Wrapper {...wrapperMotion} className="group flex flex-col items-start gap-1">
       <div className="flex w-full items-center gap-2">
         <AiModelAvatar model={msgModel} provider={msgProvider} size="xs" />
-        <span className="truncate text-[11.5px] font-medium tracking-[-0.01em] text-[#9e9ea8]">{aiLabel}</span>
+        <span className="truncate text-[11.5px] font-medium tracking-[-0.01em] text-ink-secondary">{aiLabel}</span>
         {message.symbol && (
-          <span className="shrink-0 font-num text-[10.5px] text-[#838390]">
+          <span className="shrink-0 font-num text-[10.5px] text-ink-muted">
             {message.symbol} {message.timeframe}
           </span>
         )}
@@ -182,7 +182,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
       <div
         ref={bodyRef}
         onContextMenu={handleContextMenu}
-        className="w-full break-words pl-0.5 text-[13.5px] leading-[1.66] text-[#e8e8ee] select-text"
+        className="w-full break-words pl-0.5 text-[13.5px] leading-[1.66] text-ink select-text"
       >
         {blocks.map((b, idx) =>
           b.kind !== 'code' ? (
@@ -219,7 +219,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
           <button
             type="button"
             onClick={() => void handleCopyMessage()}
-            className={cn('inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer', copiedMsg ? 'text-bull-bright' : 'text-[#8a8a96] hover:bg-white/[0.06] hover:text-white')}
+            className={cn('inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer', copiedMsg ? 'text-bull-bright' : 'text-ink-muted hover:bg-white/[0.06] hover:text-white')}
           >
             {copiedMsg ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             <span>{copiedMsg ? 'Copied' : 'Copy'}</span>
@@ -228,7 +228,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
             <button
               type="button"
               onClick={handleQuote}
-              className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] text-[#8a8a96] transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] text-ink-muted transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 cursor-pointer"
             >
               <Quote className="h-3 w-3" />
               <span>Follow-up</span>

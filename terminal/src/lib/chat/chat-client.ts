@@ -53,7 +53,7 @@ export const chatClient = {
 
   async saveApiKey(provider: AiProviderId, apiKey: string): Promise<AiProviderKeyStatus> {
     if (!isTauriRuntime()) {
-      throw new Error('OS Keychain storage requires the Vexel desktop app.');
+      throw new Error('OS Keychain storage requires the Tavi desktop app.');
     }
     return call<AiProviderKeyStatus>('save_ai_api_key', { provider, apiKey });
   },
@@ -80,7 +80,7 @@ export const chatClient = {
 
   async sendMessage(request: SendChatPayload): Promise<void> {
     if (!isTauriRuntime()) {
-      throw new Error('AI Chat requires the Vexel desktop app so API keys stay in the OS Keychain.');
+      throw new Error('AI Chat requires the Tavi desktop app so API keys stay in the OS Keychain.');
     }
     await call('send_ai_chat_message', { request });
   },
@@ -107,6 +107,6 @@ export const chatClient = {
   async subscribeStream(onEvent: (ev: ChatStreamEvent) => void): Promise<() => void> {
     if (!isTauriRuntime()) return () => {};
     const { listen } = await import('@tauri-apps/api/event');
-    return listen<ChatStreamEvent>('vexel://chat-stream', (e) => onEvent(e.payload));
+    return listen<ChatStreamEvent>('tavi://chat-stream', (e) => onEvent(e.payload));
   },
 };

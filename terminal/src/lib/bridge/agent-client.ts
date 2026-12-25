@@ -236,10 +236,10 @@ export const agentClient = {
     if (!isTauriRuntime()) return () => {};
     const { listen } = await import('@tauri-apps/api/event');
     const unsubs = await Promise.all([
-      listen<GhostSetupProposal | null>('vexel://ghost-setup', (e) => handlers.onGhost(e.payload)),
-      listen<AiChartPlan | null>('vexel://ai-chart-plan', (e) => handlers.onChartPlan?.(e.payload)),
-      listen<AgentTriggerEvent>('vexel://agent-trigger', (e) => handlers.onTrigger(e.payload)),
-      listen<{ reqId: string; symbol?: string | null }>('vexel://snapshot-req', (e) => handlers.onSnapshotReq(e.payload)),
+      listen<GhostSetupProposal | null>('tavi://ghost-setup', (e) => handlers.onGhost(e.payload)),
+      listen<AiChartPlan | null>('tavi://ai-chart-plan', (e) => handlers.onChartPlan?.(e.payload)),
+      listen<AgentTriggerEvent>('tavi://agent-trigger', (e) => handlers.onTrigger(e.payload)),
+      listen<{ reqId: string; symbol?: string | null }>('tavi://snapshot-req', (e) => handlers.onSnapshotReq(e.payload)),
     ]);
     return () => {
       for (const fn of unsubs) fn();

@@ -69,7 +69,7 @@ export function ChatActivityTimeline({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={reducedMotion ? { duration: 0.08 } : COLLAPSE_EASE}
-            className="my-0.5 px-1 text-[11.5px] font-medium text-[#8d8d98]"
+            className="my-0.5 px-1 text-[11.5px] font-medium text-ink-muted"
           >
             {summary}
           </motion.div>
@@ -89,23 +89,23 @@ export function ChatActivityTimeline({
             onClick={() => setExpanded((v) => !v)}
             className={cn(
               'group/tl inline-flex max-w-full items-center gap-1.5 rounded-[6px] px-1 py-0.5 text-left text-[11.5px] transition-colors cursor-pointer',
-              'text-[#8d8d98] hover:bg-white/[0.04] hover:text-[#e4e4ec] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45',
+              'text-ink-muted hover:bg-white/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45',
             )}
           >
             <span className="truncate font-medium">{summary || 'Worked'}</span>
             <motion.span
               animate={{ rotate: expanded ? 90 : 0 }}
               transition={spring}
-              className="flex shrink-0 items-center text-[#7c7c88] group-hover/tl:text-[#c8c8d4]"
+              className="flex shrink-0 items-center text-ink-muted group-hover/tl:text-ink-secondary"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </motion.span>
             {hasErrors ? (
               <AlertCircle className="h-3 w-3 shrink-0 text-amber-300" />
             ) : (
-              <CheckCircle2 className="h-3 w-3 shrink-0 text-[#9a9aa6]" />
+              <CheckCircle2 className="h-3 w-3 shrink-0 text-ink-muted" />
             )}
-            <span className="shrink-0 font-num text-[11px] text-[#9e9eaa]">
+            <span className="shrink-0 font-num text-[11px] text-ink-secondary">
               {doneCount}/{steps.length} {steps.length === 1 ? 'step' : 'steps'}
             </span>
           </button>
@@ -120,7 +120,7 @@ export function ChatActivityTimeline({
                 transition={spring}
                 className="overflow-hidden pt-1.5"
               >
-                <div className="space-y-1.5 rounded-[12px] border border-white/[0.09] bg-[#0b0b0f] px-3 py-2.5">
+                <div className="space-y-1.5 rounded-[12px] border border-white/[0.09] bg-surface-deep px-3 py-2.5">
                   {steps.map((step) => {
                     const dur = formatStepDuration(step.durationMs);
                     return (
@@ -129,9 +129,9 @@ export function ChatActivityTimeline({
                         {step.status === 'error' ? (
                           <AlertCircle className="h-3.5 w-3.5 shrink-0 text-bear-bright" />
                         ) : step.status === 'skipped' ? (
-                          <MinusCircle className="h-3.5 w-3.5 shrink-0 text-[#6c707e]" />
+                          <MinusCircle className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                         ) : step.status === 'pending' ? (
-                          <Circle className="h-3.5 w-3.5 shrink-0 text-[#6e7280]" />
+                          <Circle className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                         ) : (
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6e8f80]" />
                         )}
@@ -141,16 +141,16 @@ export function ChatActivityTimeline({
                             step.status === 'error'
                               ? 'text-bear-bright'
                               : step.status === 'skipped'
-                                ? 'text-[#767a88] line-through'
+                                ? 'text-ink-muted line-through'
                                 : step.status === 'pending'
-                                  ? 'text-[#848896]'
-                                  : 'text-[#969aa8] hover:text-[#dce0ec]',
+                                  ? 'text-ink-muted'
+                                  : 'text-ink-muted hover:text-ink',
                           )}
                         >
                           {step.label}
                         </span>
                       </span>
-                      {dur && <span className="shrink-0 font-num text-[10.5px] text-[#828694]">{dur}</span>}
+                      {dur && <span className="shrink-0 font-num text-[10.5px] text-ink-muted">{dur}</span>}
                       </div>
                     );
                   })}

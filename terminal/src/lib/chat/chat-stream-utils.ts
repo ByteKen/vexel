@@ -19,6 +19,31 @@ function skipPendingQuestions(questions: ChatQuestionRecord[] | undefined): Chat
   return questions.map((q) => (q.status === 'pending' ? { ...q, status: 'skipped' } : q));
 }
 
+/** Marks earlier pending AI chart-plan cards for `symbol` as cleared when a replacement plan arrives. */
+export function supersedePendingChartPlansInMessages(
+  messages: readonly ChatMessage[],
+  symbol: string,
+  keepPlanId?: string,
+): ChatMessage[] {
+  const sym = symbol.trim().toUpperCase();
+  let changed = false;
+  const next = messages.map((m) => {
+    if (!m.chartPlans?.some((p) => p.status === 'pending' && p.plan.id !== keepPlanId && p.plan.symbol.toUpperCase() === sym)) {
+      return m;
+    }
+    changed = true;
+    return {
+      ...m,
+      chartPlans: m.chartPlans.map((p) =>
+        p.status === 'pending' && p.plan.id !== keepPlanId && p.plan.symbol.toUpperCase() === sym
+          ? { ...p, status: 'cleared' as const }
+          : p,
+      ),
+    };
+  });
+  return changed ? next : (messages as ChatMessage[]);
+}
+
 export function applyChatStreamEvent(
   messages: readonly ChatMessage[],
   ev: ChatStreamEvent,
@@ -146,8 +171,12 @@ export function applyChatStreamEvent(
     };
   }
   if (ev.kind === 'chart_plan' && ev.callId && ev.plan) {
+    const base =
+      ev.plan.replaceExisting !== false
+        ? supersedePendingChartPlansInMessages(messages, ev.plan.symbol, ev.plan.id)
+        : messages;
     return {
-      messages: messages.map((m) => {
+      messages: base.map((m) => {
         if (m.id !== ev.requestId) return m;
         const prev = m.chartPlans ?? [];
         if (prev.some((p) => p.callId === ev.callId || p.plan.id === ev.plan!.id)) return m;

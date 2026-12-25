@@ -76,7 +76,7 @@ export function ChatContextMenu({ menu, onClose, onQuoteReply }: ChatContextMenu
       transition={MENU_SPRING}
       onContextMenu={(e) => e.preventDefault()}
       style={{ left, top }}
-      className="fixed z-[80] min-w-[180px] overflow-hidden rounded-[8px] border border-white/15 bg-[#101013]/96 p-1 text-[12px] text-ink shadow-[0_18px_44px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+      className="fixed z-[80] min-w-[180px] overflow-hidden rounded-[8px] border border-white/15 bg-elevated/96 p-1 text-[12px] text-ink shadow-[0_18px_44px_rgba(0,0,0,0.75)] backdrop-blur-xl"
     >
       {menu.selection && (
         <button

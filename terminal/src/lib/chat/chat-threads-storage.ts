@@ -1,7 +1,7 @@
 import { loadStoredChatMessages, MAX_STORED_MESSAGES } from './chat-storage-utils';
 import type { ChatMessage } from './chat.types';
 
-const THREADS_STORAGE_KEY = 'vexel.ai.chat.threads.v1';
+const THREADS_STORAGE_KEY = 'tavi.ai.chat.threads.v1';
 export const MAX_STORED_THREADS = 25;
 
 export interface ChatThread {

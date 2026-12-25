@@ -91,7 +91,7 @@ export function ChatComposerToolbar({
                 onClick={onStartVoice}
                 aria-label="Record audio (local Moonshine Base)"
                 title="Record audio (live local Moonshine Base · English · offline)"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-[#9b9ba8] transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-35 cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-ink-secondary transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/45 disabled:opacity-35 cursor-pointer"
               >
                 <Mic className="h-4 w-4" />
               </button>
@@ -113,7 +113,7 @@ export function ChatComposerToolbar({
                   initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.85, opacity: 0 }}
                   whileTap={reducedMotion ? undefined : { scale: 0.9 }} transition={CTA_SPRING}
                   disabled={!canSend} onClick={onSend} aria-label="Send message" title="Send message (Enter)"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-white text-black transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60 disabled:bg-white/10 disabled:text-[#787884] cursor-pointer"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-white text-black transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60 disabled:bg-white/10 disabled:text-ink-muted cursor-pointer"
                 >
                   <ArrowUp className="h-4 w-4 stroke-[2.25]" />
                 </motion.button>

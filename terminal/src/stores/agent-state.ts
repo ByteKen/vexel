@@ -30,6 +30,8 @@ interface AgentStore {
   context: AnyMarketContextSnapshot | null;
   telemetry: AgentServerTelemetry;
   proposedGhost: GhostSetupProposal | null;
+  ghostModalOpen: boolean;
+  lastModalGhostId: string | null;
   activeChartPlan: AiChartPlan | null;
   activePlanDrawingIds: string[];
   planReveal: DrawingRevealState | null;
@@ -41,6 +43,9 @@ interface AgentStore {
   setTelemetry: (t: AgentServerTelemetry) => void;
   setConfig: (config: AgentStreamConfig) => void;
   setProposedGhost: (ghost: GhostSetupProposal | null) => void;
+  receiveGhostProposal: (ghost: GhostSetupProposal | null) => void;
+  openGhostModal: () => void;
+  closeGhostModal: () => void;
   setActiveChartPlan: (
     plan: AiChartPlan | null,
     drawingIds?: string[],
@@ -70,6 +75,8 @@ export const useAgentStore = create<AgentStore>((set) => ({
     recentTriggers: [],
   },
   proposedGhost: null,
+  ghostModalOpen: false,
+  lastModalGhostId: null,
   activeChartPlan: null,
   activePlanDrawingIds: [],
   planReveal: null,
@@ -79,13 +86,32 @@ export const useAgentStore = create<AgentStore>((set) => ({
 
   setContext: (context) => set({ context }),
   setTelemetry: (telemetry) =>
-    set((s) => ({
-      telemetry,
-      proposedGhost: telemetry.activeGhost ?? s.proposedGhost,
-      triggers: telemetry.recentTriggers.length > 0 ? telemetry.recentTriggers : s.triggers,
-    })),
+    set((s) => {
+      const incoming = telemetry.activeGhost;
+      const shouldPopup = Boolean(incoming && incoming.source !== 'ai-chat' && incoming.id !== s.lastModalGhostId);
+      return {
+        telemetry,
+        proposedGhost: incoming ?? s.proposedGhost,
+        ghostModalOpen: shouldPopup ? true : s.ghostModalOpen,
+        lastModalGhostId: shouldPopup && incoming ? incoming.id : s.lastModalGhostId,
+        triggers: telemetry.recentTriggers.length > 0 ? telemetry.recentTriggers : s.triggers,
+      };
+    }),
   setConfig: (config) => set((s) => ({ telemetry: { ...s.telemetry, config } })),
-  setProposedGhost: (proposedGhost) => set({ proposedGhost }),
+  setProposedGhost: (proposedGhost) =>
+    set((s) => ({ proposedGhost, ghostModalOpen: proposedGhost ? s.ghostModalOpen : false })),
+  receiveGhostProposal: (ghost) =>
+    set((s) => {
+      if (!ghost) return { proposedGhost: null, ghostModalOpen: false };
+      const shouldPopup = ghost.source !== 'ai-chat' && ghost.id !== s.lastModalGhostId;
+      return {
+        proposedGhost: ghost,
+        ghostModalOpen: shouldPopup ? true : s.ghostModalOpen,
+        lastModalGhostId: shouldPopup ? ghost.id : s.lastModalGhostId,
+      };
+    }),
+  openGhostModal: () => set((s) => (s.proposedGhost ? { ghostModalOpen: true } : s)),
+  closeGhostModal: () => set({ ghostModalOpen: false }),
   setActiveChartPlan: (activeChartPlan, drawingIds, revealEntries) =>
     set((s) => {
       if (!activeChartPlan) {

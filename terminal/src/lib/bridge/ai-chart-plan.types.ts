@@ -11,6 +11,7 @@ export interface AiPriceLevel {
   price: number;
   label: string;
   kind: 'support' | 'resistance' | 'liquidity' | 'trigger';
+  startTime?: number | null;
   timeframe?: string | null;
 }
 
@@ -89,6 +90,7 @@ export interface AiChartPlan {
   paths: AiScenarioPath[];
   drawings?: AiExtraDrawing[];
   tradeBox?: AiTradeBox | null;
+  replaceExisting?: boolean;
   createdAtUtc: string;
 }
 
@@ -100,4 +102,4 @@ export interface PlanConvertOptions {
   nowMs?: number;
 }
 
-export { aiChartPlanToDrawings } from './ai-chart-plan-convert';
+export { aiChartPlanToDrawings, getSymbolAiDrawingIds, resolveReplacedAiDrawingIds } from './ai-chart-plan-convert';

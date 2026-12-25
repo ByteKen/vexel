@@ -11,25 +11,9 @@ import type {
   PlanConvertOptions,
 } from './ai-chart-plan.types';
 
-const LEVEL_COLORS: Record<AiPriceLevel['kind'], string> = {
-  support: '#089981',
-  resistance: '#f23645',
-  liquidity: '#e5b84b',
-  trigger: '#ffffff',
-};
-
-const ZONE_COLORS: Record<AiPriceZone['kind'], string> = {
-  demand: '#089981',
-  supply: '#f23645',
-  fvg: '#e5b84b',
-  poi: '#9a9a9a',
-};
-
-const PATH_COLORS: Record<AiScenarioPath['tone'], string> = {
-  bull: '#089981',
-  bear: '#f23645',
-  neutral: '#ffffff',
-};
+const LEVEL_COLORS: Record<AiPriceLevel['kind'], string> = { support: '#089981', resistance: '#f23645', liquidity: '#e5b84b', trigger: '#ffffff' };
+const ZONE_COLORS: Record<AiPriceZone['kind'], string> = { demand: '#089981', supply: '#f23645', fvg: '#e5b84b', poi: '#9a9a9a' };
+const PATH_COLORS: Record<AiScenarioPath['tone'], string> = { bull: '#089981', bear: '#f23645', neutral: '#ffffff' };
 
 function computePlanPriceSpan(plan: AiChartPlan, opts: PlanConvertOptions): { low: number; high: number } {
   let lo = Infinity;
@@ -140,7 +124,7 @@ function mapExtraDrawing(
 }
 
 /**
- * Converts an AI Chart Plan into native, immediately editable Vexel drawings ordered bottom-to-top
+ * Converts an AI Chart Plan into native, immediately editable Tavi drawings ordered bottom-to-top
  * so background bands never steal clicks from zones, lines, paths, or the interactive R:R trade box.
  */
 export function aiChartPlanToDrawings(
@@ -200,8 +184,10 @@ export function aiChartPlanToDrawings(
     const closeNeighbor = placedLevels.find((p) => Math.abs(p.price - lv.price) / priceSpan < 0.032);
     const slot = closeNeighbor ? (closeNeighbor.slot + 1) % 3 : 0;
     placedLevels.push({ price: lv.price, slot });
+    const levelTime = typeof lv.startTime === 'number' && Number.isFinite(lv.startTime) && lv.startTime > 0
+      ? lv.startTime : rayStart + slot * stepSec * 14;
     out.push(makeBase(nextId('lv'), symbol, timeframe, 'horizontal-ray',
-      { time: rayStart + slot * stepSec * 14, price: lv.price }, LEVEL_COLORS[lv.kind] ?? '#ffffff', lv.label, nowMs + seq,
+      { time: levelTime, price: lv.price }, LEVEL_COLORS[lv.kind] ?? '#ffffff', lv.label, nowMs + seq,
       { lineWidth: 1.15, lineStyle: lv.kind === 'liquidity' ? 'dashed' : 'solid', extendRight: true },
     ));
   }
@@ -230,7 +216,21 @@ export function aiChartPlanToDrawings(
 
 /** Returns IDs of all unlocked AI-placed drawings (`ai-*`) belonging to the given symbol. */
 export function getSymbolAiDrawingIds(drawings: readonly DrawingItem[], symbol: SymbolCode): string[] {
+  const sym = symbol.toUpperCase();
   return drawings
-    .filter((d) => d.symbol === symbol && !d.locked && d.id.startsWith('ai-'))
+    .filter((d) => d.symbol.toUpperCase() === sym && !d.locked && d.id.startsWith('ai-'))
     .map((d) => d.id);
+}
+
+/**
+ * Computes drawing IDs to clear atomically before applying a new AI chart plan.
+ * Defaults to clearing all unlocked AI drawings (`ai-*`) on the target symbol while
+ * preserving manual drawings, locked AI drawings, and other symbols.
+ */
+export function resolveReplacedAiDrawingIds(
+  drawings: readonly DrawingItem[],
+  symbol: SymbolCode,
+  replaceExisting = true,
+): string[] {
+  return replaceExisting ? getSymbolAiDrawingIds(drawings, symbol) : [];
 }
