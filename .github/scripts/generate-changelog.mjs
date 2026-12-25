@@ -78,7 +78,7 @@ function classifyEmoji(type, summary) {
 function inferArea(summary) {
   const s = summary.toLowerCase();
   if (/\b(macos|linux|wine|appimage|dmg)\b/.test(s)) return 'Platform';
-  if (/\b(mt5|vexelbridge|bridge|pipe|ea)\b/.test(s)) return 'Bridge';
+  if (/\b(mt5|tavibridge|bridge|pipe|ea)\b/.test(s)) return 'Bridge';
   if (/\b(journal|snapshot)\b/.test(s)) return 'Journal';
   if (/\b(alert|notification|toast)\b/.test(s)) return 'Alerts';
   if (/\b(calendar|news|forexfactory)\b/.test(s)) return 'Calendar';
@@ -96,7 +96,7 @@ function linkIssueRefs(text, repo) {
   return text.replace(/(^|[\s(])#(\d+)\b/g, `$1[#$2](https://github.com/${repo}/issues/$2)`);
 }
 
-export function formatCommitBullet(subject, repo = 'ByteKen/vexel') {
+export function formatCommitBullet(subject, repo = 'ByteKen/tavi') {
   const clean = String(subject ?? '').trim().replace(/\s+/g, ' ');
   if (!clean || NOISE_RE.test(clean)) return null;
 
@@ -155,7 +155,7 @@ export function extractCuratedSection(changelogMd, tag) {
 export function buildReleaseChangelog({
   tag,
   subjects = [],
-  repo = 'ByteKen/vexel',
+  repo = 'ByteKen/tavi',
   curatedMarkdown = null,
   mode = 'release',
   maxItems = 30,
@@ -209,7 +209,7 @@ function readGitSubjects(tag, explicitPrevTag) {
 }
 
 function parseCliArgs(argv) {
-  const opts = { tag: '', prevTag: '', repo: 'ByteKen/vexel', mode: 'release', out: '' };
+  const opts = { tag: '', prevTag: '', repo: 'ByteKen/tavi', mode: 'release', out: '' };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const next = argv[i + 1] ?? '';

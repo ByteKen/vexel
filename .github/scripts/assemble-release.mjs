@@ -8,9 +8,9 @@ function parseArgs(argv) {
     outDir: 'release-assets',
     version: '',
     tag: '',
-    repo: 'ByteKen/vexel',
+    repo: 'ByteKen/tavi',
     notesFile: '',
-    bridgeEa: 'bridge/VexelBridge.ex5',
+    bridgeEa: 'bridge/TaviBridge.ex5',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const k = argv[i];

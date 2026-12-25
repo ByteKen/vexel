@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
-use vexel_lib::use_cases::replay_eval::run_ab_replay;
-use vexel_lib::use_cases::replay_scenarios::{build_50_replay_scenarios, ReplaySnapshot};
+use tavi_lib::use_cases::replay_eval::run_ab_replay;
+use tavi_lib::use_cases::replay_scenarios::{build_50_replay_scenarios, ReplaySnapshot};
 
 fn load_scenarios_from_dir(dir: &Path) -> Vec<ReplaySnapshot> {
     let mut loaded = Vec::new();
@@ -45,7 +45,7 @@ fn main() {
         return;
     }
 
-    println!("Vexel Context Engine A/B Replay ({} scenarios)", scenarios.len());
+    println!("Tavi Context Engine A/B Replay ({} scenarios)", scenarios.len());
     println!("-----------------------------------------------------------------------");
     println!("{:<32} | {:>14} | {:>14}", "Metric", "v1", "v2");
     println!("-----------------------------------------------------------------------");

@@ -1,24 +1,24 @@
 //+------------------------------------------------------------------+
-//|                                                  VexelBridge.mq5 |
-//|                     Vexel — Low-Latency MT5 Bridge EA            |
+//|                                                  TaviBridge.mq5 |
+//|                     Tavi — Low-Latency MT5 Bridge EA            |
 //|         Copyright 2026 ByteKen — SPDX-License-Identifier: Apache-2.0
-//|         Protocol: vexel.bridge.v1 (newline-delimited JSON)       |
+//|         Protocol: tavi.bridge.v1 (newline-delimited JSON)       |
 //|         Zero external #include dependencies (native OrderSend)   |
 //+------------------------------------------------------------------+
 #property strict
 #property copyright "Copyright 2026 ByteKen (Apache-2.0)"
-#property link      "https://github.com/ByteKen/vexel"
-#property version   "1.48"
-#property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for Vexel over Named Pipe or Local TCP."
+#property link      "https://github.com/ByteKen/tavi"
+#property version   "1.49"
+#property description "Streams raw MT5 symbols, ticks, pending orders, closed deals, and executes orders for Tavi over Named Pipe or Local TCP."
 
-enum ENUM_VEXEL_TRANSPORT {
+enum ENUM_TAVI_TRANSPORT {
    TRANSPORT_AUTO       = 0, // Auto (Named Pipe first, fallback to Local TCP 127.0.0.1:7410)
-   TRANSPORT_NAMED_PIPE = 1, // Windows Named Pipe only (\\.\pipe\vexel-mt5-bridge)
+   TRANSPORT_NAMED_PIPE = 1, // Windows Named Pipe only (\\.\pipe\tavi-mt5-bridge)
    TRANSPORT_LOCAL_TCP  = 2  // Local TCP Socket only (127.0.0.1:7410)
 };
 
-input ENUM_VEXEL_TRANSPORT InpTransport   = TRANSPORT_AUTO;
-input string               InpPipeName    = "\\\\.\\pipe\\vexel-mt5-bridge";
+input ENUM_TAVI_TRANSPORT InpTransport   = TRANSPORT_AUTO;
+input string               InpPipeName    = "\\\\.\\pipe\\tavi-mt5-bridge";
 input string               InpTcpHost     = "127.0.0.1";
 input int                  InpTcpPort     = 7410;
 input ulong                InpMagicNumber = 741001;
@@ -48,29 +48,29 @@ input ulong                InpDeviationPt = 20;
    int  WSAGetLastError();
 #import
 
-#define VEXEL_GENERIC_READ   0x80000000
-#define VEXEL_GENERIC_WRITE  0x40000000
-#define VEXEL_OPEN_EXISTING  3
-#define VEXEL_BAD_HANDLE     (-1)
-#define VEXEL_AF_INET        2
-#define VEXEL_SOCK_STREAM    1
-#define VEXEL_IPPROTO_TCP    6
-#define VEXEL_TCP_NODELAY    1
-#define VEXEL_FIONBIO        0x8004667E
-#define VEXEL_WSAEWOULDBLOCK 10035
+#define TAVI_GENERIC_READ   0x80000000
+#define TAVI_GENERIC_WRITE  0x40000000
+#define TAVI_OPEN_EXISTING  3
+#define TAVI_BAD_HANDLE     (-1)
+#define TAVI_AF_INET        2
+#define TAVI_SOCK_STREAM    1
+#define TAVI_IPPROTO_TCP    6
+#define TAVI_TCP_NODELAY    1
+#define TAVI_FIONBIO        0x8004667E
+#define TAVI_WSAEWOULDBLOCK 10035
 
-enum ENUM_VEXEL_CONN_MODE {
+enum ENUM_TAVI_CONN_MODE {
    CONN_NONE        = 0,
    CONN_PIPE        = 1,
    CONN_MQL_TCP     = 2,
    CONN_WINSOCK_TCP = 3
 };
 
-long                 g_pipe            = VEXEL_BAD_HANDLE;
-int                  g_socket          = VEXEL_BAD_HANDLE;
-long                 g_wsaSocket       = VEXEL_BAD_HANDLE;
+long                 g_pipe            = TAVI_BAD_HANDLE;
+int                  g_socket          = TAVI_BAD_HANDLE;
+long                 g_wsaSocket       = TAVI_BAD_HANDLE;
 bool                 g_wsaStarted      = false;
-ENUM_VEXEL_CONN_MODE g_connMode        = CONN_NONE;
+ENUM_TAVI_CONN_MODE g_connMode        = CONN_NONE;
 bool                 g_connected       = false;
 string          g_rxBuffer        = "";
 ENUM_TIMEFRAMES g_tf              = PERIOD_M15;
@@ -81,9 +81,9 @@ ulong           g_lastTickPushMs  = 0;
 ulong           g_lastDiagLogMs   = 0;
 ulong           g_lastDealsPushMs = 0;
 bool            g_dealsDirty      = false;
-#define VEXEL_MAX_SYMBOLS    32
-#define VEXEL_MAX_RX_BUFFER  1048576
-#define VEXEL_MAX_READ_CHUNK 65536
+#define TAVI_MAX_SYMBOLS    32
+#define TAVI_MAX_RX_BUFFER  1048576
+#define TAVI_MAX_READ_CHUNK 65536
 
 string          g_canonSymbols[];
 string          g_brokerSymbols[];
@@ -173,7 +173,7 @@ int ParseJsonStringArray(const string json, const string key, string &out[]) {
    int end = StringFind(json, "]", i);
    if(end < 0) return 0;
    int count = 0;
-   while(i < end && count < VEXEL_MAX_SYMBOLS) {
+   while(i < end && count < TAVI_MAX_SYMBOLS) {
       int q1 = StringFind(json, "\"", i);
       if(q1 < 0 || q1 >= end) break;
       int q2 = StringFind(json, "\"", q1 + 1);
@@ -199,7 +199,7 @@ string ResolveBrokerSymbol(const string raw) {
 
 void InitDefaultSymbols() {
    int mwTotal = SymbolsTotal(true);
-   int count = MathMin(mwTotal, VEXEL_MAX_SYMBOLS);
+   int count = MathMin(mwTotal, TAVI_MAX_SYMBOLS);
    if(count > 0) {
       g_symbolCount = count;
       ArrayResize(g_canonSymbols, count);
@@ -239,7 +239,7 @@ void ApplySubscribedSymbols(const string &next[]) {
    if(n <= 0) return;
    string unique[];
    int count = 0;
-   for(int i = 0; i < n && count < VEXEL_MAX_SYMBOLS; i++) {
+   for(int i = 0; i < n && count < TAVI_MAX_SYMBOLS; i++) {
       string raw = ResolveBrokerSymbol(next[i]);
       if(raw == "") continue;
       bool dup = false;
@@ -425,10 +425,10 @@ bool IsTradeRetcodeOk(const uint code) {
 }
 
 void DisconnectBridge(const string reason) {
-   if(g_connected) Print("[VexelBridge] Disconnected: ", reason);
-   if(g_pipe != VEXEL_BAD_HANDLE) { CloseHandle(g_pipe); g_pipe = VEXEL_BAD_HANDLE; }
-   if(g_socket != VEXEL_BAD_HANDLE) { SocketClose(g_socket); g_socket = VEXEL_BAD_HANDLE; }
-   if(g_wsaSocket != VEXEL_BAD_HANDLE) { ws2_32::closesocket(g_wsaSocket); g_wsaSocket = VEXEL_BAD_HANDLE; }
+   if(g_connected) Print("[TaviBridge] Disconnected: ", reason);
+   if(g_pipe != TAVI_BAD_HANDLE) { CloseHandle(g_pipe); g_pipe = TAVI_BAD_HANDLE; }
+   if(g_socket != TAVI_BAD_HANDLE) { SocketClose(g_socket); g_socket = TAVI_BAD_HANDLE; }
+   if(g_wsaSocket != TAVI_BAD_HANDLE) { ws2_32::closesocket(g_wsaSocket); g_wsaSocket = TAVI_BAD_HANDLE; }
    g_connected = false;
    g_connMode = CONN_NONE;
    g_rxBuffer = "";
@@ -461,7 +461,7 @@ bool SendLine(const string json) {
             wsaRetries = 0;
          } else {
             int werr = ws2_32::WSAGetLastError();
-            if(werr == VEXEL_WSAEWOULDBLOCK && wsaRetries < 50) {
+            if(werr == TAVI_WSAEWOULDBLOCK && wsaRetries < 50) {
                Sleep(1);
                wsaRetries++;
                continue;
@@ -548,7 +548,7 @@ string DealReasonLabel(const long reason) {
    if(reason == DEAL_REASON_SO)     return "Stop out";
    if(reason == DEAL_REASON_MOBILE) return "MT5 mobile";
    if(reason == DEAL_REASON_WEB)    return "MT5 web";
-   if(reason == DEAL_REASON_EXPERT) return "Vexel / EA";
+   if(reason == DEAL_REASON_EXPERT) return "Tavi / EA";
    return "MT5 close";
 }
 
@@ -726,11 +726,11 @@ void SendHelloAndSnapshot() {
    RefreshBrokerSymbolMap();
    string tname = (g_connMode == CONN_PIPE) ? "NAMED_PIPE" : "LOCAL_TCP";
    string hello = StringFormat(
-      "{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.48\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
+      "{\"type\":\"hello\",\"protocol\":\"tavi.bridge.v1\",\"ea_version\":\"1.49\",\"transport\":\"%s\",\"login\":\"%I64d\",\"server\":\"%s\"}",
       tname, AccountInfoInteger(ACCOUNT_LOGIN), JsonEscape(AccountInfoString(ACCOUNT_SERVER))
    );
    if(SendLine(hello)) {
-      Print("[VexelBridge] Connected via ", tname, " · account #", AccountInfoInteger(ACCOUNT_LOGIN),
+      Print("[TaviBridge] Connected via ", tname, " · account #", AccountInfoInteger(ACCOUNT_LOGIN),
             " (", AccountInfoString(ACCOUNT_SERVER), ") · symbols=", g_symbolCount);
       SendSymbolsSnapshot();
       SendAccountState();
@@ -771,12 +771,12 @@ bool TryConnectWinsock(int &outErr) {
    }
    uchar ip0, ip1, ip2, ip3;
    if(!ParseIpv4Host(InpTcpHost, ip0, ip1, ip2, ip3)) { outErr = 10049; return false; }
-   long ws = ws2_32::socket(VEXEL_AF_INET, VEXEL_SOCK_STREAM, VEXEL_IPPROTO_TCP);
-   if(ws == VEXEL_BAD_HANDLE) { outErr = ws2_32::WSAGetLastError(); return false; }
+   long ws = ws2_32::socket(TAVI_AF_INET, TAVI_SOCK_STREAM, TAVI_IPPROTO_TCP);
+   if(ws == TAVI_BAD_HANDLE) { outErr = ws2_32::WSAGetLastError(); return false; }
 
    uchar addr[16];
    ArrayInitialize(addr, 0);
-   addr[0] = (uchar)VEXEL_AF_INET;
+   addr[0] = (uchar)TAVI_AF_INET;
    addr[1] = 0;
    addr[2] = (uchar)((InpTcpPort >> 8) & 0xFF);
    addr[3] = (uchar)(InpTcpPort & 0xFF);
@@ -788,9 +788,9 @@ bool TryConnectWinsock(int &outErr) {
       return false;
    }
    uchar nodelay[4] = {1, 0, 0, 0};
-   ws2_32::setsockopt(ws, VEXEL_IPPROTO_TCP, VEXEL_TCP_NODELAY, nodelay, 4);
+   ws2_32::setsockopt(ws, TAVI_IPPROTO_TCP, TAVI_TCP_NODELAY, nodelay, 4);
    uint nonblock = 1;
-   ws2_32::ioctlsocket(ws, VEXEL_FIONBIO, nonblock);
+   ws2_32::ioctlsocket(ws, TAVI_FIONBIO, nonblock);
    g_wsaSocket = ws;
    g_connMode = CONN_WINSOCK_TCP;
    g_connected = true;
@@ -810,8 +810,8 @@ bool TryConnect() {
 
    if(InpTransport == TRANSPORT_AUTO || InpTransport == TRANSPORT_NAMED_PIPE) {
       if(dllAllowed) {
-         long h = CreateFileW(InpPipeName, VEXEL_GENERIC_READ | VEXEL_GENERIC_WRITE, 0, 0, VEXEL_OPEN_EXISTING, 0, 0);
-         if(h != VEXEL_BAD_HANDLE) {
+         long h = CreateFileW(InpPipeName, TAVI_GENERIC_READ | TAVI_GENERIC_WRITE, 0, 0, TAVI_OPEN_EXISTING, 0, 0);
+         if(h != TAVI_BAD_HANDLE) {
             g_pipe = h;
             g_connMode = CONN_PIPE;
             g_connected = true;
@@ -820,7 +820,7 @@ bool TryConnect() {
          }
          pipeErr = kernel32::GetLastError();
       } else if(logDiag) {
-         Print("[VexelBridge] DLL imports disabled in MT5; enable 'Allow DLL imports' for Named Pipe.");
+         Print("[TaviBridge] DLL imports disabled in MT5; enable 'Allow DLL imports' for Named Pipe.");
       }
    }
 
@@ -828,7 +828,7 @@ bool TryConnect() {
       int tcpErr = 0;
       int wsaErr = 0;
       int sock = SocketCreate();
-      if(sock != VEXEL_BAD_HANDLE) {
+      if(sock != TAVI_BAD_HANDLE) {
          if(SocketConnect(sock, InpTcpHost, InpTcpPort, 200)) {
             g_socket = sock;
             g_connMode = CONN_MQL_TCP;
@@ -842,13 +842,13 @@ bool TryConnect() {
       if(dllAllowed && TryConnectWinsock(wsaErr)) return true;
       if(logDiag) {
          if(tcpErr == 4014 && !dllAllowed) {
-            Print("[VexelBridge] SocketConnect blocked (err=4014): enable 'Allow DLL imports' or add ", InpTcpHost, " to Tools -> Options -> Expert Advisors -> Allow WebRequest.");
+            Print("[TaviBridge] SocketConnect blocked (err=4014): enable 'Allow DLL imports' or add ", InpTcpHost, " to Tools -> Options -> Expert Advisors -> Allow WebRequest.");
          } else {
-            Print("[VexelBridge] Waiting for Vexel desktop app (pipeErr=", pipeErr, ", tcpErr=", tcpErr, ", wsaErr=", wsaErr, ")");
+            Print("[TaviBridge] Waiting for Tavi desktop app (pipeErr=", pipeErr, ", tcpErr=", tcpErr, ", wsaErr=", wsaErr, ")");
          }
       }
    } else if(logDiag) {
-      Print("[VexelBridge] Waiting for Named Pipe ", InpPipeName, " (err=", pipeErr, ")");
+      Print("[TaviBridge] Waiting for Named Pipe ", InpPipeName, " (err=", pipeErr, ")");
    }
 
    if(logDiag) g_lastDiagLogMs = now;
@@ -1221,7 +1221,7 @@ void DrainInbound() {
          return;
       }
       if(avail > 0) {
-         uint toRead = MathMin(avail, (uint)VEXEL_MAX_READ_CHUNK);
+         uint toRead = MathMin(avail, (uint)TAVI_MAX_READ_CHUNK);
          ArrayResize(buf, (int)toRead);
          uint got = 0;
          if(ReadFile(g_pipe, buf, toRead, got, 0) == 0) { DisconnectBridge("pipe read failed"); return; }
@@ -1239,7 +1239,7 @@ void DrainInbound() {
             return;
          } else {
             int werr = ws2_32::WSAGetLastError();
-            if(werr == VEXEL_WSAEWOULDBLOCK) break;
+            if(werr == TAVI_WSAEWOULDBLOCK) break;
             DisconnectBridge(StringFormat("winsock recv err=%d", werr));
             return;
          }
@@ -1251,7 +1251,7 @@ void DrainInbound() {
       }
       uint readable = SocketIsReadable(g_socket);
       if(readable > 0) {
-         uint toRead = MathMin(readable, (uint)VEXEL_MAX_READ_CHUNK);
+         uint toRead = MathMin(readable, (uint)TAVI_MAX_READ_CHUNK);
          ArrayResize(buf, (int)toRead);
          int got = SocketRead(g_socket, buf, toRead, 10);
          if(got <= 0) { DisconnectBridge("tcp read eof"); return; }
@@ -1266,7 +1266,7 @@ void DrainInbound() {
       if(StringLen(line) > 2) HandleCommand(line);
       nl = StringFind(g_rxBuffer, "\n");
    }
-   if(StringLen(g_rxBuffer) > VEXEL_MAX_RX_BUFFER) {
+   if(StringLen(g_rxBuffer) > TAVI_MAX_RX_BUFFER) {
       DisconnectBridge("inbound rx buffer overflow (>1MB without newline)");
    }
 }
@@ -1276,7 +1276,7 @@ int OnInit() {
    InitDefaultSymbols();
    // Non-blocking OnInit: timer initiates connection so MT5 never cancels init
    EventSetMillisecondTimer(10);
-   Print("[VexelBridge] v1.48 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
+   Print("[TaviBridge] v1.49 initialized on ", _Symbol, " · DLLs=", TerminalInfoInteger(TERMINAL_DLLS_ALLOWED));
    return(INIT_SUCCEEDED);
 }
 

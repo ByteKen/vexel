@@ -1,10 +1,10 @@
-Vexel
+Tavi
 Copyright (c) 2026 ByteKen.
 Licensed under the GNU General Public License, Version 3 (GPL-3.0-only; see LICENSE).
-Corresponding source code is available at https://github.com/ByteKen/vexel.
+Corresponding source code is available at https://github.com/ByteKen/tavi.
 
-The standalone MetaTrader 5 bridge Expert Advisor (bridge/VexelBridge.mq5 and
-compiled bridge/VexelBridge.ex5) is licensed separately under the Apache License,
+The standalone MetaTrader 5 bridge Expert Advisor (bridge/TaviBridge.mq5 and
+compiled bridge/TaviBridge.ex5) is licensed separately under the Apache License,
 Version 2.0 (see bridge/LICENSE) for clean compatibility with user-installed
 MetaTrader 5 runtimes.
 
@@ -16,7 +16,7 @@ Trademarks and brand assets
 ---------------------------
 
 Pursuant to Section 7(e) of the GNU General Public License, Version 3, no rights
-are granted under trademark law for the Vexel name, wordmark, or application
+are granted under trademark law for the Tavi name, wordmark, or application
 icons (engine/icons/). They may not be used for rebranding, misrepresentation,
 or implying official endorsement of modified forks or derivative products,
 except as required for reasonable and customary use in describing the origin of
@@ -75,21 +75,21 @@ resolved versions):
     (including GTK, GLib, and WebKitGTK under LGPL-2.1 / respective upstream
     licenses) from the Ubuntu build environment via Tauri's linuxdeploy tooling.
 
-External software, fonts, and runtime feeds (not distributed with Vexel)
+External software, fonts, and runtime feeds (not distributed with Tavi)
 ------------------------------------------------------------------------
 
-- MetaTrader 5, MetaEditor64, and Wine are NOT part of Vexel and are never
+- MetaTrader 5, MetaEditor64, and Wine are NOT part of Tavi and are never
   distributed with this repository or its release installers. Users install and
   run their own local copy of MetaTrader 5 (and Wine / CrossOver / Whisky /
   Bottles on macOS or Linux) under each vendor's separate license terms.
   MetaTrader 5 and MQL5 are trademarks of MetaQuotes Ltd. TradingView and
-  Lightweight Charts are trademarks of TradingView, Inc. Vexel is an independent
+  Lightweight Charts are trademarks of TradingView, Inc. Tavi is an independent
   project and is not affiliated with or endorsed by MetaQuotes Ltd.,
   TradingView, Inc., or any broker.
 
-  The bundled bridge Expert Advisor (bridge/VexelBridge.mq5 and its compiled
-  bridge/VexelBridge.ex5) is original MQL5 source code with zero external
-  #include dependencies. It communicates with the local Vexel desktop process
+  The bundled bridge Expert Advisor (bridge/TaviBridge.mq5 and its compiled
+  bridge/TaviBridge.ex5) is original MQL5 source code with zero external
+  #include dependencies. It communicates with the local Tavi desktop process
   over a Windows Named Pipe (importing standard Windows kernel32.dll APIs) or
   a local TCP socket (127.0.0.1:7410, via ws2_32.dll Winsock or MQL5 Socket*).
 
@@ -100,15 +100,15 @@ External software, fonts, and runtime feeds (not distributed with Vexel)
   JetBrains s.r.o.). If offline font files are bundled in future releases,
   their full OFL-1.1 license texts must be shipped alongside this NOTICE file.
 
-- Weekly economic calendar data is NOT part of Vexel and is never distributed,
+- Weekly economic calendar data is NOT part of Tavi and is never distributed,
   proxied, or mirrored with it. Events are queried locally from the user's
   connected MetaTrader 5 terminal via MQL5's built-in Calendar API.
 
-- Local MCP & optional BYOK AI chat: Vexel includes a local, read-only
+- Local MCP & optional BYOK AI chat: Tavi includes a local, read-only
   Streamable HTTP MCP server (http://127.0.0.1:7420/mcp), WebSocket stream
   (127.0.0.1:7421), and an optional in-app bring-your-own-key AI chat client.
   No AI models, model weights, or proprietary AI SDKs are bundled or
-  distributed with Vexel.
+  distributed with Tavi.
 
 - Optional ticker & AI icons: Stock, ETF, altcoin, and AI brand logos are NOT
   bundled in the source tree or release installers. When online, the UI
@@ -118,10 +118,10 @@ External software, fonts, and runtime feeds (not distributed with Vexel)
   header, falling back automatically to built-in offline SVGs and monochrome
   letter monograms.
 
-- Outbound network requests: Vexel collects no analytics or telemetry. By
+- Outbound network requests: Tavi collects no analytics or telemetry. By
   default, the desktop app only loads Inter and JetBrains Mono stylesheets/fonts
   from Google Fonts, optional icons via jsDelivr (cdn.jsdelivr.net), and checks
-  GitHub Releases (github.com/ByteKen/vexel) for signed application updates.
+  GitHub Releases (github.com/ByteKen/tavi) for signed application updates.
   When a user explicitly configures and sends messages in the optional AI Chat,
   requests are sent directly from the user's machine to their configured AI
   provider (and, if web research is enabled, public HTTPS search/article URLs

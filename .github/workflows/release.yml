@@ -62,9 +62,9 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           REF_FULL: ${{ github.ref }}
         run: |
-          test -f bridge/VexelBridge.ex5 || { echo "::error::Missing bridge/VexelBridge.ex5."; exit 1; }
+          test -f bridge/TaviBridge.ex5 || { echo "::error::Missing bridge/TaviBridge.ex5."; exit 1; }
           node .github/scripts/verify-release-version.mjs
-          ls -lh bridge/VexelBridge.ex5 bridge/VexelBridge.mq5
+          ls -lh bridge/TaviBridge.ex5 bridge/TaviBridge.mq5
 
       - name: Install Linux WebKitGTK & tray dependencies
         if: startsWith(matrix.os, 'ubuntu')
@@ -151,7 +151,7 @@ jobs:
       - name: Upload platform artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: vexel-${{ matrix.id }}
+          name: tavi-${{ matrix.id }}
           path: staged-assets/*
           retention-days: 14
 
@@ -177,7 +177,7 @@ jobs:
       - name: Download all platform artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: vexel-*
+          pattern: tavi-*
           path: downloaded-artifacts
 
       - name: Generate changelog, latest.json & SHA-256 checksums
@@ -202,7 +202,7 @@ jobs:
             --tag "$TAG" \
             --repo "$GH_REPO" \
             --notes-file updater-notes.md \
-            --bridge-ea bridge/VexelBridge.ex5
+            --bridge-ea bridge/TaviBridge.ex5
           echo "--- Release Notes ---"
           cat release-notes.md
           echo "--- Release Assets ---"
@@ -211,7 +211,7 @@ jobs:
       - name: Upload combined release bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: vexel-release-bundle
+          name: tavi-release-bundle
           path: release-assets/*
           retention-days: 14
 

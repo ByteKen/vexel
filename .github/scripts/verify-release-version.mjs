@@ -7,7 +7,7 @@ if (!pkg || pkg !== tauri || pkg !== cargo) {
   throw new Error(`Version mismatch: package=${pkg} tauri=${tauri} cargo=${cargo}`);
 }
 
-const mq5 = fs.readFileSync('bridge/VexelBridge.mq5', 'utf8').match(/#property\s+version\s+"([^"]+)"/)?.[1];
+const mq5 = fs.readFileSync('bridge/TaviBridge.mq5', 'utf8').match(/#property\s+version\s+"([^"]+)"/)?.[1];
 const proto = fs.readFileSync('engine/src/domain/bridge_protocol.rs', 'utf8').match(/BUNDLED_EA_VERSION:\s*&str\s*=\s*"([^"]+)"/)?.[1];
 if (!mq5 || mq5 !== proto) {
   throw new Error(`Bridge EA version mismatch: mq5=${mq5} bridge_protocol=${proto}`);

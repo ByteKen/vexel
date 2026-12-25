@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug, crash, or MT5 bridge issue in Vexel
+description: Report a bug, crash, or MT5 bridge issue in Tavi
 title: 'bug: '
 labels:
   - bug
@@ -17,13 +17,13 @@ body:
       description: Please verify these quick items before opening an issue.
       options:
         - label: >-
-            I am running the latest version from [Releases](https://github.com/ByteKen/vexel/releases)
+            I am running the latest version from [Releases](https://github.com/ByteKen/tavi/releases)
           required: true
         - label: >-
-            I searched open and closed [issues](https://github.com/ByteKen/vexel/issues) for duplicates
+            I searched open and closed [issues](https://github.com/ByteKen/tavi/issues) for duplicates
           required: true
         - label: >-
-            I checked the [README / setup guide](https://github.com/ByteKen/vexel#get-started)
+            I checked the [README / setup guide](https://github.com/ByteKen/tavi#get-started)
           required: true
 
   - type: dropdown
@@ -44,7 +44,7 @@ body:
     id: area
     attributes:
       label: Area
-      description: Select the part of Vexel where the bug occurred.
+      description: Select the part of Tavi where the bug occurred.
       options:
         - Chart & Timeframes
         - Drawing Tools
@@ -90,13 +90,13 @@ body:
     id: logs
     attributes:
       label: MT5 Log / Error Output
-      description: Paste relevant lines from Vexel's **MT5 Log** tab, MT5 Experts/Journal log, or error banners (optional for visual-only bugs).
+      description: Paste relevant lines from Tavi's **MT5 Log** tab, MT5 Experts/Journal log, or error banners (optional for visual-only bugs).
       render: text
 
   - type: input
     id: app_version
     attributes:
-      label: Vexel Version
+      label: Tavi Version
       description: Found in **Settings → About** or the splash screen.
       placeholder: v0.2.0
     validations:
@@ -105,7 +105,7 @@ body:
   - type: input
     id: ea_version
     attributes:
-      label: VexelBridge EA Version
+      label: TaviBridge EA Version
       description: Found in **Settings → About** or MT5 Experts log (if connected to MT5).
       placeholder: v1.47
 

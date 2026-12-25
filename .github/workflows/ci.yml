@@ -38,8 +38,8 @@ jobs:
             echo "::error::Local .agents files must never be committed."
             exit 1
           fi
-          if [ ! -f bridge/VexelBridge.ex5 ]; then
-            echo "::error::Missing bridge/VexelBridge.ex5."
+          if [ ! -f bridge/TaviBridge.ex5 ]; then
+            echo "::error::Missing bridge/TaviBridge.ex5."
             exit 1
           fi
           node .github/scripts/verify-release-version.mjs

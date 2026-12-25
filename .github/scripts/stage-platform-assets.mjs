@@ -59,7 +59,7 @@ function populatePortableDir(stageDir, binSrc, binName) {
   const dstBin = path.join(stageDir, binName);
   fs.copyFileSync(binSrc, dstBin);
   if (process.platform !== 'win32') fs.chmodSync(dstBin, 0o755);
-  for (const ea of ['LICENSE', 'VexelBridge.ex5', 'VexelBridge.mq5']) {
+  for (const ea of ['LICENSE', 'TaviBridge.ex5', 'TaviBridge.mq5']) {
     const src = path.resolve('bridge', ea);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(stageDir, 'bridge', ea));
   }
@@ -76,7 +76,7 @@ function buildPortableArchive(releaseDir, binName, outDir, archiveName, format) 
     console.warn(`skip portable ${archiveName}: binary not found at ${binSrc}`);
     return;
   }
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vexel-portable-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tavi-portable-'));
   try {
     const rootName = archiveName.replace(/\.(zip|tar\.gz)$/, '');
     const stageDir = path.join(tmp, rootName);
@@ -108,26 +108,26 @@ if (id === 'windows-x64') {
   const exe = findFirst(path.join(bundleDir, 'nsis'), (n) => n.endsWith('.exe'));
   const msi = findFirst(path.join(bundleDir, 'msi'), (n) => n.endsWith('.msi'));
   if (!exe && !msi) throw new Error(`No Windows installers found under ${bundleDir}`);
-  stageUpdaterPayload(exe, outDir, `vexel-${version}_Windows_x64.exe`, ['windows-x86_64', 'windows-x86_64-nsis'], updater, requireSigned);
-  stageUpdaterPayload(msi, outDir, `vexel-${version}_Windows_x64.msi`, ['windows-x86_64-msi'], updater, requireSigned);
-  buildPortableArchive(releaseDir, 'vexel.exe', outDir, `vexel-${version}_Windows_x64.zip`, 'zip');
+  stageUpdaterPayload(exe, outDir, `tavi-${version}_Windows_x64.exe`, ['windows-x86_64', 'windows-x86_64-nsis'], updater, requireSigned);
+  stageUpdaterPayload(msi, outDir, `tavi-${version}_Windows_x64.msi`, ['windows-x86_64-msi'], updater, requireSigned);
+  buildPortableArchive(releaseDir, 'tavi.exe', outDir, `tavi-${version}_Windows_x64.zip`, 'zip');
 } else if (id === 'macos-arm64' || id === 'macos-x64') {
   const arch = id === 'macos-arm64' ? 'arm64' : 'x64';
   const tauriKey = id === 'macos-arm64' ? 'darwin-aarch64' : 'darwin-x86_64';
   const dmg = findFirst(path.join(bundleDir, 'dmg'), (n) => n.endsWith('.dmg'));
   const appTar = findFirst(path.join(bundleDir, 'macos'), (n) => n.endsWith('.app.tar.gz'));
   if (!dmg && !appTar) throw new Error(`No macOS bundles found under ${bundleDir}`);
-  if (dmg) stageFile(dmg, outDir, `vexel-${version}_MacOS_${arch}.dmg`);
-  stageUpdaterPayload(appTar, outDir, `vexel-${version}_MacOS_${arch}.app.tar.gz`, [tauriKey], updater, requireSigned);
+  if (dmg) stageFile(dmg, outDir, `tavi-${version}_MacOS_${arch}.dmg`);
+  stageUpdaterPayload(appTar, outDir, `tavi-${version}_MacOS_${arch}.app.tar.gz`, [tauriKey], updater, requireSigned);
 } else if (id === 'linux-x64' || id === 'linux-arm64') {
   const arch = id === 'linux-x64' ? 'x86_64' : 'arm64';
   const tauriKey = id === 'linux-x64' ? 'linux-x86_64-appimage' : 'linux-aarch64-appimage';
   const appImg = findFirst(path.join(bundleDir, 'appimage'), (n) => n.endsWith('.AppImage'));
   const deb = findFirst(path.join(bundleDir, 'deb'), (n) => n.endsWith('.deb'));
   if (!appImg && !deb) throw new Error(`No Linux bundles found under ${bundleDir}`);
-  stageUpdaterPayload(appImg, outDir, `vexel-${version}_Linux_${arch}.AppImage`, [tauriKey], updater, requireSigned);
-  if (deb) stageFile(deb, outDir, `vexel-${version}_Linux_${arch}.deb`);
-  buildPortableArchive(releaseDir, 'vexel', outDir, `vexel-${version}_Linux_${arch}.tar.gz`, 'tar.gz');
+  stageUpdaterPayload(appImg, outDir, `tavi-${version}_Linux_${arch}.AppImage`, [tauriKey], updater, requireSigned);
+  if (deb) stageFile(deb, outDir, `tavi-${version}_Linux_${arch}.deb`);
+  buildPortableArchive(releaseDir, 'tavi', outDir, `tavi-${version}_Linux_${arch}.tar.gz`, 'tar.gz');
 } else {
   throw new Error(`Unknown platform id: ${id}`);
 }

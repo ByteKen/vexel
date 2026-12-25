@@ -12,17 +12,17 @@ body:
       description: Please check these before submitting a request.
       options:
         - label: >-
-            I searched existing open and closed [issues](https://github.com/ByteKen/vexel/issues) to confirm this hasn't been requested
+            I searched existing open and closed [issues](https://github.com/ByteKen/tavi/issues) to confirm this hasn't been requested
           required: true
         - label: >-
-            This fits Vexel's local-first, zero-subscription MetaTrader 5 focus
+            This fits Tavi's local-first, zero-subscription MetaTrader 5 focus
           required: false
 
   - type: dropdown
     id: area
     attributes:
       label: Area
-      description: Which part of Vexel does this apply to?
+      description: Which part of Tavi does this apply to?
       options:
         - Chart & Timeframes
         - Drawing Tools

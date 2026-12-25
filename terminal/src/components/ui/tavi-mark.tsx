@@ -1,14 +1,14 @@
-import vexelLogoUrl from '@/assets/vexel-logo.png';
+import taviLogoUrl from '@/assets/tavi-logo.png';
 import { cn } from '@/lib/utils';
 
-interface VexelMarkProps {
+interface TaviMarkProps {
   className?: string;
 }
 
-export function VexelMark({ className }: VexelMarkProps) {
+export function TaviMark({ className }: TaviMarkProps) {
   return (
     <img
-      src={vexelLogoUrl}
+      src={taviLogoUrl}
       alt=""
       aria-hidden="true"
       draggable={false}
