@@ -5,14 +5,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const DEFAULT_ADDR: &str = "127.0.0.1:47419";
-const HELLO_PREFIX: &str = "VEXEL-HELLO:";
+const HELLO_PREFIX: &str = "TAVI-HELLO:";
 const IO_TIMEOUT: Duration = Duration::from_millis(1200);
 const PEER_IO_TIMEOUT: Duration = Duration::from_millis(300);
 const MAX_CMD_BYTES: u64 = 64;
 
 pub enum SingleInstanceOutcome {
     Primary(SingleInstanceGuard),
-    /// Existing running Vexel instance was confirmed and signaled; caller should exit immediately.
+    /// Existing running Tavi instance was confirmed and signaled; caller should exit immediately.
     SecondaryNotified,
     /// Port was occupied by an unrelated process; allow startup without false exit.
     Unavailable,
@@ -53,7 +53,7 @@ impl SingleInstanceState {
 }
 
 impl SingleInstanceGuard {
-    /// Spawns a lightweight background acceptor that invokes `on_show` whenever another Vexel
+    /// Spawns a lightweight background acceptor that invokes `on_show` whenever another Tavi
     /// launch requests the running instance to reveal and focus its window.
     pub fn spawn_listener<F>(self, on_show: F) -> SingleInstanceHandle
     where
@@ -74,7 +74,7 @@ impl SingleInstanceGuard {
     }
 }
 
-/// Acquires the single-instance lock for Vexel. If another Vexel instance is already running,
+/// Acquires the single-instance lock for Tavi. If another Tavi instance is already running,
 /// grants it foreground focus permission (Windows) and signals it to restore from the tray.
 pub fn acquire_single_instance(start_hidden: bool) -> SingleInstanceOutcome {
     let addr: SocketAddr = DEFAULT_ADDR.parse().expect("valid loopback address");

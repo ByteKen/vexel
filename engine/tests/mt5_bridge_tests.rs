@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use vexel_lib::adapters::mt5_bridge::{Mt5BridgeServer, OrderReply};
-use vexel_lib::adapters::mt5_listeners::serve_stream;
-use vexel_lib::domain::bridge_protocol::EaOutboundMsg;
+use tavi_lib::adapters::mt5_bridge::{Mt5BridgeServer, OrderReply};
+use tavi_lib::adapters::mt5_listeners::serve_stream;
+use tavi_lib::domain::bridge_protocol::EaOutboundMsg;
 
 #[tokio::test]
 async fn duplex_stream_handles_hello_ping_and_order_ack() {
@@ -21,7 +21,7 @@ async fn duplex_stream_handles_hello_ping_and_order_ack() {
     let welcome = clines.next_line().await.unwrap().unwrap();
     assert!(welcome.contains("welcome"));
 
-    cw.write_all(b"{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.47\",\"transport\":\"NAMED_PIPE\",\"login\":\"12345\",\"server\":\"Demo\"}\n")
+    cw.write_all(b"{\"type\":\"hello\",\"protocol\":\"tavi.bridge.v1\",\"ea_version\":\"1.47\",\"transport\":\"NAMED_PIPE\",\"login\":\"12345\",\"server\":\"Demo\"}\n")
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_millis(30)).await;
@@ -50,7 +50,7 @@ async fn duplex_stream_handles_hello_ping_and_order_ack() {
                     price: 3736.5,
                     sl: 3730.0,
                     tp: 3750.0,
-                    comment: "Vexel".into(),
+                    comment: "Tavi".into(),
                 },
                 Duration::from_secs(2),
             )
@@ -107,7 +107,7 @@ async fn detach_if_stale_tears_down_stream_immediately_so_ea_can_reconnect_and_t
         .await
         .expect("stream must close promptly without zombie half-open pipe")
         .unwrap();
-    assert!(eof.is_none(), "client side must observe EOF so VexelBridge EA immediately reconnects");
+    assert!(eof.is_none(), "client side must observe EOF so TaviBridge EA immediately reconnects");
     tokio::time::timeout(Duration::from_millis(500), handle)
         .await
         .expect("serve_stream task must exit promptly")

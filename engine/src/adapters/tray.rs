@@ -7,7 +7,7 @@ use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::handlers::terminal_handler::AppState;
 
-const TRAY_ID: &str = "vexel-tray";
+const TRAY_ID: &str = "tavi-tray";
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
 fn is_local_app_url(url: &tauri::Url) -> bool {
@@ -21,7 +21,7 @@ pub fn ensure_main_window(app: &AppHandle, show: bool) -> tauri::Result<()> {
         existing
     } else {
         let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-            .title("Vexel")
+            .title("Tavi")
             .inner_size(740.0, 456.0)
             .min_inner_size(700.0, 420.0)
             .center()
@@ -30,7 +30,7 @@ pub fn ensure_main_window(app: &AppHandle, show: bool) -> tauri::Result<()> {
             .visible(false)
             .shadow(true)
             .disable_drag_drop_handler()
-            .background_color(Color(0, 0, 0, 255))
+            .background_color(Color(24, 24, 24, 255))
             .on_permission_request(|webview, kind| {
                 if matches!(kind, PermissionKind::Microphone)
                     && webview.url().ok().is_some_and(|u| is_local_app_url(&u))
@@ -61,19 +61,19 @@ pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
     if app.tray_by_id(TRAY_ID).is_some() {
         return Ok(());
     }
-    let open_item = MenuItem::with_id(app, "open_vexel", "Open Vexel", true, None::<&str>)?;
+    let open_item = MenuItem::with_id(app, "open_tavi", "Open Tavi", true, None::<&str>)?;
     let show_mt5 = MenuItem::with_id(app, "show_mt5", "Show MT5 Window", true, None::<&str>)?;
     let hide_mt5 = MenuItem::with_id(app, "min_mt5", "Hide MT5 Window", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit Vexel", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Tavi", true, None::<&str>)?;
 
     let menu = Menu::with_items(app, &[&open_item, &show_mt5, &hide_mt5, &sep, &quit_item])?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
-        .tooltip("Vexel — MetaTrader 5 Terminal")
+        .tooltip("Tavi — MetaTrader 5 Terminal")
         .on_menu_event(|app_handle, event| match event.id().as_ref() {
-            "open_vexel" => {
+            "open_tavi" => {
                 let _ = ensure_main_window(app_handle, true);
             }
             "show_mt5" => {

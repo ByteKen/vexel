@@ -103,7 +103,7 @@ impl AgentHub {
         if let Ok(frame) = serde_json::to_string(&serde_json::json!({ "type": "trigger", "event": ev })) {
             let _ = self.ws_tx.send(frame);
         }
-        self.emit_ui("vexel://agent-trigger", serde_json::json!(ev));
+        self.emit_ui("tavi://agent-trigger", serde_json::json!(ev));
     }
 
     pub fn set_active_stream(&self, symbol: Option<&str>, timeframe: &str) {
@@ -225,7 +225,7 @@ impl AgentHub {
 
     pub fn set_ghost_setup(&self, proposal: Option<GhostSetupProposal>) {
         if let Ok(mut g) = self.inner.lock() { g.active_ghost = proposal.clone(); }
-        self.emit_ui("vexel://ghost-setup", serde_json::json!(proposal));
+        self.emit_ui("tavi://ghost-setup", serde_json::json!(proposal));
         if let Some(p) = proposal {
             self.push_trigger("ghost_proposed", &p.symbol, "active", format!("Ghost {:?} {} @ {} (R:R 1:{:.2}) — awaiting manual confirm", p.side, p.symbol, p.entry, p.risk_reward), serde_json::json!(p));
         }

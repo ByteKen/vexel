@@ -49,11 +49,11 @@ pub struct WhisperDownloadProgress {
 pub fn model_protocol_base_url() -> &'static str {
     #[cfg(target_os = "windows")]
     {
-        "http://vexel-model.localhost/"
+        "http://tavi-model.localhost/"
     }
     #[cfg(not(target_os = "windows"))]
     {
-        "vexel-model://localhost/"
+        "tavi-model://localhost/"
     }
 }
 
@@ -116,7 +116,7 @@ fn build_download_client() -> Result<Client, ApiError> {
     Client::builder()
         .connect_timeout(Duration::from_secs(20))
         .read_timeout(Duration::from_secs(300))
-        .user_agent("Vexel-Terminal/1.0")
+        .user_agent("Tavi-Terminal/1.0")
         .build()
         .map_err(|e| ApiError::new("VOICE_HTTP_INIT", format!("Download client error: {e}")))
 }

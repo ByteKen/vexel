@@ -200,7 +200,7 @@ fn match_prefix_launcher(prefix: &Path, home: Option<&Path>, path_env: Option<&O
 /// Resolves the Wine launcher matched to `prefix` (MetaTrader 5.app, CrossOver, Whisky,
 /// Flatpak/native Bottles, Lutris, or system Wine) with optional user/env runner override.
 pub fn resolve_wine_launcher(prefix: Option<&Path>, custom_runner: Option<&str>) -> Option<WineLauncher> {
-    let env_bin = std::env::var("VEXEL_WINE_BIN").ok().filter(|v| !v.trim().is_empty());
+    let env_bin = std::env::var("TAVI_WINE_BIN").ok().filter(|v| !v.trim().is_empty());
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let path_env = std::env::var_os("PATH");
     resolve_wine_launcher_with_env(

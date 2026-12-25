@@ -9,8 +9,8 @@ use crate::adapters::win_shell::open_https_url;
 use crate::domain::market::ApiError;
 use crate::handlers::terminal_handler::AppState;
 
-const GITHUB_REPO: &str = "ByteKen/vexel";
-const UPDATER_PROGRESS_EVENT: &str = "vexel://update-progress";
+const GITHUB_REPO: &str = "ByteKen/tavi";
+const UPDATER_PROGRESS_EVENT: &str = "tavi://update-progress";
 const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 const PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(80);
 
@@ -234,8 +234,8 @@ mod tests {
         assert!(!is_valid_updater_pubkey("") && !is_valid_updater_pubkey("short") && !is_valid_updater_pubkey("REPLACE_WITH_PUBKEY_BASE64_STRING_123456"));
         assert!(!is_valid_updater_pubkey("YOUR_PUBLIC_KEY_HERE_1234567890123456789") && !is_valid_updater_pubkey("dW50cnVzdGVk key with spaces inside it 12345"));
         assert!(is_valid_updater_pubkey("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk="));
-        assert_eq!(release_tag_url("0.2.0"), "https://github.com/ByteKen/vexel/releases/tag/v0.2.0");
-        assert_eq!(release_tag_url("v0.2.0"), "https://github.com/ByteKen/vexel/releases/tag/v0.2.0");
+        assert_eq!(release_tag_url("0.2.0"), "https://github.com/ByteKen/tavi/releases/tag/v0.2.0");
+        assert_eq!(release_tag_url("v0.2.0"), "https://github.com/ByteKen/tavi/releases/tag/v0.2.0");
         assert_eq!(in_app_update_capability(false, false), (true, None));
         assert_eq!(in_app_update_capability(true, true), (true, None));
         let (can_install, reason) = in_app_update_capability(true, false);

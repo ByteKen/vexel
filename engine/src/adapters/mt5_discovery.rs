@@ -107,7 +107,7 @@ pub fn inspect_mt5_executable(exe: &Path) -> Mt5TerminalInfo {
         .and_then(|d| ["metaeditor64.exe", "MetaEditor64.exe"].into_iter().map(|n| d.join(n)).find(|p| p.is_file()))
         .map(|p| p.to_string_lossy().into_owned());
     let data_dir = resolve_data_dir(exe);
-    let ea_installed = data_dir.as_ref().map(|d| d.join("MQL5").join("Experts").join("VexelBridge.ex5").exists()).unwrap_or(false);
+    let ea_installed = data_dir.as_ref().map(|d| d.join("MQL5").join("Experts").join("TaviBridge.ex5").exists()).unwrap_or(false);
     let (saved_login, saved_server) = data_dir.as_ref().map(|d| read_saved_account(d)).unwrap_or((None, None));
     let known_servers = data_dir.as_ref().map(|d| discover_known_servers(d, saved_server.as_deref())).unwrap_or_default();
     Mt5TerminalInfo {
@@ -160,9 +160,9 @@ fn locate_bundled_ea(filename: &str) -> Option<PathBuf> {
             candidates.push(dir.join("resources").join("bridge").join(filename));
             if let Some(parent) = dir.parent() {
                 candidates.push(parent.join("Resources").join("bridge").join(filename));
-                candidates.push(parent.join("lib").join("Vexel").join("bridge").join(filename));
-                candidates.push(parent.join("lib").join("vexel").join("bridge").join(filename));
-                candidates.push(parent.join("share").join("vexel").join("bridge").join(filename));
+                candidates.push(parent.join("lib").join("Tavi").join("bridge").join(filename));
+                candidates.push(parent.join("lib").join("tavi").join("bridge").join(filename));
+                candidates.push(parent.join("share").join("tavi").join("bridge").join(filename));
             }
         }
     }
@@ -186,31 +186,31 @@ pub fn install_ea_into_terminal(terminal_exe_path: &str) -> Result<String, ApiEr
     let experts_dir = data_dir.join("MQL5").join("Experts");
     std::fs::create_dir_all(&experts_dir)
         .map_err(|e| ApiError::new("EA_DIR_ERROR", format!("Cannot create Experts folder: {e}")))?;
-    if let Some(src_mq5) = locate_bundled_ea("VexelBridge.mq5") {
-        let dst_mq5 = experts_dir.join("VexelBridge.mq5");
+    if let Some(src_mq5) = locate_bundled_ea("TaviBridge.mq5") {
+        let dst_mq5 = experts_dir.join("TaviBridge.mq5");
         if !files_have_same_bytes(&src_mq5, &dst_mq5) { let _ = std::fs::copy(&src_mq5, dst_mq5); }
     }
-    let dst_ex5 = experts_dir.join("VexelBridge.ex5");
-    if let Some(src_ex5) = locate_bundled_ea("VexelBridge.ex5") {
+    let dst_ex5 = experts_dir.join("TaviBridge.ex5");
+    if let Some(src_ex5) = locate_bundled_ea("TaviBridge.ex5") {
         if !files_have_same_bytes(&src_ex5, &dst_ex5) {
             std::fs::copy(&src_ex5, &dst_ex5)
-                .map_err(|e| ApiError::new("EA_COPY_ERROR", format!("Failed copying VexelBridge.ex5: {e}")))?;
+                .map_err(|e| ApiError::new("EA_COPY_ERROR", format!("Failed copying TaviBridge.ex5: {e}")))?;
         }
         return Ok(dst_ex5.to_string_lossy().into_owned());
     }
     Err(ApiError::new(
         "EA_BINARY_MISSING",
-        "Bundled bridge/VexelBridge.ex5 was not found. Compile bridge/VexelBridge.mq5 in MetaEditor64 first.",
+        "Bundled bridge/TaviBridge.ex5 was not found. Compile bridge/TaviBridge.mq5 in MetaEditor64 first.",
     ))
 }
 
-/// Writes an optional `MQL5\Presets\VexelBridge.set` so explicit TCP/Pipe mode
-/// carries cleanly into `[StartUp] ExpertParameters=VexelBridge.set`.
+/// Writes an optional `MQL5\Presets\TaviBridge.set` so explicit TCP/Pipe mode
+/// carries cleanly into `[StartUp] ExpertParameters=TaviBridge.set`.
 pub fn write_ea_transport_preset(data_dir: &Path, transport_enum: u8) -> Option<String> {
     let presets = data_dir.join("MQL5").join("Presets");
     std::fs::create_dir_all(&presets).ok()?;
-    std::fs::write(presets.join("VexelBridge.set"), format!("InpTransport={transport_enum}\r\n").as_bytes()).ok()?;
-    Some("VexelBridge.set".to_string())
+    std::fs::write(presets.join("TaviBridge.set"), format!("InpTransport={transport_enum}\r\n").as_bytes()).ok()?;
+    Some("TaviBridge.set".to_string())
 }
 
 #[cfg(test)]

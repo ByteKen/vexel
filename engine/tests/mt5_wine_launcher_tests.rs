@@ -1,8 +1,8 @@
-use vexel_lib::adapters::mt5_wine_launcher::resolve_wine_launcher_with_env;
+use tavi_lib::adapters::mt5_wine_launcher::resolve_wine_launcher_with_env;
 
 #[test]
 fn matches_whisky_bottles_crossover_and_custom_runner() {
-    let base = std::env::temp_dir().join(format!("vexel_launcher_test_{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("tavi_launcher_test_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let home = base.join("home");
 

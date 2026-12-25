@@ -10,7 +10,7 @@ use crate::use_cases::web_guard::{
     is_public_ip, resolve_redirect_url, url_encode_query, validate_public_https_url,
 };
 
-const WEB_UA: &str = concat!("Vexel/", env!("CARGO_PKG_VERSION"), " (Desktop Market Terminal)");
+const WEB_UA: &str = concat!("Tavi/", env!("CARGO_PKG_VERSION"), " (Desktop Market Terminal)");
 const LANG_HEADER: &str = "en-US,en;q=0.9";
 const MAX_BODY_BYTES: usize = 1_500_000;
 const MAX_PAGE_CHARS: usize = 10_000;

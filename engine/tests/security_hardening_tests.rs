@@ -2,10 +2,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
-use vexel_lib::adapters::agent_hub::AgentHub;
-use vexel_lib::adapters::mt5_bridge::Mt5BridgeServer;
-use vexel_lib::adapters::mt5_listeners::serve_stream;
-use vexel_lib::domain::market::{AccountSnapshot, Bar};
+use tavi_lib::adapters::agent_hub::AgentHub;
+use tavi_lib::adapters::mt5_bridge::Mt5BridgeServer;
+use tavi_lib::adapters::mt5_listeners::serve_stream;
+use tavi_lib::domain::market::{AccountSnapshot, Bar};
 
 #[test]
 fn stale_session_detach_never_drops_reconnected_session() {

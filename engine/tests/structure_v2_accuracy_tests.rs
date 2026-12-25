@@ -1,12 +1,12 @@
 use std::collections::HashMap;
-use vexel_lib::adapters::agent_hub::AgentHub;
-use vexel_lib::adapters::mtf_cache::MtfBarCache;
-use vexel_lib::domain::market::Bar;
-use vexel_lib::domain::structure::{LiveQuoteSnapshot, MarketBias};
-use vexel_lib::use_cases::market_context_v2::{build_market_context_v2, ContextBuildInputV2};
-use vexel_lib::use_cases::pois_v2::detect_filtered_sweeps;
-use vexel_lib::use_cases::sessions_v2::compute_named_sessions;
-use vexel_lib::use_cases::structure_indicators::compute_atr14_series;
+use tavi_lib::adapters::agent_hub::AgentHub;
+use tavi_lib::adapters::mtf_cache::MtfBarCache;
+use tavi_lib::domain::market::Bar;
+use tavi_lib::domain::structure::{LiveQuoteSnapshot, MarketBias};
+use tavi_lib::use_cases::market_context_v2::{build_market_context_v2, ContextBuildInputV2};
+use tavi_lib::use_cases::pois_v2::detect_filtered_sweeps;
+use tavi_lib::use_cases::sessions_v2::compute_named_sessions;
+use tavi_lib::use_cases::structure_indicators::compute_atr14_series;
 
 fn bar(t: i64, o: f64, h: f64, l: f64, c: f64, v: u64) -> Bar {
     Bar { time: t, open: o, high: h, low: l, close: c, volume: v }
@@ -36,7 +36,7 @@ fn make_bear_series(start_t: i64, step: i64) -> Vec<Bar> {
 
 #[test]
 fn broker_offset_persists_and_seeds_across_restarts() {
-    let path = std::env::temp_dir().join(format!("vexel_broker_off_{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("tavi_broker_off_{}.json", std::process::id()));
     let _ = std::fs::remove_file(&path);
 
     let hub1 = AgentHub::default();

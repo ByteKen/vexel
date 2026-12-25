@@ -117,11 +117,11 @@ pub fn spawn_ws_server(deps: Arc<McpDeps>) {
     tauri::async_runtime::spawn(async move {
         let Ok(listener) = TcpListener::bind(DEFAULT_WS_ADDR).await else {
             deps.hub.set_ws_listening(false);
-            deps.bridge.emit("vexel://bridge-log", json!({ "level": "WARN", "message": format!("WebSocket stream failed to bind {DEFAULT_WS_ADDR}") }));
+            deps.bridge.emit("tavi://bridge-log", json!({ "level": "WARN", "message": format!("WebSocket stream failed to bind {DEFAULT_WS_ADDR}") }));
             return;
         };
         deps.hub.set_ws_listening(true);
-        deps.bridge.emit("vexel://bridge-log", json!({ "level": "INFO", "message": format!("Agent WebSocket stream listening on ws://{DEFAULT_WS_ADDR}/context/v1") }));
+        deps.bridge.emit("tavi://bridge-log", json!({ "level": "INFO", "message": format!("Agent WebSocket stream listening on ws://{DEFAULT_WS_ADDR}/context/v1") }));
         loop {
             if let Ok((stream, _)) = listener.accept().await {
                 let _ = stream.set_nodelay(true);

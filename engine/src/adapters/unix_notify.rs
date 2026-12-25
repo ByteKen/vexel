@@ -33,7 +33,7 @@ pub fn send_notification(title: &str, body: &str, silent: bool) -> Result<(), Ap
     let clean_title = title.trim();
     let clean_body = if body.trim().is_empty() { "Alert triggered" } else { body.trim() };
     let mut cmd = std::process::Command::new("notify-send");
-    cmd.args(["--app-name=Vexel", "--urgency=normal"]);
+    cmd.args(["--app-name=Tavi", "--urgency=normal"]);
     if silent {
         cmd.args(["-h", "int:suppress-sound:1"]);
     }

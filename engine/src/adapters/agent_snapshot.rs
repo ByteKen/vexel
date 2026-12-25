@@ -70,7 +70,7 @@ impl SnapshotStore {
             let safe_sym = sanitize_filename_segment(&symbol)?;
             let safe_tf = sanitize_filename_segment(&timeframe)?;
             let _ = std::fs::create_dir_all(&dir);
-            let p = dir.join(format!("vexel_{safe_sym}_{safe_tf}.png"));
+            let p = dir.join(format!("tavi_{safe_sym}_{safe_tf}.png"));
             if p.parent() != Some(dir.as_path()) { return None; }
             std::fs::write(&p, &raw).ok().map(|_| p.to_string_lossy().into_owned())
         });
@@ -111,7 +111,7 @@ impl SnapshotStore {
                         return self.latest_for_symbol(Some(req_sym)).ok_or_else(|| {
                             ApiError::new(
                                 "SNAPSHOT_SYMBOL_MISMATCH",
-                                format!("Active chart is {}, not {req_sym}. Switch Vexel to {req_sym} or capture it first.", meta.symbol),
+                                format!("Active chart is {}, not {req_sym}. Switch Tavi to {req_sym} or capture it first.", meta.symbol),
                             )
                         });
                     }
@@ -122,7 +122,7 @@ impl SnapshotStore {
                 if let Ok(mut m) = self.pending.lock() { m.remove(req_id); }
                 self.latest_for_symbol(wanted).ok_or_else(|| {
                     let msg = match wanted {
-                        Some(s) => format!("No chart snapshot available for {s} yet (open {s} in Vexel and capture PNG first)."),
+                        Some(s) => format!("No chart snapshot available for {s} yet (open {s} in Tavi and capture PNG first)."),
                         None => "No chart snapshot available yet (open the Terminal chart view first).".into(),
                     };
                     ApiError::new("SNAPSHOT_UNAVAILABLE", msg)

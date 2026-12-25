@@ -47,7 +47,7 @@ pub fn is_blank_startup_bridge_chart(content: &str, symbol: &str, period_minutes
                 continue;
             }
             if in_expert {
-                if key == "name" && !val.is_empty() && !val.eq_ignore_ascii_case("vexelbridge") {
+                if key == "name" && !val.is_empty() && !val.eq_ignore_ascii_case("tavibridge") {
                     return false;
                 }
                 continue;
@@ -85,7 +85,7 @@ fn write_utf16le_bom(path: &Path, text: &str) {
     let _ = std::fs::write(path, bytes);
 }
 
-/// Removes blank Vexel `[StartUp]` bridge charts from the active MT5 chart profile
+/// Removes blank Tavi `[StartUp]` bridge charts from the active MT5 chart profile
 /// so repeated launches do not accumulate duplicate `EURUSD,M15` windows.
 pub fn prune_startup_bridge_charts(data_dir: &Path, symbol: &str, period_minutes: u32) -> usize {
     let Some(profile_dir) = resolve_active_profile_dir(data_dir) else { return 0; };
@@ -127,7 +127,7 @@ mod tests {
     use super::*;
 
     fn unique_tmp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("vexel_profile_test_{name}_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavi_profile_test_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

@@ -8,5 +8,5 @@ fn main() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
 
-    vexel_lib::run();
+    tavi_lib::run();
 }

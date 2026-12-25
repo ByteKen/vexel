@@ -87,7 +87,7 @@ mod imp {
         nid.hIcon = icon;
         nid.hBalloonIcon = icon;
         nid.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-        write_utf16_fixed(&mut nid.szTip, "Vexel — Price Alert");
+        write_utf16_fixed(&mut nid.szTip, "Tavi — Price Alert");
         write_utf16_fixed(&mut nid.szInfoTitle, payload.title.trim());
         let body = if payload.body.trim().is_empty() { "Alert triggered" } else { payload.body.trim() };
         write_utf16_fixed(&mut nid.szInfo, body);
@@ -154,10 +154,10 @@ mod imp {
         }
         let (tx, rx) = std::sync::mpsc::sync_channel::<isize>(1);
         std::thread::Builder::new()
-            .name("vexel-win-notify".into())
+            .name("tavi-win-notify".into())
             .spawn(move || unsafe {
                 let hinst = GetModuleHandleW(ptr::null());
-                let cls: Vec<u16> = "VexelAlertNotifyWnd\0".encode_utf16().collect();
+                let cls: Vec<u16> = "TaviAlertNotifyWnd\0".encode_utf16().collect();
                 let wc = WNDCLASSW {
                     lpfnWndProc: Some(wnd_proc),
                     hInstance: hinst,

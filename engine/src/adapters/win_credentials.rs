@@ -5,7 +5,7 @@ pub struct WindowsCredentialStore;
 
 #[cfg(any(windows, target_os = "macos"))]
 pub(crate) fn target_key(server: &str, login: &str) -> String {
-    format!("VEXEL:MT5:{}:{}", server.trim(), login.trim())
+    format!("TAVI:MT5:{}:{}", server.trim(), login.trim())
 }
 
 #[cfg(windows)]

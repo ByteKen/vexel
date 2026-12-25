@@ -144,7 +144,7 @@ pub fn spawn_bridge_listeners(bridge: Arc<Mt5BridgeServer>) {
         }
         let Some(listener) = listener else {
             let err = last_err.map(|e| e.to_string()).unwrap_or_else(|| "port in use".into());
-            tcp_bridge.emit("vexel://bridge-log", serde_json::json!({
+            tcp_bridge.emit("tavi://bridge-log", serde_json::json!({
                 "level": "WARN", "message": format!("TCP listener {DEFAULT_TCP_ADDR} failed after retries: {err}"),
             }));
             return;
@@ -158,7 +158,7 @@ pub fn spawn_bridge_listeners(bridge: Arc<Mt5BridgeServer>) {
         }
     });
 
-    // 2. Windows Named Pipe primary listener (\\.\pipe\vexel-mt5-bridge)
+    // 2. Windows Named Pipe primary listener (\\.\pipe\tavi-mt5-bridge)
     #[cfg(windows)]
     {
         let pipe_bridge = Arc::clone(&bridge);
@@ -175,7 +175,7 @@ pub fn spawn_bridge_listeners(bridge: Arc<Mt5BridgeServer>) {
             {
                 Ok(s) => s,
                 Err(err) => {
-                    pipe_bridge.emit("vexel://bridge-log", serde_json::json!({
+                    pipe_bridge.emit("tavi://bridge-log", serde_json::json!({
                         "level": "WARN", "message": format!("Named Pipe {DEFAULT_PIPE_NAME} bind warning: {err}"),
                     }));
                     return;
@@ -227,7 +227,7 @@ pub fn spawn_bridge_listeners(bridge: Arc<Mt5BridgeServer>) {
                 // OS resumed from Sleep / Modern Standby: grant a fresh grace window and probe live pipe first.
                 wd_bridge.touch_rx();
                 let _ = wd_bridge.send_ping();
-                wd_bridge.emit("vexel://bridge-log", serde_json::json!({
+                wd_bridge.emit("tavi://bridge-log", serde_json::json!({
                     "level": "INFO",
                     "message": format!("System resume detected ({}s pause) — verifying live MT5 bridge session…", wall_gap.as_secs()),
                 }));

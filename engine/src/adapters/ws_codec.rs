@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn round_trips_base64_and_frames() {
-        let raw = b"vexel-png-bytes-123";
+        let raw = b"tavi-png-bytes-123";
         let enc = base64_encode(raw);
         assert_eq!(base64_decode(&enc).unwrap(), raw);
         let frame = encode_ws_frame(0x1, b"hello");

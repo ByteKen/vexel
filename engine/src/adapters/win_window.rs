@@ -41,7 +41,7 @@ fn collect_mt5_windows(preferred_pid: Option<u32>) -> Vec<(windows_sys::Win32::F
 }
 
 /// Shows (`restore = true`) or fully hides (`restore = false`, `SW_HIDE` — removes from taskbar
-/// and Alt+Tab while MT5 & `VexelBridge` EA keep running silently) the MT5 main window(s).
+/// and Alt+Tab while MT5 & `TaviBridge` EA keep running silently) the MT5 main window(s).
 #[cfg(windows)]
 pub fn set_mt5_windows_state(preferred_pid: Option<u32>, restore: bool) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -72,7 +72,7 @@ pub fn has_mt5_window_for_pid(pid: u32) -> bool {
     pid > 0 && collect_mt5_windows(Some(pid)).iter().any(|&(_, win_pid)| win_pid == pid)
 }
 
-/// Returns the PID of an `SW_HIDE`-hidden MT5 window (`IsWindowVisible == 0`), which only Vexel
+/// Returns the PID of an `SW_HIDE`-hidden MT5 window (`IsWindowVisible == 0`), which only Tavi
 /// creates — allowing re-adoption if a previous hidden MT5 survived an unclean dev/crash restart.
 #[cfg(windows)]
 pub fn find_hidden_mt5_pid() -> Option<u32> {

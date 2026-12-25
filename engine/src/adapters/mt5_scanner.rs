@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn scans_direct_exe_exact_dir_nested_parent_and_respects_max_depth() {
-        let base = std::env::temp_dir().join(format!("vexel_scan_test_{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("tavi_scan_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let broker_a = base.join("BrokerA");
         let broker_b = base.join("Sub").join("BrokerB");

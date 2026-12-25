@@ -34,7 +34,7 @@ pub fn dispatch_fired_alerts(
     let (fired, updated_snap) = engine.on_tick(symbol, price, bar_time, now_ms);
     if fired.is_empty() {
         if let Some(snap) = updated_snap {
-            let _ = app.emit("vexel://alerts-updated", snap);
+            let _ = app.emit("tavi://alerts-updated", snap);
         }
         return;
     }
@@ -50,7 +50,7 @@ pub fn dispatch_fired_alerts(
             let _ = show_desktop_notification(title, body, !alert.sound, Some(make_restore_callback(app)));
         }
         let _ = app.emit(
-            "vexel://alert-triggered",
+            "tavi://alert-triggered",
             serde_json::json!({
                 "alert": alert,
                 "log": log,
@@ -108,9 +108,9 @@ pub fn test_desktop_alert(
     body: Option<String>,
     sound: Option<bool>,
 ) -> Result<(), ApiError> {
-    let t = title.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Vexel · Test Price Alert".into());
+    let t = title.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Tavi · Test Price Alert".into());
     let b = body
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "Desktop notifications are active — alerts will fire even when Vexel is minimized or in the tray.".into());
+        .unwrap_or_else(|| "Desktop notifications are active — alerts will fire even when Tavi is minimized or in the tray.".into());
     show_desktop_notification(t, b, !sound.unwrap_or(true), Some(make_restore_callback(&app)))
 }

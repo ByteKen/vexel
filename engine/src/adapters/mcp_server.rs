@@ -73,7 +73,7 @@ pub async fn dispatch_mcp_json_rpc(deps: &McpDeps, body: &str) -> Option<Value> 
             json!({
                 "protocolVersion": negotiated,
                 "capabilities": { "tools": { "listChanged": false }, "prompts": { "listChanged": false } },
-                "serverInfo": { "name": "vexel-mcp", "version": "2.0.0" },
+                "serverInfo": { "name": "tavi-mcp", "version": "2.0.0" },
                 "instructions": MCP_SERVER_INSTRUCTIONS
             })
         }
@@ -121,7 +121,7 @@ async fn handle_http_conn(mut stream: TcpStream, deps: Arc<McpDeps>) {
         ("OPTIONS", _) | ("DELETE", "/mcp" | "/") => write_http(&mut stream, "204 No Content", "application/json", "", cors_origin, "").await,
         ("HEAD", "/mcp" | "/" | "/health") => write_http(&mut stream, "200 OK", "application/json", "", cors_origin, "").await,
         ("GET", "/health") => {
-            let body = json!({ "status": "ok", "server": "vexel-mcp", "version": "2.0.0", "mt5Connected": deps.bridge.is_connected(), "executionMode": "READ_ONLY_GHOST_ONLY" }).to_string();
+            let body = json!({ "status": "ok", "server": "tavi-mcp", "version": "2.0.0", "mt5Connected": deps.bridge.is_connected(), "executionMode": "READ_ONLY_GHOST_ONLY" }).to_string();
             write_http(&mut stream, "200 OK", "application/json", "", cors_origin, &body).await;
         }
         ("GET", "/context") => {
@@ -154,11 +154,11 @@ pub fn spawn_mcp_server(deps: Arc<McpDeps>) {
     tauri::async_runtime::spawn(async move {
         let Ok(listener) = TcpListener::bind(DEFAULT_MCP_ADDR).await else {
             deps.hub.set_mcp_listening(false);
-            deps.bridge.emit("vexel://bridge-log", json!({ "level": "WARN", "message": format!("MCP server failed to bind {DEFAULT_MCP_ADDR}") }));
+            deps.bridge.emit("tavi://bridge-log", json!({ "level": "WARN", "message": format!("MCP server failed to bind {DEFAULT_MCP_ADDR}") }));
             return;
         };
         deps.hub.set_mcp_listening(true);
-        deps.bridge.emit("vexel://bridge-log", json!({ "level": "INFO", "message": format!("Read-only MCP server listening on http://{DEFAULT_MCP_ADDR}/mcp") }));
+        deps.bridge.emit("tavi://bridge-log", json!({ "level": "INFO", "message": format!("Read-only MCP server listening on http://{DEFAULT_MCP_ADDR}/mcp") }));
         loop {
             if let Ok((stream, _)) = listener.accept().await {
                 let d = Arc::clone(&deps);

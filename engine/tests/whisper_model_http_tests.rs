@@ -1,10 +1,10 @@
 use std::fs;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use vexel_lib::adapters::whisper_model_http::{
+use tavi_lib::adapters::whisper_model_http::{
     parse_byte_range, sanitize_model_rel_path, serve_whisper_http_loop,
 };
-use vexel_lib::adapters::whisper_model_store::whisper_store_root;
+use tavi_lib::adapters::whisper_model_store::whisper_store_root;
 
 #[test]
 fn rejects_path_traversal_and_parses_ranges() {
@@ -20,7 +20,7 @@ fn rejects_path_traversal_and_parses_ranges() {
 
 #[tokio::test]
 async fn streams_model_files_with_token_range_and_corp_headers() {
-    let base = std::env::temp_dir().join(format!("vexel_model_http_test_{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("tavi_model_http_test_{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     let target = whisper_store_root(&base).join("onnx-community/moonshine-base-ONNX/config.json");
     fs::create_dir_all(target.parent().unwrap()).unwrap();

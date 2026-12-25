@@ -218,7 +218,7 @@ mod tests {
             account: None, positions: &[], proposed_ghost: None, has_snapshot: false,
             ts_utc: unix_secs_to_iso_utc(1_764_806_400), build_ms: 0.42,
         });
-        assert_eq!(snap.schema, "vexel.market_context.v1");
+        assert_eq!(snap.schema, "tavi.market_context.v1");
         assert_eq!(snap.execution_mode, "READ_ONLY_GHOST_ONLY");
         assert_eq!(snap.pinned_drawings.as_ref().unwrap().len(), 1);
         assert!(snap.recent_bars.is_none());

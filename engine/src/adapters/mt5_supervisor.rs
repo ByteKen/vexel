@@ -27,7 +27,7 @@ use crate::use_cases::mt5_ini::build_startup_ini;
 
 struct Inner {
     state: SupervisorState, child: Option<Child>, managed_pid: Option<u32>,
-    launched_by_vexel: bool, terminal_path: Option<String>, data_dir: Option<PathBuf>,
+    launched_by_tavi: bool, terminal_path: Option<String>, data_dir: Option<PathBuf>,
     log_cursor: LogCursor, temp_ini_path: Option<PathBuf>, passwordless_ini: Option<String>,
     password_stripped: bool, last_error: Option<String>,
 }
@@ -69,7 +69,7 @@ impl WindowsMt5Supervisor {
         Self {
             inner: Mutex::new(Inner {
                 state: SupervisorState::Stopped, child: None, managed_pid: adopted_pid,
-                launched_by_vexel: adopted_pid.is_some(), terminal_path: None, data_dir: None,
+                launched_by_tavi: adopted_pid.is_some(), terminal_path: None, data_dir: None,
                 log_cursor: LogCursor::default(), temp_ini_path: None, passwordless_ini: None,
                 password_stripped: true, last_error: None,
             }),
@@ -84,7 +84,7 @@ impl WindowsMt5Supervisor {
             .or_else(|| self.state_dir.as_deref().map(|d| { let _ = std::fs::create_dir_all(d); d.to_path_buf() }))
             .unwrap_or_else(std::env::temp_dir);
         let seq = self.ini_seq.fetch_add(1, Ordering::Relaxed) + 1;
-        dir.join(format!("vexel_mt5_{}_{seq}.ini", std::process::id()))
+        dir.join(format!("tavi_mt5_{}_{seq}.ini", std::process::id()))
     }
 
     fn bind_managed_pid(&self, pid: u32) {
@@ -192,7 +192,7 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
 
         let mut g = self.inner.lock().map_err(|_| ApiError::new("SUPERVISOR_LOCK_ERROR", "Lock poisoned."))?;
         if let Some(old_ini) = g.temp_ini_path.replace(ini_path) { delete_ini(&old_ini); }
-        g.child = Some(child); g.managed_pid = Some(pid); g.launched_by_vexel = true;
+        g.child = Some(child); g.managed_pid = Some(pid); g.launched_by_tavi = true;
         g.terminal_path = Some(exe.to_string_lossy().into_owned()); g.data_dir = data_dir;
         g.log_cursor = log_cursor; g.passwordless_ini = Some(safe_ini);
         g.password_stripped = !has_pwd; g.state = SupervisorState::WaitingHandshake; g.last_error = None;
@@ -204,13 +204,13 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
         let (pid, owned) = match self.inner.lock() {
             Ok(mut g) => {
                 g.state = SupervisorState::Connected; g.last_error = None;
-                if !g.launched_by_vexel {
+                if !g.launched_by_tavi {
                     if let Some(hidden_pid) = find_hidden_mt5_pid() {
                         self.bind_managed_pid(hidden_pid);
-                        g.managed_pid = Some(hidden_pid); g.launched_by_vexel = true;
+                        g.managed_pid = Some(hidden_pid); g.launched_by_tavi = true;
                     }
                 }
-                (g.managed_pid, g.launched_by_vexel)
+                (g.managed_pid, g.launched_by_tavi)
             }
             Err(_) => (None, false),
         };
@@ -221,8 +221,8 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
         let (mut child, pid, owned, data_dir) = {
             let mut g = self.inner.lock().map_err(|_| ApiError::new("SUPERVISOR_LOCK_ERROR", "Lock poisoned."))?;
             if let Some(ini) = g.temp_ini_path.take() { delete_ini(&ini); }
-            let owned = g.launched_by_vexel;
-            g.password_stripped = true; g.launched_by_vexel = false;
+            let owned = g.launched_by_tavi;
+            g.password_stripped = true; g.launched_by_tavi = false;
             g.state = SupervisorState::Stopped; g.last_error = None;
             (g.child.take(), g.managed_pid.take(), owned, g.data_dir.clone())
         };
@@ -233,7 +233,7 @@ impl TerminalSupervisorPort for WindowsMt5Supervisor {
         Ok(())
     }
 
-    fn stop_if_managed(&self) { if self.inner.lock().map(|g| g.launched_by_vexel).unwrap_or(false) { let _ = self.stop_managed(); } }
+    fn stop_if_managed(&self) { if self.inner.lock().map(|g| g.launched_by_tavi).unwrap_or(false) { let _ = self.stop_managed(); } }
     fn show_window(&self) -> Result<bool, ApiError> { self.keep_hidden.store(false, Ordering::Relaxed); Ok(set_mt5_windows_state(self.inner.lock().ok().and_then(|g| g.managed_pid), true)) }
     fn minimize_window(&self) -> Result<bool, ApiError> { self.keep_hidden.store(true, Ordering::Relaxed); Ok(set_mt5_windows_state(self.inner.lock().ok().and_then(|g| g.managed_pid), false)) }
 

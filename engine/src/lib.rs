@@ -77,7 +77,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .register_asynchronous_uri_scheme_protocol("vexel-model", |ctx, req, responder| {
+        .register_asynchronous_uri_scheme_protocol("tavi-model", |ctx, req, responder| {
             let dir = ctx.app_handle().path().app_data_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
             tauri::async_runtime::spawn_blocking(move || responder.respond(serve_whisper_model_request(&dir, &req)));
         })
@@ -96,9 +96,9 @@ pub fn run() {
 
             let app_dir = app.path().app_data_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
             let repo: Arc<dyn WorkspaceRepositoryPort> = Arc::new(
-                SqliteWorkspaceRepo::open(&app_dir.join("vexel.db"))
+                SqliteWorkspaceRepo::open(&app_dir.join("tavi.db"))
                     .or_else(|_| SqliteWorkspaceRepo::open_in_memory())
-                    .expect("failed to initialize Vexel SQLite database"),
+                    .expect("failed to initialize Tavi SQLite database"),
             );
 
             let supervisor = Arc::new(WindowsMt5Supervisor::with_state_dir(app_dir.clone()));
@@ -160,7 +160,7 @@ pub fn run() {
             spawn_log_watcher(
                 Arc::clone(&supervisor),
                 Arc::new(move |level, message| {
-                    log_bridge.emit("vexel://bridge-log", serde_json::json!({ "level": level, "message": message }));
+                    log_bridge.emit("tavi://bridge-log", serde_json::json!({ "level": level, "message": message }));
                 }),
             );
 
@@ -198,7 +198,7 @@ pub fn run() {
                         .unwrap_or(true);
                     #[cfg(target_os = "linux")]
                     let hide = wants_tray
-                        && window.app_handle().tray_by_id("vexel-tray").is_some()
+                        && window.app_handle().tray_by_id("tavi-tray").is_some()
                         && has_linux_tray_host();
                     #[cfg(not(target_os = "linux"))]
                     let hide = wants_tray;
@@ -228,7 +228,7 @@ pub fn run() {
             delete_local_whisper_model,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Vexel desktop shell")
+        .expect("error while building Tavi desktop shell")
         .run(|app_handle, event| match event {
             tauri::RunEvent::Exit => {
                 if let Some(state) = app_handle.try_state::<AppState>() {

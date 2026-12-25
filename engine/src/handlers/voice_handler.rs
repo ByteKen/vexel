@@ -72,7 +72,7 @@ pub async fn download_local_whisper_model(
     let app_dir = state.app_dir.clone();
     let emit_app = app.clone();
     let result = download_whisper_model(&app_dir, cancel_flag, move |progress| {
-        let _ = emit_app.emit("vexel://whisper-download", progress);
+        let _ = emit_app.emit("tavi://whisper-download", progress);
     })
     .await
     .map(|st| voice.apply_base_url(st));

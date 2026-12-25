@@ -5,9 +5,9 @@ use crate::domain::market::{
 };
 use crate::domain::workspace::TradeHistoryRecord;
 
-pub const BRIDGE_PROTOCOL_VERSION: &str = "vexel.bridge.v1";
-pub const BUNDLED_EA_VERSION: &str = "1.48";
-pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\vexel-mt5-bridge";
+pub const BRIDGE_PROTOCOL_VERSION: &str = "tavi.bridge.v1";
+pub const BUNDLED_EA_VERSION: &str = "1.49";
+pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\tavi-mt5-bridge";
 pub const DEFAULT_TCP_ADDR: &str = "127.0.0.1:7410";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,7 +25,7 @@ pub struct EconomicCalendarEvent {
     pub previous: String,
 }
 
-/// Newline-delimited JSON messages sent from MQL5 `VexelBridge.mq5` to Rust.
+/// Newline-delimited JSON messages sent from MQL5 `TaviBridge.mq5` to Rust.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum EaInboundMsg {
@@ -99,7 +99,7 @@ pub enum EaInboundMsg {
     },
 }
 
-/// Newline-delimited JSON messages sent from Rust to MQL5 `VexelBridge.mq5`.
+/// Newline-delimited JSON messages sent from Rust to MQL5 `TaviBridge.mq5`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum EaOutboundMsg {
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn round_trips_bridge_frames() {
-        let raw = r#"{"type":"hello","protocol":"vexel.bridge.v1","ea_version":"1.0.0","transport":"NAMED_PIPE","login":"51284902","server":"ICMarketsSC-Demo"}"#;
+        let raw = r#"{"type":"hello","protocol":"tavi.bridge.v1","ea_version":"1.0.0","transport":"NAMED_PIPE","login":"51284902","server":"ICMarketsSC-Demo"}"#;
         let msg = decode_inbound_frame(raw).expect("valid hello");
         match msg {
             EaInboundMsg::Hello { login, transport, .. } => {

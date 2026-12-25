@@ -110,7 +110,7 @@ impl Mt5BridgeServer {
         if let Ok(mut m) = self.pending_calendar.lock() { m.clear(); }
         if let Ok(mut m) = self.pending_pings.lock() { m.clear(); }
         if let Ok(g) = self.on_disconnect.lock() { if let Some(cb) = g.as_ref() { cb(); } }
-        self.emit("vexel://bridge-status", serde_json::json!({ "connected": false }));
+        self.emit("tavi://bridge-status", serde_json::json!({ "connected": false }));
     }
 
     pub fn roll_tick_counter(&self) { self.ticks_per_sec.store(self.ticks_window.swap(0, Ordering::Relaxed), Ordering::Relaxed); }
@@ -194,33 +194,33 @@ impl Mt5BridgeServer {
                     g.login = login.clone(); g.server = server.clone(); g.connected = true;
                 }
                 if let Ok(cb) = self.on_hello.lock() { if let Some(f) = cb.as_ref() { f(); } }
-                self.emit("vexel://bridge-status", serde_json::json!({ "connected": true }));
-                self.emit("vexel://bridge-log", serde_json::json!({ "level": "INFO", "message": format!("VexelBridge EA connected · #{login} ({server})") }));
+                self.emit("tavi://bridge-status", serde_json::json!({ "connected": true }));
+                self.emit("tavi://bridge-log", serde_json::json!({ "level": "INFO", "message": format!("TaviBridge EA connected · #{login} ({server})") }));
             }
             EaInboundMsg::Tick { symbol, bid, ask, spread_pips, ts_ms, bar } => {
                 self.ticks_window.fetch_add(1, Ordering::Relaxed);
-                self.emit("vexel://tick", serde_json::json!({ "symbol": symbol, "bid": bid, "ask": ask, "spreadPips": spread_pips, "timestampMs": ts_ms, "bar": bar }));
+                self.emit("tavi://tick", serde_json::json!({ "symbol": symbol, "bid": bid, "ask": ask, "spreadPips": spread_pips, "timestampMs": ts_ms, "bar": bar }));
             }
             EaInboundMsg::AccountState { account } => {
                 if let Ok(mut g) = self.state.lock() { g.last_account = Some(account.clone()); }
-                self.emit("vexel://account", serde_json::json!(account));
+                self.emit("tavi://account", serde_json::json!(account));
             }
             EaInboundMsg::PositionsSnapshot { positions } => {
                 if let Ok(mut g) = self.state.lock() { g.last_positions = positions.clone(); }
-                self.emit("vexel://positions", serde_json::json!(positions));
+                self.emit("tavi://positions", serde_json::json!(positions));
             }
             EaInboundMsg::OrdersSnapshot { orders } => {
                 if let Ok(mut g) = self.state.lock() { g.last_orders = orders.clone(); }
-                self.emit("vexel://orders", serde_json::json!(orders));
+                self.emit("tavi://orders", serde_json::json!(orders));
             }
             EaInboundMsg::DealsSnapshot { deals } => {
                 if let Ok(mut g) = self.state.lock() { g.last_deals = deals.clone(); }
-                self.emit("vexel://deals", serde_json::json!(deals));
+                self.emit("tavi://deals", serde_json::json!(deals));
             }
             EaInboundMsg::SymbolsSnapshot { server, total, aliases, symbols } => {
                 let catalog = BrokerSymbolsCatalog { server, total, aliases, symbols };
                 if let Ok(mut g) = self.state.lock() { g.last_symbols = catalog.clone(); }
-                self.emit("vexel://symbols", serde_json::json!(catalog));
+                self.emit("tavi://symbols", serde_json::json!(catalog));
             }
             EaInboundMsg::SymbolsRes { req_id, total, symbols } => {
                 if let Some(tx) = self.pending_symbols.lock().ok().and_then(|mut m| m.remove(&req_id)) { let _ = tx.send((total, symbols)); }

@@ -103,7 +103,7 @@ pub async fn connect_mt5_account(
     .await
     .map_err(|e| ApiError::new("CRED_TASK_ERR", format!("Credential task failed: {e}")))??;
     if let Some(msg) = cred_warn {
-        state.bridge.emit("vexel://bridge-log", serde_json::json!({ "level": "WARN", "message": msg }));
+        state.bridge.emit("tavi://bridge-log", serde_json::json!({ "level": "WARN", "message": msg }));
     }
 
     let live = state.bridge.stats();
@@ -237,7 +237,7 @@ pub async fn fetch_economic_calendar(
         Ok(events) => Ok(store_calendar_cache(week_key, events)),
         Err(err) => {
             let msg = if err.code == "CALENDAR_TIMEOUT" {
-                format!("VexelBridge EA v{BUNDLED_EA_VERSION} did not respond in time. Restart Vexel if an older EA is still attached.")
+                format!("TaviBridge EA v{BUNDLED_EA_VERSION} did not respond in time. Restart Tavi if an older EA is still attached.")
             } else {
                 err.message.clone()
             };

@@ -9,7 +9,7 @@ const RUN_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(windows)]
 const APPROVED_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 #[cfg(windows)]
-const VALUE_NAME: &str = "VexelTerminal";
+const VALUE_NAME: &str = "TaviTerminal";
 
 pub(crate) fn clean_exe_path(path: &Path) -> String {
     let raw = path.to_string_lossy();
@@ -115,7 +115,7 @@ impl AutostartPort for WindowsAutostartAdapter {
 
 impl WindowsAutostartAdapter {
     /// On release builds, repairs any existing autostart entry whose path or launch args went stale
-    /// (e.g., legacy `--background` flag, leftover `target/debug/vexel.exe`, or moved AppImage).
+    /// (e.g., legacy `--background` flag, leftover `target/debug/tavi.exe`, or moved AppImage).
     pub fn refresh_if_registered(&self) {
         if cfg!(debug_assertions) { return; }
         #[cfg(windows)]
@@ -161,7 +161,7 @@ pub(crate) fn build_macos_launch_agent_plist(exe_path: &str) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
-<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>com.vexel.terminal</string>\n\
+<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>com.tavi.terminal</string>\n\
   <key>LimitLoadToSessionType</key>\n  <string>Aqua</string>\n\
   <key>ProgramArguments</key>\n  <array>\n    <string>{escaped}</string>\n  </array>\n\
   <key>RunAtLoad</key>\n  <true/>\n</dict>\n</plist>\n"
@@ -172,23 +172,23 @@ pub(crate) fn build_macos_launch_agent_plist(exe_path: &str) -> String {
 pub(crate) fn build_linux_desktop_entry(exe_path: &str) -> String {
     let escaped = exe_path.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%");
     format!(
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Vexel\n\
-Comment=Low-latency MetaTrader 5 terminal\nIcon=vexel\n\
+        "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Tavi\n\
+Comment=Low-latency MetaTrader 5 terminal\nIcon=tavi\n\
 Exec=\"{escaped}\"\nTerminal=false\nHidden=false\nX-GNOME-Autostart-enabled=true\n"
     )
 }
 
 #[cfg(target_os = "macos")]
 fn autostart_file_path() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/LaunchAgents/com.vexel.terminal.plist"))
+    std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/LaunchAgents/com.tavi.terminal.plist"))
 }
 
 #[cfg(target_os = "linux")]
 fn autostart_file_path() -> Option<PathBuf> {
     if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
-        return Some(PathBuf::from(xdg).join("autostart/vexel.desktop"));
+        return Some(PathBuf::from(xdg).join("autostart/tavi.desktop"));
     }
-    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config/autostart/vexel.desktop"))
+    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config/autostart/tavi.desktop"))
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -228,20 +228,20 @@ mod tests {
 
     #[test]
     fn validates_registered_paths_debug_builds_and_startup_approved_flags() {
-        let win_cmd = build_windows_run_command(r"C:\Program Files\Vexel\vexel.exe");
-        assert_eq!(win_cmd, r#""C:\Program Files\Vexel\vexel.exe""#);
-        assert_eq!(parse_registered_exe_path(&win_cmd), Some(PathBuf::from(r"C:\Program Files\Vexel\vexel.exe")));
-        assert_eq!(parse_registered_exe_path(r#""\\?\C:\Users\me\AppData\Local\Vexel\vexel.exe" --background"#), Some(PathBuf::from(r"C:\Users\me\AppData\Local\Vexel\vexel.exe")));
+        let win_cmd = build_windows_run_command(r"C:\Program Files\Tavi\tavi.exe");
+        assert_eq!(win_cmd, r#""C:\Program Files\Tavi\tavi.exe""#);
+        assert_eq!(parse_registered_exe_path(&win_cmd), Some(PathBuf::from(r"C:\Program Files\Tavi\tavi.exe")));
+        assert_eq!(parse_registered_exe_path(r#""\\?\C:\Users\me\AppData\Local\Tavi\tavi.exe" --background"#), Some(PathBuf::from(r"C:\Users\me\AppData\Local\Tavi\tavi.exe")));
         assert!(parse_registered_exe_path("   ").is_none());
-        assert!(is_dev_debug_exe(Path::new(r"D:\Projects\Vexel\engine\target\debug\vexel.exe")) && !is_dev_debug_exe(Path::new(r"C:\Program Files\Vexel\vexel.exe")));
+        assert!(is_dev_debug_exe(Path::new(r"D:\Projects\Tavi\engine\target\debug\tavi.exe")) && !is_dev_debug_exe(Path::new(r"C:\Program Files\Tavi\tavi.exe")));
         assert!(is_startup_approved_bytes(&[0x02, 0, 0, 0]) && is_startup_approved_bytes(&[]) && !is_startup_approved_bytes(&[0x03, 0, 0, 0]));
     }
 
     #[test]
     fn builds_escaped_macos_plist_and_linux_desktop_entry() {
-        let plist = build_macos_launch_agent_plist("/Applications/Vexel & Co.app/Contents/MacOS/vexel");
-        assert!(plist.contains("Vexel &amp; Co.app") && plist.contains("<string>Aqua</string>") && !plist.contains("--background"));
-        let desktop = build_linux_desktop_entry("/opt/Vexel \"100%\"/vexel");
-        assert!(desktop.contains("Exec=\"/opt/Vexel \\\"100%%\\\"/vexel\"\n") && desktop.contains("Icon=vexel") && !desktop.contains("--background"));
+        let plist = build_macos_launch_agent_plist("/Applications/Tavi & Co.app/Contents/MacOS/tavi");
+        assert!(plist.contains("Tavi &amp; Co.app") && plist.contains("<string>Aqua</string>") && !plist.contains("--background"));
+        let desktop = build_linux_desktop_entry("/opt/Tavi \"100%\"/tavi");
+        assert!(desktop.contains("Exec=\"/opt/Tavi \\\"100%%\\\"/tavi\"\n") && desktop.contains("Icon=tavi") && !desktop.contains("--background"));
     }
 }

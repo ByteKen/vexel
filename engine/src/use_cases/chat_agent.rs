@@ -6,7 +6,7 @@ use crate::adapters::llm_gemini::stream_gemini_turn;
 use crate::adapters::llm_http::LlmStreamChunk;
 use crate::adapters::llm_openai::stream_openai_turn;
 use crate::adapters::mcp_server::McpDeps;
-use crate::adapters::mcp_tools::{handle_tool_call_with_tz, tool_definitions};
+use crate::adapters::mcp_tools::{handle_tool_call_with_source, tool_definitions};
 use crate::adapters::web_research::{execute_web_tool, web_tool_definitions};
 use crate::domain::chat::{
     resolve_effective_base_url, AiChatConfig, AiProviderId, ChatSendRequest, LlmMessage,
@@ -205,13 +205,13 @@ pub async fn run_chat_agent_turn<E: Fn(Value) + Send + Sync + 'static>(
                 let (t, sum, success) = execute_suggest_watch(&req_id, &tc.id, &tc.arguments, &req.symbol, &req.timeframe, emit.as_ref());
                 (t, None, success, Some(sum))
             } else if ALLOWED_TOOLS.contains(&tc.name.as_str()) {
-                let (t, i, success) = extract_tool_result_parts(&handle_tool_call_with_tz(&deps, &tc.name, &tc.arguments, req.chart_tz_offset_min).await);
+                let (t, i, success) = extract_tool_result_parts(&handle_tool_call_with_source(&deps, &tc.name, &tc.arguments, req.chart_tz_offset_min, "ai-chat").await);
                 (t, i, success, None)
             } else if cfg.enable_web_search && WEB_TOOLS.contains(&tc.name.as_str()) {
                 let (body, success) = execute_web_tool(&tc.name, &tc.arguments).await;
                 (body, None, success, None)
             } else {
-                (format!("Tool '{}' is not permitted in Vexel read-only mode.", tc.name), None, false, None)
+                (format!("Tool '{}' is not permitted in Tavi read-only mode.", tc.name), None, false, None)
             };
             let duration_ms = tool_started.elapsed().as_millis() as u64;
             if tc.name == "propose_ghost_setup" && ok {

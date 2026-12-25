@@ -3,22 +3,22 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use vexel_lib::adapters::agent_hub::AgentHub;
-use vexel_lib::adapters::mcp_server::{dispatch_mcp_json_rpc, McpDeps};
-use vexel_lib::adapters::mt5_bridge::Mt5BridgeServer;
-use vexel_lib::adapters::mt5_listeners::serve_stream;
-use vexel_lib::adapters::mtf_cache::ensure_mtf_warm;
-use vexel_lib::adapters::sqlite_repo::SqliteWorkspaceRepo;
-use vexel_lib::domain::context_v2::{EventMode, StructureQuality, SwingScope};
-use vexel_lib::domain::context_v2_pois::MacroCalendarItem;
-use vexel_lib::domain::market::Bar;
-use vexel_lib::domain::structure::{LiveQuoteSnapshot, MarketBias};
-use vexel_lib::use_cases::market_context_v2::{build_market_context_v2, ContextBuildInputV2};
-use vexel_lib::use_cases::pois_v2::{detect_filtered_sweeps, detect_fvgs, detect_liquidity_pools};
-use vexel_lib::use_cases::replay_eval::run_ab_replay;
-use vexel_lib::use_cases::replay_scenarios::build_50_replay_scenarios;
-use vexel_lib::use_cases::structure_indicators::{compute_atr14_series, parse_iso_to_unix_secs};
-use vexel_lib::use_cases::structure_v2::{analyze_structure_v2, detect_alternating_swings};
+use tavi_lib::adapters::agent_hub::AgentHub;
+use tavi_lib::adapters::mcp_server::{dispatch_mcp_json_rpc, McpDeps};
+use tavi_lib::adapters::mt5_bridge::Mt5BridgeServer;
+use tavi_lib::adapters::mt5_listeners::serve_stream;
+use tavi_lib::adapters::mtf_cache::ensure_mtf_warm;
+use tavi_lib::adapters::sqlite_repo::SqliteWorkspaceRepo;
+use tavi_lib::domain::context_v2::{EventMode, StructureQuality, SwingScope};
+use tavi_lib::domain::context_v2_pois::MacroCalendarItem;
+use tavi_lib::domain::market::Bar;
+use tavi_lib::domain::structure::{LiveQuoteSnapshot, MarketBias};
+use tavi_lib::use_cases::market_context_v2::{build_market_context_v2, ContextBuildInputV2};
+use tavi_lib::use_cases::pois_v2::{detect_filtered_sweeps, detect_fvgs, detect_liquidity_pools};
+use tavi_lib::use_cases::replay_eval::run_ab_replay;
+use tavi_lib::use_cases::replay_scenarios::build_50_replay_scenarios;
+use tavi_lib::use_cases::structure_indicators::{compute_atr14_series, parse_iso_to_unix_secs};
+use tavi_lib::use_cases::structure_v2::{analyze_structure_v2, detect_alternating_swings};
 
 fn bar(t: i64, o: f64, h: f64, l: f64, c: f64, v: u64) -> Bar { Bar { time: t, open: o, high: h, low: l, close: c, volume: v } }
 fn all_feeds() -> Vec<String> { ["ohlcv", "ticks", "drawings", "structure", "account", "vision"].iter().map(|s| (*s).into()).collect() }
@@ -173,7 +173,7 @@ async fn mtf_lazy_fetch_warms_htf_and_enforces_1500ms_timeout() {
     let (cr, mut cw) = tokio::io::split(cli_io);
     let mut clines = BufReader::new(cr).lines();
     let _welcome = clines.next_line().await.unwrap().unwrap();
-    cw.write_all(b"{\"type\":\"hello\",\"protocol\":\"vexel.bridge.v1\",\"ea_version\":\"1.44\",\"transport\":\"LOCAL_TCP\",\"login\":\"1\",\"server\":\"Demo\"}\n").await.unwrap();
+    cw.write_all(b"{\"type\":\"hello\",\"protocol\":\"tavi.bridge.v1\",\"ea_version\":\"1.44\",\"transport\":\"LOCAL_TCP\",\"login\":\"1\",\"server\":\"Demo\"}\n").await.unwrap();
     tokio::time::sleep(Duration::from_millis(20)).await;
 
     // Respond only to 1H with 35 bars; intentionally ignore 4H to verify hard 1500ms timeout!
@@ -213,13 +213,13 @@ async fn mcp_prompts_v2_context_and_grounded_citations() {
 
     let plist = dispatch_mcp_json_rpc(&deps, r#"{"jsonrpc":"2.0","id":1,"method":"prompts/list"}"#).await.unwrap();
     assert_eq!(plist.pointer("/result/prompts").unwrap().as_array().unwrap().len(), 3);
-    let pget = dispatch_mcp_json_rpc(&deps, r#"{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"vexel_two_stage_analysis","arguments":{"symbol":"GOLD","timeframe":"5m"}}}"#).await.unwrap();
+    let pget = dispatch_mcp_json_rpc(&deps, r#"{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"tavi_two_stage_analysis","arguments":{"symbol":"GOLD","timeframe":"5m"}}}"#).await.unwrap();
     assert!(pget.pointer("/result/messages/0/content/text").unwrap().as_str().unwrap().contains("STAGE 2"));
 
     let ctx_req = serde_json::json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "get_market_context", "arguments": { "symbol": sc.symbol, "timeframe": "5m", "schema_version": "v2" } } }).to_string();
     let ctx_res = dispatch_mcp_json_rpc(&deps, &ctx_req).await.unwrap();
     let ctx_json: Value = serde_json::from_str(ctx_res.pointer("/result/content/0/text").unwrap().as_str().unwrap()).unwrap();
-    assert_eq!(ctx_json.get("schema").and_then(Value::as_str), Some("vexel.market_context.v2"));
+    assert_eq!(ctx_json.get("schema").and_then(Value::as_str), Some("tavi.market_context.v2"));
     assert_eq!(ctx_json.get("dataReady").and_then(Value::as_bool), Some(true));
     assert!(ctx_json.get("estimatedTokens").and_then(Value::as_u64).unwrap() < 2_000);
 

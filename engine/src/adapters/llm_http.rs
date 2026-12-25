@@ -16,7 +16,7 @@ pub fn build_http_client() -> Result<Client, ApiError> {
         .connect_timeout(Duration::from_secs(15))
         .read_timeout(Duration::from_secs(120))
         .tcp_keepalive(Duration::from_secs(30))
-        .user_agent("Vexel-Terminal/1.0")
+        .user_agent("Tavi-Terminal/1.0")
         .build()
         .map_err(|e| ApiError::new("AI_HTTP_INIT", format!("HTTP client error: {e}")))
 }

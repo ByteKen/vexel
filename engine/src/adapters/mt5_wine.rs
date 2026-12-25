@@ -198,7 +198,7 @@ pub fn build_mt5_launch_command(
         let prefix = detect_wine_prefix(exe);
         let launcher = crate::adapters::mt5_wine_launcher::resolve_wine_launcher(prefix.as_deref(), custom_runner).ok_or_else(|| ApiError::new(
             "WINE_NOT_FOUND",
-            "Wine not found for this prefix. Set a custom Wine/CrossOver/Whisky/Bottles runner in Advanced settings (or VEXEL_WINE_BIN), or attach MT5 over TCP 127.0.0.1:7410.",
+            "Wine not found for this prefix. Set a custom Wine/CrossOver/Whisky/Bottles runner in Advanced settings (or TAVI_WINE_BIN), or attach MT5 over TCP 127.0.0.1:7410.",
         ))?;
         let mut cmd = Command::new(&launcher.program);
         cmd.args(&launcher.pre_args).envs(launcher.envs.iter().cloned()).arg(to_wine_windows_path(prefix.as_deref(), exe));
@@ -219,14 +219,14 @@ mod tests {
         let prefix = PathBuf::from("/home/trader/.wine");
         let inside = prefix.join("drive_c/Program Files/MetaTrader 5/terminal64.exe");
         assert_eq!(to_wine_windows_path(Some(&prefix), &inside), r"C:\Program Files\MetaTrader 5\terminal64.exe");
-        assert_eq!(to_wine_windows_path(Some(&prefix), Path::new("/tmp/vexel.ini")), r"Z:\tmp\vexel.ini");
+        assert_eq!(to_wine_windows_path(Some(&prefix), Path::new("/tmp/tavi.ini")), r"Z:\tmp\tavi.ini");
         let mounts = vec![('Z', PathBuf::from("/")), ('D', PathBuf::from("/mnt/shared"))];
         assert_eq!(match_wine_drive(Path::new("/mnt/shared/mt5/boot.ini"), None, &mounts).as_deref(), Some(r"D:\mt5\boot.ini"));
     }
 
     #[test]
     fn detects_prefix_resolves_data_dir_and_creates_wine_temp_dir() {
-        let base = std::env::temp_dir().join(format!("vexel_wine_test_{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("tavi_wine_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let root = base.join("Application Support");
         let install = root.join("drive_c/Program Files/MetaTrader 5");
@@ -238,7 +238,7 @@ mod tests {
         assert_eq!(resolve_wine_data_dir(&exe).as_deref(), Some(term_data.as_path()));
         let temp_dir = wine_temp_dir_for_exe(&exe).expect("wine temp dir");
         assert!(temp_dir.is_dir());
-        assert_eq!(to_wine_windows_path(Some(&root), &temp_dir.join("vexel_mt5_1.ini")), r"C:\windows\temp\vexel_mt5_1.ini");
+        assert_eq!(to_wine_windows_path(Some(&root), &temp_dir.join("tavi_mt5_1.ini")), r"C:\windows\temp\tavi_mt5_1.ini");
         #[cfg(unix)] {
             let ext = base.join("external"); std::fs::create_dir_all(&ext).unwrap(); std::fs::create_dir_all(root.join("dosdevices")).unwrap();
             std::os::unix::fs::symlink(&ext, root.join("dosdevices/d:")).unwrap();

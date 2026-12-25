@@ -10,7 +10,7 @@ pub fn tool_definitions() -> Value {
     let mut list = vec![
         json!({
             "name": "get_market_context",
-            "description": "Read-only: returns live vexel.market_context.v2 (or v1) JSON with quote, compact OHLCV tuples, MTF htfSummary (1D/4H/1H/15m), alternating swings, quality-scored BOS/CHoCH, FVGs/OBs/EQH-EQL pools/sweeps, named sessions, ER20 regime, eventContext, pinned drawings, and MT5 exposure.",
+            "description": "Read-only: returns live tavi.market_context.v2 (or v1) JSON with quote, compact OHLCV tuples, MTF htfSummary (1D/4H/1H/15m), alternating swings, quality-scored BOS/CHoCH, FVGs/OBs/EQH-EQL pools/sweeps, named sessions, ER20 regime, eventContext, pinned drawings, and MT5 exposure.",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
             "inputSchema": {
                 "type": "object",
@@ -30,13 +30,13 @@ pub fn tool_definitions() -> Value {
         }),
         json!({
             "name": "capture_chart_snapshot",
-            "description": "Read-only: captures a PNG screenshot of the annotated live Vexel chart canvas (candles + indicators + user drawings).",
+            "description": "Read-only: captures a PNG screenshot of the annotated live Tavi chart canvas (candles + indicators + user drawings).",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "inputSchema": { "type": "object", "properties": { "symbol": { "type": "string" } } }
         }),
         json!({
             "name": "propose_ghost_setup",
-            "description": "Non-executing: plots a dashed Ghost Setup on the Vexel chart for manual human review and ticket pre-fill. NEVER executes a live MT5 order. Optionally pass `cited_ids`, `entry_ref_id`, `sl_ref_id`, or `tp_ref_id` to record v2 context IDs for grounding.",
+            "description": "Non-executing: plots a dashed Ghost Setup on the Tavi chart for manual human review and ticket pre-fill. NEVER executes a live MT5 order. Optionally pass `cited_ids`, `entry_ref_id`, `sl_ref_id`, or `tp_ref_id` to record v2 context IDs for grounding.",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "inputSchema": {
                 "type": "object", "required": ["symbol", "side", "entry", "sl", "tp"],
@@ -69,14 +69,15 @@ fn collect_arg_citations(args: &Value) -> Vec<String> {
 }
 
 pub async fn handle_tool_call(deps: &McpDeps, name: &str, args: &Value) -> Value {
-    handle_tool_call_with_tz(deps, name, args, None).await
+    handle_tool_call_with_source(deps, name, args, None, "mcp").await
 }
 
-pub async fn handle_tool_call_with_tz(
+pub async fn handle_tool_call_with_source(
     deps: &McpDeps,
     name: &str,
     args: &Value,
     default_tz_offset_min: Option<i32>,
+    ghost_source: &str,
 ) -> Value {
     if let Some(res) = handle_plan_tool_call(deps, name, args, default_tz_offset_min).await {
         return res;
@@ -128,7 +129,7 @@ pub async fn handle_tool_call_with_tz(
             let lots = args.get("lots").and_then(Value::as_f64).unwrap_or(0.25);
             let rationale = args.get("rationale").and_then(Value::as_str).unwrap_or("Proposed via local MCP").to_string();
             let cited = collect_arg_citations(args);
-            match build_validated_ghost_setup(deps.hub.next_id("ghost"), symbol, side, order_type, entry, sl, tp, lots, rationale, "mcp".into(), now_iso_utc()) {
+            match build_validated_ghost_setup(deps.hub.next_id("ghost"), symbol, side, order_type, entry, sl, tp, lots, rationale, ghost_source.into(), now_iso_utc()) {
                 Ok(mut prop) => {
                     let report = (!cited.is_empty()).then(|| deps.hub.validate_ghost_citations(&prop.symbol, &cited)).flatten();
                     if let Some(ref rep) = report {

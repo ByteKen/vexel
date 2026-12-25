@@ -39,7 +39,7 @@ fn round2(v: f64) -> f64 {
 }
 
 /// Computes a 24-bin Volume Profile (POC/VAH/VAL/HVNs/LVNs) with 2-row dual-step Value Area
-/// and Anchored VWAP (±1σ) matching Vexel's frontend canvas `computeVolumeProfile` math 1:1.
+/// and Anchored VWAP (±1σ) matching Tavi's frontend canvas `computeVolumeProfile` math 1:1.
 pub fn resolve_vp_intrabar_timeframe(chart_tf: &str) -> Option<&'static str> {
     match chart_tf {
         "1m" => None,

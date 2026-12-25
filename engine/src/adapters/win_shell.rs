@@ -63,11 +63,11 @@ mod tests {
 
     #[test]
     fn enforces_strict_https_external_urls() {
-        assert!(is_allowed_external_url("https://github.com/ByteKen/vexel/releases/tag/v0.2.0"));
-        assert!(!is_allowed_external_url("http://github.com/ByteKen/vexel"));
+        assert!(is_allowed_external_url("https://github.com/ByteKen/tavi/releases/tag/v0.2.0"));
+        assert!(!is_allowed_external_url("http://github.com/ByteKen/tavi"));
         assert!(!is_allowed_external_url("file:///C:/Windows/cmd.exe"));
         assert!(!is_allowed_external_url("javascript:alert(1)"));
-        assert!(!is_allowed_external_url("https://github.com/ByteKen/vexel \"& calc"));
+        assert!(!is_allowed_external_url("https://github.com/ByteKen/tavi \"& calc"));
         assert!(!is_allowed_external_url("https:///etc/passwd"));
     }
 }

@@ -60,7 +60,7 @@ pub fn parse_mt5_log_line(line: &str) -> Option<Mt5LogSignal> {
         let msg = line.split('\t').last().unwrap_or(line).trim().to_string();
         return Some(Mt5LogSignal::BrokerOffline(msg));
     }
-    if (lower.contains("vexelbridge")
+    if (lower.contains("tavibridge")
         && (lower.contains("tcperr=4014") || lower.contains("err=4014") || lower.contains("allow webrequest")))
         || (lower.contains("socketconnect") && lower.contains("4014"))
     {
@@ -69,7 +69,7 @@ pub fn parse_mt5_log_line(line: &str) -> Option<Mt5LogSignal> {
     if lower.contains("liveupdate") && lower.contains("start") {
         return Some(Mt5LogSignal::LiveUpdate);
     }
-    if lower.contains("expert vexelbridge") && lower.contains("loaded successfully") {
+    if lower.contains("expert tavibridge") && lower.contains("loaded successfully") {
         return Some(Mt5LogSignal::EaLoaded);
     }
     if lower.contains("authorized on") && !lower.contains("failed") {
@@ -138,7 +138,7 @@ pub fn apply_log_signal(
             let was_blocked = matches!(*state, SupervisorState::Error | SupervisorState::Updating) || last_error.is_some();
             *state = SupervisorState::WaitingHandshake;
             *last_error = None;
-            was_blocked.then(|| ("INFO", "MT5 authorized — waiting for VexelBridge EA…".into()))
+            was_blocked.then(|| ("INFO", "MT5 authorized — waiting for TaviBridge EA…".into()))
         }
         Mt5LogSignal::EaLoaded => None,
     }
@@ -169,7 +169,7 @@ mod tests {
         let mut err = None;
         let lines = [
             "0\t10:42:00.165\tNetwork\t'10000002': authorization on XMGlobal-MT5 9 failed (Invalid account)",
-            "0\t10:42:00.428\tExperts\texpert VexelBridge (XAUUSD,M15) loaded successfully",
+            "0\t10:42:00.428\tExperts\texpert TaviBridge (XAUUSD,M15) loaded successfully",
         ];
         let emitted: Vec<_> = lines
             .iter()
@@ -221,18 +221,18 @@ mod tests {
 
     #[test]
     fn detects_4014_socket_whitelist_error_from_mql5_logs() {
-        let base = std::env::temp_dir().join(format!("vexel_mql5_log_test_{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("tavi_mql5_log_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let mql5_logs = base.join("MQL5").join("Logs");
         std::fs::create_dir_all(&mql5_logs).unwrap();
         let log_file = mql5_logs.join("20261221.LOG");
-        std::fs::write(&log_file, "0\t10:00:00.000\tVexelBridge\tinit\n").unwrap();
+        std::fs::write(&log_file, "0\t10:00:00.000\tTaviBridge\tinit\n").unwrap();
         let mut cursor = capture_log_cursor(&base);
         assert!(poll_new_log_signals(&base, &mut cursor).is_empty());
 
         std::fs::write(
             &log_file,
-            "0\t10:00:00.000\tVexelBridge\tinit\n0\t10:00:01.000\tVexelBridge\t[VexelBridge] Waiting for Vexel desktop app (pipeErr=0, tcpErr=4014, wsaErr=0)\n",
+            "0\t10:00:00.000\tTaviBridge\tinit\n0\t10:00:01.000\tTaviBridge\t[TaviBridge] Waiting for Tavi desktop app (pipeErr=0, tcpErr=4014, wsaErr=0)\n",
         ).unwrap();
         let sigs = poll_new_log_signals(&base, &mut cursor);
         assert_eq!(sigs, vec![Mt5LogSignal::SocketWhitelistRequired]);

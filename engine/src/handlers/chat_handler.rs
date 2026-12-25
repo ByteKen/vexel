@@ -153,14 +153,14 @@ pub async fn send_ai_chat_message(
     tauri::async_runtime::spawn(async move {
         let emit_app = app.clone();
         let res = run_chat_agent_turn(deps, task_questions, cfg, api_key, request, cancel_flag, move |payload| {
-            let _ = emit_app.emit("vexel://chat-stream", payload);
+            let _ = emit_app.emit("tavi://chat-stream", payload);
         })
         .await;
 
         if let Err(err) = res {
             let kind = if err.code == "AI_CANCELLED" { "cancelled" } else { "error" };
             let _ = app.emit(
-                "vexel://chat-stream",
+                "tavi://chat-stream",
                 json!({ "requestId": req_id, "kind": kind, "message": err.message }),
             );
         }

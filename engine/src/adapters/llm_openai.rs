@@ -169,8 +169,8 @@ where
     }
     if cfg.provider == AiProviderId::Openrouter {
         req = req
-            .header("HTTP-Referer", "https://github.com/ByteKen/vexel")
-            .header("X-Title", "Vexel Terminal");
+            .header("HTTP-Referer", "https://github.com/ByteKen/tavi")
+            .header("X-Title", "Tavi Terminal");
     }
 
     let resp = req

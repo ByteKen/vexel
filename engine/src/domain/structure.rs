@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use crate::domain::market::{Bar, OrderSide, Position};
 
-pub const MARKET_CONTEXT_SCHEMA: &str = "vexel.market_context.v1";
+pub const MARKET_CONTEXT_SCHEMA: &str = "tavi.market_context.v1";
 pub const DEFAULT_MCP_ADDR: &str = "127.0.0.1:7420";
 pub const DEFAULT_WS_ADDR: &str = "127.0.0.1:7421";
 

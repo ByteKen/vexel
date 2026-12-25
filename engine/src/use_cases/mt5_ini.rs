@@ -12,11 +12,11 @@ fn sanitize_ini_value(raw: &str) -> Result<String, ApiError> {
 }
 
 /// Generates an MT5 `/config:<temp.ini>` file. When `password` is `None`, writes
-/// a passwordless version so MT5 `LiveUpdate` relaunches still reload `VexelBridge`
+/// a passwordless version so MT5 `LiveUpdate` relaunches still reload `TaviBridge`
 /// cleanly without retaining any secret on disk.
 ///
 /// Under Wine (`not(windows)`), `AllowDllImport=1` is enabled even for `LocalTcp`
-/// so `VexelBridge` can fall back to `ws2_32.dll` Winsock loopback without requiring
+/// so `TaviBridge` can fall back to `ws2_32.dll` Winsock loopback without requiring
 /// manual `127.0.0.1` WebRequest whitelisting.
 pub fn build_startup_ini(
     profile: &Mt5AccountProfile,
@@ -70,7 +70,7 @@ pub fn build_startup_ini_with_dll(
     lines.push(String::new());
 
     lines.push("[StartUp]".to_string());
-    lines.push("Expert=VexelBridge".to_string());
+    lines.push("Expert=TaviBridge".to_string());
     if let Some(preset) = preset_file {
         lines.push(format!("ExpertParameters={}", sanitize_ini_value(preset)?));
     }
@@ -107,7 +107,7 @@ mod tests {
         assert!(ini.contains("Password=s3cr3t"));
         assert!(ini.contains("AllowDllImport=1"));
         assert!(ini.contains("AllowLiveTrading=1"));
-        assert!(ini.contains("Expert=VexelBridge"));
+        assert!(ini.contains("Expert=TaviBridge"));
     }
 
     #[test]
@@ -117,11 +117,11 @@ mod tests {
             None,
             "EURUSD",
             "H1",
-            Some("VexelBridge.set"),
+            Some("TaviBridge.set"),
         )
         .expect("valid ini");
         assert!(ini.contains(if cfg!(windows) { "AllowDllImport=0" } else { "AllowDllImport=1" }));
-        assert!(ini.contains("ExpertParameters=VexelBridge.set"));
+        assert!(ini.contains("ExpertParameters=TaviBridge.set"));
         assert!(!ini.contains("Password="));
 
         let wine_ini = build_startup_ini_with_dll(
@@ -129,7 +129,7 @@ mod tests {
             None,
             "EURUSD",
             "M15",
-            Some("VexelBridge.set"),
+            Some("TaviBridge.set"),
             true,
         )
         .expect("valid wine ini");

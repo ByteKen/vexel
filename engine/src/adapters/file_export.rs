@@ -8,7 +8,7 @@ pub fn sanitize_export_filename(raw: &str) -> String {
         .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ') { c } else { '_' })
         .collect();
     let trimmed = cleaned.trim().trim_matches('.');
-    if trimmed.is_empty() { "vexel-export.txt".to_string() } else { trimmed.to_string() }
+    if trimmed.is_empty() { "tavi-export.txt".to_string() } else { trimmed.to_string() }
 }
 
 pub fn decode_base64_bytes(raw: &str) -> Result<Vec<u8>, ApiError> {
@@ -123,7 +123,7 @@ mod tests {
     #[test]
     fn sanitizes_export_filenames_and_decodes_base64() {
         assert_eq!(sanitize_export_filename("../../evil/test.pine"), "test.pine");
-        assert_eq!(sanitize_export_filename("..."), "vexel-export.txt");
+        assert_eq!(sanitize_export_filename("..."), "tavi-export.txt");
         assert_eq!(decode_base64_bytes("SGVsbG8h").unwrap(), b"Hello!");
         assert_eq!(decode_base64_bytes("YQ==").unwrap(), b"a");
         assert!(decode_base64_bytes("bad").is_err());

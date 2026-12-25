@@ -66,7 +66,7 @@ fn default_true() -> bool { true }
 pub fn ask_user_questions_tool_definition() -> Value {
     json!({
         "name": "ask_user_questions",
-        "description": "Optional read-only UI tool: presents 1–4 concise multiple-choice clarifying questions inline in Vexel's chat when the user's request is genuinely ambiguous or has meaningful preference forks. Returns selected choices or custom text answers, or skipped status.",
+        "description": "Optional read-only UI tool: presents 1–4 concise multiple-choice clarifying questions inline in Tavi's chat when the user's request is genuinely ambiguous or has meaningful preference forks. Returns selected choices or custom text answers, or skipped status.",
         "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
         "inputSchema": {
             "type": "object",

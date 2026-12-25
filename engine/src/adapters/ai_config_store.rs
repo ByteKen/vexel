@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn load_and_save_enforce_managed_defaults() {
-        let dir = std::env::temp_dir().join(format!("vexel_ai_defaults_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavi_ai_defaults_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let saved = save_ai_config(
             &dir,

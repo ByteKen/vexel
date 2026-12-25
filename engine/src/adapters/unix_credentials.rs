@@ -67,9 +67,9 @@ pub fn save_password(server: &str, login: &str, password: &str) -> Result<(), Ap
     use std::process::{Command, Stdio};
 
     let (srv, usr) = validate_credential_key(server, login)?;
-    let label = format!("Vexel ({usr} @ {srv})");
+    let label = format!("Tavi ({usr} @ {srv})");
     let mut child = Command::new("secret-tool")
-        .args(["store", "--label", &label, "service", "vexel-mt5", "server", srv, "login", usr])
+        .args(["store", "--label", &label, "service", "tavi-mt5", "server", srv, "login", usr])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -109,7 +109,7 @@ pub fn load_password(server: &str, login: &str) -> Result<Option<String>, ApiErr
     use std::io::ErrorKind;
     let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(None); };
     let out = match std::process::Command::new("secret-tool")
-        .args(["lookup", "service", "vexel-mt5", "server", srv, "login", usr])
+        .args(["lookup", "service", "tavi-mt5", "server", srv, "login", usr])
         .output()
     {
         Ok(o) => o,
@@ -136,7 +136,7 @@ pub fn delete_password(server: &str, login: &str) -> Result<(), ApiError> {
     use std::io::ErrorKind;
     let Ok((srv, usr)) = validate_credential_key(server, login) else { return Ok(()); };
     let out = match std::process::Command::new("secret-tool")
-        .args(["clear", "service", "vexel-mt5", "server", srv, "login", usr])
+        .args(["clear", "service", "tavi-mt5", "server", srv, "login", usr])
         .output()
     {
         Ok(o) => o,

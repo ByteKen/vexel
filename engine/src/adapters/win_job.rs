@@ -93,7 +93,7 @@ pub fn is_mt5_process(pid: u32) -> bool {
 }
 
 /// Windows Job Object configured with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`.
-/// Ensures assigned MT5 `terminal64.exe` terminates if Vexel crashes or is force-closed.
+/// Ensures assigned MT5 `terminal64.exe` terminates if Tavi crashes or is force-closed.
 pub struct ManagedProcessJob {
     #[cfg(windows)]
     raw_handle: usize,

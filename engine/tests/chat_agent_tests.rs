@@ -1,23 +1,23 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
-use vexel_lib::adapters::ai_config_store::{
+use tavi_lib::adapters::ai_config_store::{
     build_settings_response, delete_provider_api_key, load_provider_api_key, save_ai_config,
     save_provider_api_key,
 };
-use vexel_lib::domain::chat::{
+use tavi_lib::domain::chat::{
     mask_api_key, migrate_retired_model, resolve_effective_base_url, validate_base_url,
     AiChatConfig, AiProviderId, ChatSendRequest, ReasoningEffort,
 };
-use vexel_lib::domain::market::{ApiError, Bar};
-use vexel_lib::domain::structure::LiveQuoteSnapshot;
-use vexel_lib::ports::secrets::CredentialStorePort;
-use vexel_lib::use_cases::chat_agent::build_chat_system_prompt;
-use vexel_lib::use_cases::market_status::classify_market_status;
-use vexel_lib::use_cases::web_extract::{
+use tavi_lib::domain::market::{ApiError, Bar};
+use tavi_lib::domain::structure::LiveQuoteSnapshot;
+use tavi_lib::ports::secrets::CredentialStorePort;
+use tavi_lib::use_cases::chat_agent::build_chat_system_prompt;
+use tavi_lib::use_cases::market_status::classify_market_status;
+use tavi_lib::use_cases::web_extract::{
     extract_webpage_text, parse_rss_items, rank_search_hits, unwrap_search_redirect_url,
     WebSearchHit,
 };
-use vexel_lib::use_cases::web_guard::{is_public_ip, validate_public_https_url};
+use tavi_lib::use_cases::web_guard::{is_public_ip, validate_public_https_url};
 
 #[derive(Default)]
 struct MemoryVault {
@@ -59,7 +59,7 @@ fn enforces_https_for_remote_urls_and_allows_local_loopback_http() {
 #[test]
 fn stores_and_deletes_provider_keys_in_vault_never_in_json_config() {
     let vault = MemoryVault::default();
-    let tmp = std::env::temp_dir().join(format!("vexel_ai_cfg_test_{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("tavi_ai_cfg_test_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
 
     let saved_status = save_provider_api_key(&vault, AiProviderId::Anthropic, "sk-ant-api03-secret9999").unwrap();
