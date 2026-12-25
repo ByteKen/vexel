@@ -5,6 +5,7 @@ import { SCRIPT_TEMPLATES } from '@/lib/script/script-templates';
 import { cn } from '@/lib/utils';
 import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
 import { useScriptStore } from '@/stores/script-state';
+import { useSessionOverlayStore } from '@/stores/session-overlay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { IndicatorsModalContent } from './indicators-modal-content';
 import type { BuiltinIndicatorItem, IndicatorLibraryTab } from './indicators-modal-rows';
@@ -38,6 +39,8 @@ export function IndicatorsModal() {
   const toggleEma = useWorkspaceStore((s) => s.toggleEma);
   const toggleVwap = useWorkspaceStore((s) => s.toggleVwap);
   const toggleVolume = useWorkspaceStore((s) => s.toggleVolume);
+  const showSessions = useSessionOverlayStore((s) => s.config.enabled);
+  const toggleSessions = useSessionOverlayStore((s) => s.toggleEnabled);
 
   const scripts = useScriptStore((s) => s.scripts);
   const diagnostics = useScriptStore((s) => s.diagnostics);
@@ -64,8 +67,9 @@ export function IndicatorsModal() {
   const coreBuiltins: BuiltinIndicatorItem[] = useMemo(() => [
     { id: 'ema', favId: 'core:ema', label: `EMA ${emaLength}`, hint: 'Exponential moving average', badge: 'Overlay', active: showEma, tone: 'accent', toggle: toggleEma },
     { id: 'vwap', favId: 'core:vwap', label: 'VWAP', hint: 'Session / weekly volume-weighted average price', badge: 'Overlay', active: showVwap, tone: 'ice', toggle: toggleVwap },
+    { id: 'sessions', favId: 'core:sessions', label: 'Sessions & Key Levels', hint: 'Asia / London / NY killzones + PDH/PDL, PWH/PWL, Daily & Weekly Open', badge: 'Overlay', active: showSessions, tone: 'ice', toggle: toggleSessions },
     { id: 'vol', favId: 'core:vol', label: 'Volume', hint: 'MT5 tick volume histogram sub-pane', badge: 'Pane', active: showVolume, tone: 'accent', toggle: toggleVolume },
-  ], [emaLength, showEma, showVwap, showVolume, toggleEma, toggleVwap, toggleVolume]);
+  ], [emaLength, showEma, showVwap, showSessions, showVolume, toggleEma, toggleVwap, toggleSessions, toggleVolume]);
 
   const q = query.trim().toLowerCase();
   const filteredCore = useMemo(() => (q ? coreBuiltins.filter((b) => `${b.label} ${b.hint} ${b.badge}`.toLowerCase().includes(q)) : coreBuiltins), [coreBuiltins, q]);
@@ -79,13 +83,14 @@ export function IndicatorsModal() {
     favorites: favCore.length + favScripts.length,
     library: filteredCore.length + filteredLibraryScripts.length,
   };
-  const activeCount = (showEma ? 1 : 0) + (showVwap ? 1 : 0) + (showVolume ? 1 : 0) + scripts.filter((s) => s.enabled).length;
+  const activeCount = (showEma ? 1 : 0) + (showVwap ? 1 : 0) + (showSessions ? 1 : 0) + (showVolume ? 1 : 0) + scripts.filter((s) => s.enabled).length;
   const activeMeta = TABS.find((t) => t.id === tab) ?? TABS[2];
   const otherMatchTab = q ? TABS.find((t) => t.id !== tab && counts[t.id] > 0) : undefined;
 
   const hideAll = () => {
     if (showEma) toggleEma();
     if (showVwap) toggleVwap();
+    if (showSessions) toggleSessions();
     if (showVolume) toggleVolume();
     for (const s of scripts) if (s.enabled) toggleScriptEnabled(s.id);
   };

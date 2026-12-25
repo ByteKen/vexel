@@ -8,10 +8,13 @@ import { evaluateScript } from '@/lib/script/script-runtime';
 import { cn } from '@/lib/utils';
 import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
 import { useScriptStore } from '@/stores/script-state';
+import { useSessionOverlayStore } from '@/stores/session-overlay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import { BuiltinEmaInputs, BuiltinVwapInputs, ScriptInputsTab } from './indicator-inputs-tab';
 import { IndicatorVisibilityTab, ScriptStyleTab, SingleLineStyleTab, VolumeStyleTab } from './indicator-style-tabs';
+import { SessionOverlaySettingsTab } from './session-overlay-settings-tab';
 import type { EmaIndicatorConfig, ScriptUiPrefs, VolumeIndicatorConfig, VwapIndicatorConfig } from '@/lib/market/indicator-settings-utils';
+import type { SessionOverlayConfig } from '@/lib/market/session-overlay-utils';
 import type { ScriptInputValue } from '@/lib/script/script.types';
 
 type TabId = 'inputs' | 'style' | 'visibility';
@@ -20,6 +23,7 @@ interface Snapshot {
   ema: EmaIndicatorConfig;
   vwap: VwapIndicatorConfig;
   volume: VolumeIndicatorConfig;
+  sessions: SessionOverlayConfig;
   scriptId?: string;
   scriptInputs?: Record<string, ScriptInputValue>;
   scriptPrefs?: ScriptUiPrefs | null;
@@ -35,6 +39,7 @@ export function IndicatorSettingsModal() {
   const {
     scripts, diagnostics, setInputOverride, setInputOverridesBatch, resetInputOverrides, setDiagnostic,
   } = useScriptStore();
+  const { config: sessionCfg, updateConfig: updateSessionCfg, resetConfig: resetSessionCfg } = useSessionOverlayStore();
 
   const symbol = useWorkspaceStore((s) => s.symbol);
   const timeframe = useWorkspaceStore((s) => s.timeframe);
@@ -51,6 +56,7 @@ export function IndicatorSettingsModal() {
       ema: { ...st.ema, visibility: { ...st.ema.visibility } },
       vwap: { ...st.vwap, visibility: { ...st.vwap.visibility } },
       volume: { ...st.volume, visibility: { ...st.volume.visibility } },
+      sessions: { ...useSessionOverlayStore.getState().config },
     };
     if (target.kind === 'script') {
       const scr = useScriptStore.getState().scripts.find((x) => x.id === target.scriptId);
@@ -78,6 +84,7 @@ export function IndicatorSettingsModal() {
       updateEma(snap.ema);
       updateVwap(snap.vwap);
       updateVolume(snap.volume);
+      updateSessionCfg(snap.sessions);
       if (snap.scriptId) {
         setInputOverridesBatch(snap.scriptId, snap.scriptInputs ?? {});
         if (snap.scriptPrefs) updateScriptPrefs(snap.scriptId, snap.scriptPrefs);
@@ -102,12 +109,13 @@ export function IndicatorSettingsModal() {
 
   const diag = activeScript ? diagnostics[activeScript.id] : undefined;
   const scriptPrefs = activeScript ? (scriptPrefsMap[activeScript.id] ?? createDefaultScriptUiPrefs()) : createDefaultScriptUiPrefs();
-  const title = target.kind === 'ema' ? 'EMA' : target.kind === 'vwap' ? 'VWAP' : target.kind === 'volume' ? 'Volume' : (diag?.ok && diag.title ? diag.title : activeScript?.name ?? 'Script');
+  const title = target.kind === 'ema' ? 'EMA' : target.kind === 'vwap' ? 'VWAP' : target.kind === 'volume' ? 'Volume' : target.kind === 'sessions' ? 'Sessions & Key Levels' : (diag?.ok && diag.title ? diag.title : activeScript?.name ?? 'Script');
 
   const handleDefaults = () => {
     if (target.kind === 'ema') resetEma();
     else if (target.kind === 'vwap') resetVwap();
     else if (target.kind === 'volume') resetVolume();
+    else if (target.kind === 'sessions') resetSessionCfg();
     else if (activeScript) { resetInputOverrides(activeScript.id); resetScriptPrefs(activeScript.id); }
   };
 
@@ -125,7 +133,9 @@ export function IndicatorSettingsModal() {
 
   const tabs: Array<{ id: TabId; label: string }> = target.kind === 'volume'
     ? [{ id: 'style', label: 'Style' }, { id: 'visibility', label: 'Visibility' }]
-    : [{ id: 'inputs', label: 'Inputs' }, { id: 'style', label: 'Style' }, { id: 'visibility', label: 'Visibility' }];
+    : target.kind === 'sessions'
+      ? [{ id: 'inputs', label: 'Display' }]
+      : [{ id: 'inputs', label: 'Inputs' }, { id: 'style', label: 'Style' }, { id: 'visibility', label: 'Visibility' }];
 
   return createPortal(
     <div className="pointer-events-none fixed inset-0 z-[95] flex items-center justify-center p-4">
@@ -163,6 +173,7 @@ export function IndicatorSettingsModal() {
         <div className="max-h-[380px] overflow-y-auto px-4 py-4">
           {tab === 'inputs' && target.kind === 'ema' && <BuiltinEmaInputs cfg={ema} onChange={updateEma} />}
           {tab === 'inputs' && target.kind === 'vwap' && <BuiltinVwapInputs cfg={vwap} onChange={updateVwap} />}
+          {tab === 'inputs' && target.kind === 'sessions' && <SessionOverlaySettingsTab cfg={sessionCfg} onChange={updateSessionCfg} />}
           {tab === 'inputs' && activeScript && (
             <ScriptInputsTab inputs={diag?.inputs ?? []} onChange={(id, val) => setInputOverride(activeScript.id, id, val)} />
           )}

@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
 import { useIndicatorSettingsStore } from '@/stores/indicator-settings-state';
 import { useScriptStore } from '@/stores/script-state';
+import { useSessionOverlayStore } from '@/stores/session-overlay-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
 import type { ScriptInputDef } from '@/lib/script/script.types';
 
@@ -44,6 +45,8 @@ export function ChartIndicatorLegend() {
   const diagnostics = useScriptStore((s) => s.diagnostics);
   const toggleScriptEnabled = useScriptStore((s) => s.toggleScriptEnabled);
   const selectScript = useScriptStore((s) => s.selectScript);
+  const sessionCfg = useSessionOverlayStore((s) => s.config);
+  const toggleSessions = useSessionOverlayStore((s) => s.toggleEnabled);
 
   const emaRef = useRef<HTMLSpanElement>(null);
   const vwapRef = useRef<HTMLSpanElement>(null);
@@ -65,7 +68,15 @@ export function ChartIndicatorLegend() {
     setScriptModalOpen(true);
   };
 
-  if (!showEma && !showVwap && overlayScripts.length === 0) return null;
+  if (!showEma && !showVwap && !sessionCfg.enabled && overlayScripts.length === 0) return null;
+
+  const sessionTags = [
+    sessionCfg.showAsia ? 'ASIA' : null,
+    sessionCfg.showLondon ? 'LDN' : null,
+    sessionCfg.showNewYork ? 'NY' : null,
+    sessionCfg.showPdhPdl ? 'PDH/L' : null,
+    sessionCfg.showPwhPwl ? 'PWH/L' : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <div className="flex flex-col items-start gap-0.5 font-num text-[10.5px]">
@@ -92,6 +103,18 @@ export function ChartIndicatorLegend() {
           onToggleHide={() => updateVwap({ hidden: !vwap.hidden })}
           onOpenSettings={() => openSettings({ kind: 'vwap' })}
           onRemove={toggleVwap}
+        />
+      )}
+
+      {sessionCfg.enabled && (
+        <LegendRow
+          title="Sessions"
+          inputsText={sessionTags}
+          dimmed={false}
+          hidden={false}
+          valueNode={null}
+          onOpenSettings={() => openSettings({ kind: 'sessions' })}
+          onRemove={toggleSessions}
         />
       )}
 
@@ -139,7 +162,7 @@ function LegendRow({
 }: {
   title: string; inputsText: string; badge?: string; hasErr?: boolean; dimmed: boolean; hidden: boolean;
   valueNode: React.ReactNode;
-  onToggleHide: () => void; onOpenSettings: () => void; onOpenCode?: () => void; onRemove: () => void;
+  onToggleHide?: () => void; onOpenSettings: () => void; onOpenCode?: () => void; onRemove: () => void;
 }) {
   return (
     <div
@@ -154,9 +177,11 @@ function LegendRow({
       {hasErr && <span className="text-[9.5px] text-bear-bright">err</span>}
       {valueNode && <span className="ml-0.5">{valueNode}</span>}
       <span className="ml-0.5 hidden items-center gap-0.5 group-hover:inline-flex">
-        <ActionBtn title={hidden ? 'Show indicator' : 'Hide indicator'} onClick={onToggleHide}>
-          {hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-        </ActionBtn>
+        {onToggleHide && (
+          <ActionBtn title={hidden ? 'Show indicator' : 'Hide indicator'} onClick={onToggleHide}>
+            {hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+          </ActionBtn>
+        )}
         <ActionBtn title="Settings" onClick={onOpenSettings}>
           <Settings className="h-3 w-3" />
         </ActionBtn>

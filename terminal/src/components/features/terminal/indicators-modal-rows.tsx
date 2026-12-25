@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, AlertCircle, BarChart3, Check, Code2, Pencil, Settings, Star, Trash2, X } from 'lucide-react';
+import { Activity, AlertCircle, BarChart3, Check, Clock, Code2, Pencil, Settings, Star, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SavedScript } from '@/lib/script/script.types';
 import type { ScriptDiagnostic } from '@/stores/script-state';
@@ -7,7 +7,7 @@ import type { ScriptDiagnostic } from '@/stores/script-state';
 export type IndicatorLibraryTab = 'my-scripts' | 'favorites' | 'library';
 
 export interface BuiltinIndicatorItem {
-  id: 'ema' | 'vwap' | 'vol';
+  id: 'ema' | 'vwap' | 'vol' | 'sessions';
   favId: string;
   label: string;
   hint: string;
@@ -26,7 +26,7 @@ interface BuiltinRowProps {
 
 /** Single row for a core built-in chart indicator (EMA, VWAP, Volume). */
 export function BuiltinIndicatorRow({ item, favorite, onToggleFavorite, onConfigure }: BuiltinRowProps) {
-  const Icon = item.id === 'vol' ? BarChart3 : Activity;
+  const Icon = item.id === 'vol' ? BarChart3 : item.id === 'sessions' ? Clock : Activity;
   const iconTone = item.active
     ? (item.tone === 'ice' ? 'text-accent-ice' : 'text-accent-bright')
     : 'text-ink-muted';

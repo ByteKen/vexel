@@ -21,6 +21,7 @@ export type IndicatorSettingsTarget =
   | { kind: 'ema' }
   | { kind: 'vwap' }
   | { kind: 'volume' }
+  | { kind: 'sessions' }
   | { kind: 'script'; scriptId: string };
 
 interface PersistedShape {
