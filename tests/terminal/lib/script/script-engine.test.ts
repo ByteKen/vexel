@@ -22,7 +22,7 @@ function makeBars(count: number, base = 2000): Bar[] {
 
 const OPTS = { symbol: 'XAUUSD', timeframe: '5m' as const, mintick: 0.01 };
 
-describe('Vexel clean-room Script engine', () => {
+describe('Tavi clean-room Script engine', () => {
   it('computes exact ta.sma, ta.ema, history indexing close[1], and nz()', () => {
     const bars: Bar[] = [10, 20, 30, 40, 50].map((c, i) => ({
       time: 1000 + i * 60, open: c, high: c + 1, low: c - 1, close: c, volume: 10,

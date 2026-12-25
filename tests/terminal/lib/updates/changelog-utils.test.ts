@@ -16,7 +16,7 @@ describe('changelog-utils', () => {
       '1. First migration step',
       '> [!NOTE] Unsigned builds show SmartScreen once.',
       '---',
-      'See [Release notes](https://github.com/ByteKen/vexel/releases/tag/v0.2.0) for details.',
+      'See [Release notes](https://github.com/ByteKen/tavi/releases/tag/v0.2.0) for details.',
     ].join('\n');
 
     const blocks = parseChangelogMarkdown(md);
@@ -34,15 +34,15 @@ describe('changelog-utils', () => {
   });
 
   it('parses inline bold, code, and https-only links while rejecting unsafe schemes', () => {
-    expect(parseInlineMarkdown('Use `v0.2.0` from **GitHub** [here](https://github.com/ByteKen/vexel)')).toEqual([
+    expect(parseInlineMarkdown('Use `v0.2.0` from **GitHub** [here](https://github.com/ByteKen/tavi)')).toEqual([
       { kind: 'text', text: 'Use ' },
       { kind: 'code', text: 'v0.2.0' },
       { kind: 'text', text: ' from ' },
       { kind: 'bold', text: 'GitHub' },
       { kind: 'text', text: ' ' },
-      { kind: 'link', label: 'here', href: 'https://github.com/ByteKen/vexel' },
+      { kind: 'link', label: 'here', href: 'https://github.com/ByteKen/tavi' },
     ]);
-    expect(isSafeHttpsUrl('https://github.com/ByteKen/vexel')).toBe(true);
+    expect(isSafeHttpsUrl('https://github.com/ByteKen/tavi')).toBe(true);
     expect(isSafeHttpsUrl('http://example.com')).toBe(false);
     expect(isSafeHttpsUrl('javascript:alert(1)')).toBe(false);
     expect(parseInlineMarkdown('[bad](javascript:alert(1))')).toEqual([

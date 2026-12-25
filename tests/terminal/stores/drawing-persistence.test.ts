@@ -90,7 +90,7 @@ describe('drawing & floating favorites bar persistence', () => {
 
   it('persists floating favorites bar position cleanly to localStorage', () => {
     useDrawingPrefsStore.getState().setBarPos({ x: 142, y: 88 });
-    const raw = mem.get('vexel.drawing.prefs.v1');
+    const raw = mem.get('tavi.drawing.prefs.v1');
     expect(raw).toBeTruthy();
     const parsed = JSON.parse(raw!) as { barPos: { x: number; y: number } | null };
     expect(parsed.barPos).toEqual({ x: 142, y: 88 });

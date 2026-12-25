@@ -194,7 +194,7 @@ describe('Wave 1 cross-platform fixes', () => {
         latestVersion: '0.5.0',
         notes: 'Changelog',
         publishedAt: '2026-12-20T00:00:00Z',
-        releaseUrl: 'https://github.com/ByteKen/vexel/releases/tag/v0.5.0',
+        releaseUrl: 'https://github.com/ByteKen/tavi/releases/tag/v0.5.0',
         canInstallInApp: false,
         reason: 'In-app auto-updates are only supported for Linux AppImage builds.',
       };

@@ -8,8 +8,9 @@ import {
   computeDrawingRevealProgress,
   computeRevealTotalMs,
 } from '@/components/features/chart/primitives/drawing-reveal-utils';
-import { getSymbolAiDrawingIds } from '@/lib/bridge/ai-chart-plan-convert';
+import { getSymbolAiDrawingIds, resolveReplacedAiDrawingIds } from '@/lib/bridge/ai-chart-plan-convert';
 import { aiChartPlanToDrawings } from '@/lib/bridge/ai-chart-plan.types';
+import { supersedePendingChartPlansInMessages } from '@/lib/chat/chat-stream-utils';
 import { hitTestDrawing } from '@/lib/drawings/drawing-geometry-utils';
 import { isEditableLabelKind, resolveInlineEditorPlacement } from '@/lib/drawings/drawing-label-utils';
 import type { AiChartPlan } from '@/lib/bridge/ai-chart-plan.types';
@@ -27,7 +28,7 @@ describe('aiChartPlanToDrawings, badge hit-testing & on-chart inline editing', (
     levels: [
       { price: 3718.0, label: '1H SSL Sweep', kind: 'liquidity', timeframe: '1H' },
       { price: 3718.8, label: '15m Equilibrium', kind: 'trigger', timeframe: '15m' },
-      { price: 3748.5, label: '1H BSL Target', kind: 'resistance', timeframe: '1H' },
+      { price: 3748.5, label: '1H BSL Target', kind: 'resistance', startTime: 1764910000, timeframe: '1H' },
     ],
     zones: [
       { startTime: 1764996400, endTime: 1765005400, low: 3716.0, high: 3721.0, label: '4H Demand OB', kind: 'demand', timeframe: '4H' },
@@ -55,7 +56,7 @@ describe('aiChartPlanToDrawings, badge hit-testing & on-chart inline editing', (
     createdAtUtc: '2026-12-14T00:00:00Z',
   };
 
-  it('maximizes native editable Vexel drawing tools and staggers close horizontal-ray levels', () => {
+  it('maximizes native editable Tavi drawing tools and staggers close horizontal-ray levels', () => {
     const items = aiChartPlanToDrawings(samplePlan, 'GOLD', '15m', {
       anchorTime: 1765000000, stepSec: 900, nowMs: 1000,
     });
@@ -66,8 +67,9 @@ describe('aiChartPlanToDrawings, badge hit-testing & on-chart inline editing', (
     ]);
     expect(items[1].opacity).toBeLessThanOrEqual(0.15);
     expect(items[2].fibConfig?.levels.length).toBeGreaterThan(0);
-    // Close levels (3718.0 and 3718.8) stagger horizontally so labels don't overlap
+    // Close unanchored levels stagger horizontally; explicitly anchored levels keep their exact origin candle
     expect(items[4].p1.time).toBeGreaterThan(items[3].p1.time);
+    expect(items[5].p1.time).toBe(1764910000);
     expect(items[8].p2!.time).toBeGreaterThan(items[8].p1.time);
     expect(items.every((d) => d.locked === false)).toBe(true);
   });
@@ -220,12 +222,29 @@ describe('aiChartPlanToDrawings, badge hit-testing & on-chart inline editing', (
     expect(entries[items[2].id].toolLabel).toBe('Anchored VWAP');
   });
 
-  it('filters only unlocked AI-placed drawings on the active symbol for Clear AI drawings pill', () => {
+  it('replaces unlocked prior AI drawings on the same symbol by default and supersedes stale pending cards', () => {
     const aiItems = aiChartPlanToDrawings(samplePlan, 'GOLD', '15m', 1765000000, 1000);
+    const keptPrevAi = { ...aiItems[3], id: 'ai-old-plan-lvl-1', locked: false };
     const lockedAi = { ...aiItems[0], id: 'ai-locked-1', locked: true };
     const manualGold = { ...aiItems[1], id: 'drw-manual-1', locked: false };
     const otherSymbolAi = { ...aiItems[2], id: 'ai-other-1', symbol: 'EURUSD' as const, locked: false };
-    const ids = getSymbolAiDrawingIds([aiItems[3], lockedAi, manualGold, otherSymbolAi], 'GOLD');
-    expect(ids).toEqual([aiItems[3].id]);
+    const all = [keptPrevAi, lockedAi, manualGold, otherSymbolAi];
+
+    expect(getSymbolAiDrawingIds(all, 'GOLD')).toEqual([keptPrevAi.id]);
+    expect(resolveReplacedAiDrawingIds(all, 'GOLD', true)).toEqual([keptPrevAi.id]);
+    expect(resolveReplacedAiDrawingIds(all, 'GOLD', false)).toEqual([]);
+
+    const msgs = [
+      {
+        id: 'req-1', role: 'assistant' as const, content: 'Old plan', tsUtc: '2026-12-14T00:00:00Z',
+        chartPlans: [
+          { callId: 'c1', plan: { ...samplePlan, id: 'plan-old', symbol: 'GOLD' as const }, status: 'pending' as const },
+          { callId: 'c2', plan: { ...samplePlan, id: 'plan-eur', symbol: 'EURUSD' as const }, status: 'pending' as const },
+        ],
+      },
+    ];
+    const updated = supersedePendingChartPlansInMessages(msgs, 'GOLD', 'plan-new');
+    expect(updated[0].chartPlans?.[0].status).toBe('cleared');
+    expect(updated[0].chartPlans?.[1].status).toBe('pending');
   });
 });

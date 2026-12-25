@@ -38,11 +38,11 @@ describe('legal-consent-storage', () => {
   });
 
   it('re-prompts if stored consent version is outdated or malformed', () => {
-    window.localStorage.setItem('vexel.legal-consent.v1', JSON.stringify({ version: 'old-v0', acceptedAt: 123 }));
+    window.localStorage.setItem('tavi.legal-consent.v1', JSON.stringify({ version: 'old-v0', acceptedAt: 123 }));
     expect(hasAcceptedLegalConsent()).toBe(false);
-    window.localStorage.setItem('vexel.legal-consent.v1', '{bad-json');
+    window.localStorage.setItem('tavi.legal-consent.v1', '{bad-json');
     expect(hasAcceptedLegalConsent()).toBe(false);
-    window.localStorage.setItem('vexel.legal-consent.v1', JSON.stringify({ version: LEGAL_CONSENT_VERSION, acceptedAt: 456 }));
+    window.localStorage.setItem('tavi.legal-consent.v1', JSON.stringify({ version: LEGAL_CONSENT_VERSION, acceptedAt: 456 }));
     expect(hasAcceptedLegalConsent()).toBe(true);
   });
 });
