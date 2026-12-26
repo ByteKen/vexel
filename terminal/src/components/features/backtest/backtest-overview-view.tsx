@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'motion/react';
 import { formatMoney, formatSignedMoney, formatSignedPct } from '@/lib/risk/risk-utils';
 import { cn } from '@/lib/utils';
 import { EquityCurveChart } from './equity-curve-chart';
@@ -9,7 +10,15 @@ interface BacktestOverviewViewProps {
 }
 
 export function BacktestOverviewView({ report, onJumpToTime }: BacktestOverviewViewProps) {
+  const reducedMotion = useReducedMotion();
   const m = report.metrics;
+  const reveal = (delay: number) => reducedMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 8 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.36, delay, ease: [0.16, 1, 0.3, 1] as const },
+      };
   const pfLabel = m.grossLoss === 0 && m.grossProfit > 0 ? '∞' : m.profitFactor.toFixed(2);
   const payoffLabel = m.avgLoss === 0 && m.avgWin > 0 ? '∞' : `${m.payoffRatio.toFixed(2)}×`;
   const grossTotal = m.grossProfit + Math.abs(m.grossLoss);
@@ -21,7 +30,7 @@ export function BacktestOverviewView({ report, onJumpToTime }: BacktestOverviewV
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-auto bg-surface-deep/45 p-1.5 lg:flex-row lg:overflow-hidden">
       <div className="flex w-full shrink-0 flex-col gap-1.5 lg:w-[348px] xl:w-[376px] lg:overflow-y-auto">
-        <div className="rounded-[6px] border border-line bg-surface px-2.5 py-1.5">
+        <motion.div {...reveal(0.03)} className="rounded-[6px] border border-line bg-surface px-2.5 py-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[9px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
               Net Profit
@@ -60,9 +69,9 @@ export function BacktestOverviewView({ report, onJumpToTime }: BacktestOverviewV
             <span>Comm -{formatMoney(m.totalCommission)}</span>
             <span className="text-bear-bright/90">-{formatMoney(Math.abs(m.grossLoss))}</span>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <motion.div {...reveal(0.09)} className="grid grid-cols-2 gap-1.5">
           <MetricCard
             label="Win Rate"
             value={`${m.winRatePct.toFixed(1)}%`}
@@ -95,9 +104,9 @@ export function BacktestOverviewView({ report, onJumpToTime }: BacktestOverviewV
             }
             tone={m.expectancyUsd >= 0 ? 'bull' : 'bear'}
           />
-        </div>
+        </motion.div>
 
-        <div className="rounded-[6px] border border-line bg-surface px-2.5 py-1">
+        <motion.div {...reveal(0.15)} className="rounded-[6px] border border-line bg-surface px-2.5 py-1">
           <div className="flex items-center justify-between gap-2 font-num text-[9.5px]">
             <span className="text-bull-bright">
               LONG {m.longTrades} <span className="text-ink-muted">({m.longWinRatePct.toFixed(0)}%)</span>
@@ -113,10 +122,10 @@ export function BacktestOverviewView({ report, onJumpToTime }: BacktestOverviewV
             <div className="h-full bg-bull/75" style={{ width: `${longSharePct}%` }} />
             <div className="h-full bg-bear/75" style={{ width: `${100 - longSharePct}%` }} />
           </div>
-        </div>
+        </motion.div>
       </div>
 
-      <div className="min-h-[168px] min-w-0 flex-1">
+      <motion.div {...reveal(0.12)} className="min-h-[168px] min-w-0 flex-1">
         <EquityCurveChart
           points={report.equityCurve}
           initialCapital={m.initialCapital}
@@ -125,7 +134,7 @@ export function BacktestOverviewView({ report, onJumpToTime }: BacktestOverviewV
           openPosition={report.openPosition}
           onJumpToTime={onJumpToTime}
         />
-      </div>
+      </motion.div>
     </div>
   );
 }

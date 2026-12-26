@@ -47,84 +47,86 @@ export function BacktestIdleState({
 
   return (
     <div className="flex h-full min-h-0 items-center justify-center overflow-auto bg-surface-deep/45 p-3">
-      <div className="w-full max-w-[640px] rounded-[8px] border border-line bg-surface p-3.5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-line bg-elevated text-ink-secondary">
-              <FlaskConical className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-[12px] font-semibold text-ink">
-                  {scriptName ?? 'No strategy script selected'}
-                </span>
-                {scriptName && (
-                  <span className="shrink-0 rounded-[3px] border border-line-muted bg-surface-deep px-1.5 py-px text-[8.5px] font-medium uppercase tracking-[0.05em] text-ink-muted">
-                    {scriptBuiltin ? 'Built-in' : 'Custom'}
+      <div className="apple-ring-border w-full max-w-[648px] rounded-[21px] p-[2px] shadow-[0_14px_38px_rgba(0,0,0,0.45)]">
+        <div className="w-full rounded-[19px] bg-surface/98 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-elevated text-ink-secondary shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                <FlaskConical className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-[12px] font-semibold text-ink">
+                    {scriptName ?? 'No strategy script selected'}
                   </span>
-                )}
-              </div>
-              <div className="mt-0.5 flex items-center gap-2 text-[10px] text-ink-muted">
-                <span>SL-first intrabar simulation · Zero live MT5 orders</span>
-                {scriptName && (
-                  <button
-                    type="button"
-                    onClick={onEditScript}
-                    className="inline-flex items-center gap-1 text-ink-secondary transition-colors hover:text-ink cursor-pointer"
-                  >
-                    <Code2 className="h-2.5 w-2.5" />
-                    <span>Edit code</span>
-                  </button>
-                )}
+                  {scriptName && (
+                    <span className="shrink-0 rounded-full border border-white/[0.1] bg-surface-deep px-2 py-px text-[8.5px] font-medium uppercase tracking-[0.05em] text-ink-muted">
+                      {scriptBuiltin ? 'Built-in' : 'Custom'}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 flex items-center gap-2 text-[10px] text-ink-muted">
+                  <span>SL-first intrabar simulation · Zero live MT5 orders</span>
+                  {scriptName && (
+                    <button
+                      type="button"
+                      onClick={onEditScript}
+                      className="inline-flex items-center gap-1 text-ink-secondary transition-colors hover:text-ink cursor-pointer"
+                    >
+                      <Code2 className="h-2.5 w-2.5" />
+                      <span>Edit code</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {scriptEnabledOnChart && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {scriptEnabledOnChart && (
+                <button
+                  type="button"
+                  onClick={onHideChartVisuals}
+                  className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-line bg-elevated px-3 text-[10.5px] font-medium text-ink-secondary transition-colors hover:border-bear/50 hover:text-bear-bright cursor-pointer"
+                >
+                  <EyeOff className="h-3 w-3" />
+                  <span>Hide Visuals</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onHideChartVisuals}
-                className="inline-flex h-[28px] items-center gap-1.5 rounded-[5px] border border-line bg-elevated px-2.5 text-[10.5px] font-medium text-ink-secondary transition-colors hover:border-bear/50 hover:text-bear-bright cursor-pointer"
+                disabled={!scriptName}
+                onClick={onRun}
+                className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-white px-4 text-[11px] font-semibold text-black shadow-[0_2px_10px_rgba(255,255,255,0.14)] transition-all hover:bg-neutral-200 active:scale-[0.98] disabled:opacity-40 cursor-pointer"
               >
-                <EyeOff className="h-3 w-3" />
-                <span>Hide Visuals</span>
+                <Play className="h-3 w-3 fill-current" />
+                <span>Run Backtest</span>
               </button>
-            )}
-            <button
-              type="button"
-              disabled={!scriptName}
-              onClick={onRun}
-              className="inline-flex h-[28px] items-center gap-1.5 rounded-[5px] bg-white px-3.5 text-[11px] font-semibold text-black transition-colors hover:bg-neutral-200 disabled:opacity-40 cursor-pointer"
-            >
-              <Play className="h-3 w-3 fill-current" />
-              <span>Run Backtest</span>
-            </button>
+            </div>
           </div>
-        </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-          <SpecCard
-            icon={<Database className="h-3 w-3" />}
-            label={isCsvSource ? 'CSV Dataset' : 'Market Data'}
-            primary={sourceLabel}
-            secondary={barsSubLabel}
-            onClick={onImportCsv}
-          />
-          <SpecCard
-            icon={<Wallet className="h-3 w-3" />}
-            label="Capital & Sizing"
-            primary={`$${config.initialCapital.toLocaleString()}`}
-            secondary={`${config.defaultLots} ${config.sizingMode} default`}
-            onClick={onOpenSettings}
-          />
-          <SpecCard
-            icon={<SlidersHorizontal className="h-3 w-3" />}
-            label={config.fromDate || config.toDate ? 'Date Window' : 'Execution Costs'}
-            primary={config.fromDate || config.toDate ? 'Filtered Range' : `${config.spreadPips}p · $${config.commissionPerLot}/lot`}
-            secondary={dateLabel}
-            onClick={onOpenSettings}
-          />
+          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <SpecCard
+              icon={<Database className="h-3 w-3" />}
+              label={isCsvSource ? 'CSV Dataset' : 'Market Data'}
+              primary={sourceLabel}
+              secondary={barsSubLabel}
+              onClick={onImportCsv}
+            />
+            <SpecCard
+              icon={<Wallet className="h-3 w-3" />}
+              label="Capital & Sizing"
+              primary={`$${config.initialCapital.toLocaleString()}`}
+              secondary={config.sizingMode === 'risk' ? `${config.riskPct}% risk / trade` : `${config.defaultLots} ${config.sizingMode} default`}
+              onClick={onOpenSettings}
+            />
+            <SpecCard
+              icon={<SlidersHorizontal className="h-3 w-3" />}
+              label={config.fromDate || config.toDate ? 'Date Window' : 'Execution Costs'}
+              primary={config.fromDate || config.toDate ? 'Filtered Range' : `${config.spreadPips}p · $${config.commissionPerLot}/lot`}
+              secondary={dateLabel}
+              onClick={onOpenSettings}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -148,7 +150,7 @@ function SpecCard({
     <button
       type="button"
       onClick={onClick}
-      className="group flex flex-col justify-between rounded-[6px] border border-line bg-elevated/60 px-2.5 py-2 text-left transition-colors hover:border-line-focus hover:bg-elevated cursor-pointer"
+      className="group flex flex-col justify-between rounded-[12px] border border-white/[0.08] bg-elevated/55 px-3 py-2.5 text-left transition-all hover:border-white/[0.18] hover:bg-elevated cursor-pointer"
     >
       <span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.07em] text-ink-muted group-hover:text-ink-secondary">
         {icon}

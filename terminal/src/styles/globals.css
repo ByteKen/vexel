@@ -194,8 +194,44 @@ body,
   52%, 100% { opacity: 0.12; }
 }
 .chat-caret-blink { animation: chat-caret-blink 1s ease-in-out infinite; }
+@property --tavi-ring-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes tavi-ring-orbit {
+  to { --tavi-ring-angle: 360deg; }
+}
+.apple-ring-border {
+  position: relative;
+  background: conic-gradient(
+    from var(--tavi-ring-angle),
+    rgba(255, 255, 255, 0.08) 0deg,
+    rgba(255, 255, 255, 0.1) 195deg,
+    rgba(255, 255, 255, 0.56) 256deg,
+    rgba(52, 211, 153, 0.65) 288deg,
+    rgba(255, 255, 255, 0.34) 322deg,
+    rgba(255, 255, 255, 0.08) 360deg
+  );
+  animation: tavi-ring-orbit 6.5s linear infinite;
+}
+.apple-ring-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: inherit;
+  filter: blur(10px);
+  opacity: 0.24;
+  pointer-events: none;
+  z-index: 0;
+}
+.apple-ring-border > * {
+  position: relative;
+  z-index: 1;
+}
 @media (prefers-reduced-motion: reduce) {
-  .chat-status-orb, .chat-caret-blink, .ai-plan-beam, .animate-heartbeat, .chat-progress-indeterminate, .chat-skeleton-bar { animation: none; }
+  .chat-status-orb, .chat-caret-blink, .ai-plan-beam, .animate-heartbeat, .chat-progress-indeterminate, .chat-skeleton-bar, .apple-ring-border { animation: none; }
   .chat-shimmer-text { animation: none; background: none; color: var(--text-primary); -webkit-text-fill-color: var(--text-primary); }
   .chat-reveal-block { animation: none; }
 }
