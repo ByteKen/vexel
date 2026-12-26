@@ -87,11 +87,17 @@ export function taSar(ctx: TaSeriesStore, key: string, start: number, inc: numbe
   }
   let sar = st.sar + st.af * (st.ep - st.sar);
   let { bull, ep, af } = st;
+  const prev1 = ctx.barIdx >= 1 ? ctx.bars[ctx.barIdx - 1] : null;
+  const prev2 = ctx.barIdx >= 2 ? ctx.bars[ctx.barIdx - 2] : null;
   if (bull) {
-    if (bar.low < sar) { bull = false; sar = ep; ep = bar.low; af = start; }
+    if (prev1) sar = Math.min(sar, prev1.low);
+    if (prev2) sar = Math.min(sar, prev2.low);
+    if (bar.low < sar) { bull = false; sar = Math.max(ep, bar.high); ep = bar.low; af = start; }
     else if (bar.high > ep) { ep = bar.high; af = Math.min(maxAf, af + inc); }
   } else {
-    if (bar.high > sar) { bull = true; sar = ep; ep = bar.high; af = start; }
+    if (prev1) sar = Math.max(sar, prev1.high);
+    if (prev2) sar = Math.max(sar, prev2.high);
+    if (bar.high > sar) { bull = true; sar = Math.min(ep, bar.low); ep = bar.high; af = start; }
     else if (bar.low < ep) { ep = bar.low; af = Math.min(maxAf, af + inc); }
   }
   ctx.store.set(key, { bull, sar, ep, af });
