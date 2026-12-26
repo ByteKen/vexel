@@ -42,9 +42,31 @@ export const NAMESPACE_CONSTANTS: Record<string, Record<string, ScriptRuntimeVal
     style_square: 'square', style_flag: 'flag',
   },
   text: { align_left: 'left', align_center: 'center', align_right: 'right' },
+  dayofweek: { sunday: 1, monday: 2, tuesday: 3, wednesday: 4, thursday: 5, friday: 6, saturday: 7 },
 };
 
 export const SOURCE_NAMES = ['close', 'open', 'high', 'low', 'hl2', 'hlc3', 'ohlc4', 'hlcc4', 'volume'] as const;
+const TIME_PART_NAMES = new Set(['hour', 'minute', 'second', 'dayofweek', 'dayofmonth', 'month', 'year']);
+
+/** Evaluates Pine v5 UTC calendar/session built-ins (`hour`, `minute`, `dayofweek`, `dayofmonth`, `month`, `year`). */
+export function readTimePartMs(unixMs: number, name: string): number | undefined {
+  if (!TIME_PART_NAMES.has(name) || !Number.isFinite(unixMs)) return undefined;
+  const d = new Date(unixMs);
+  switch (name) {
+    case 'hour': return d.getUTCHours();
+    case 'minute': return d.getUTCMinutes();
+    case 'second': return d.getUTCSeconds();
+    case 'dayofweek': return d.getUTCDay() + 1;
+    case 'dayofmonth': return d.getUTCDate();
+    case 'month': return d.getUTCMonth() + 1;
+    case 'year': return d.getUTCFullYear();
+    default: return undefined;
+  }
+}
+
+export function isTimePartFn(name: string): boolean {
+  return TIME_PART_NAMES.has(name);
+}
 
 export function readBarSource(bar: Bar, name: string): number {
   switch (name) {
@@ -62,8 +84,8 @@ export function readBarSource(bar: Bar, name: string): number {
 
 export function evalMathCall(fn: string, vals: readonly ScriptRuntimeVal[], mintick: number): ScriptRuntimeVal | undefined {
   const nums = vals.map(asNum);
-  const a = nums[0];
-  const b = nums[1];
+  const a = nums[0] ?? null;
+  const b = nums[1] ?? null;
   switch (fn) {
     case 'abs': return a !== null ? Math.abs(a) : null;
     case 'sqrt': return a !== null && a >= 0 ? Math.sqrt(a) : null;

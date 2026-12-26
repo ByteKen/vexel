@@ -1,4 +1,4 @@
-import { readBarSource, SOURCE_NAMES } from './script-builtins';
+import { readBarSource, readTimePartMs, SOURCE_NAMES } from './script-builtins';
 import {
   evalBinaryNum, extractCallee, invokeCallNode, isTruthyVal, isTupleVal, resolveMemberAccess,
 } from './script-call-dispatch';
@@ -17,9 +17,8 @@ import type {
   AstExpr, AstStmt, ScriptEvalResult, ScriptInputValue, ScriptRuntimeVal, SrcLoc, StrategyCostOptions,
 } from './script.types';
 
-const MAX_STEPS = 2_000_000;
-const MAX_LOOP_ITERS = 5_000;
-const MAX_CALL_DEPTH = 28;
+const MAX_STEPS_PER_BAR = 25_000, MIN_TOTAL_STEPS = 2_000_000, MAX_TOTAL_STEPS = 250_000_000;
+const STEPS_BUDGET_PER_BAR = 2_500, MAX_EVAL_WALL_MS = 15_000, MAX_LOOP_ITERS = 5_000, MAX_CALL_DEPTH = 28;
 
 export interface ScriptRunOptions {
   symbol: string; timeframe: Timeframe; mintick: number;
@@ -37,19 +36,20 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
     const ast = parseScript(source);
     const out = createOutputCollector(bars.length);
     const sim = createStrategySimState(opts.strategyCosts);
-    const taStore = new Map<string, unknown>();
-    const securityCache = new Map<string, ScriptRuntimeVal[]>();
-    const varHistory = new Map<string, ScriptRuntimeVal[]>();
-    const callHistory = new Map<string, ScriptRuntimeVal[]>();
-    const persistentInit = new Set<string>();
-    const persistentVal = new Map<string, ScriptRuntimeVal>();
-    const userFns = new Map<string, UserFn>();
-    const scopes: Array<Map<string, ScriptRuntimeVal>> = [];
+    const taStore = new Map<string, unknown>(), securityCache = new Map<string, ScriptRuntimeVal[]>();
+    const varHistory = new Map<string, ScriptRuntimeVal[]>(), callHistory = new Map<string, ScriptRuntimeVal[]>();
+    const persistentInit = new Set<string>(), persistentVal = new Map<string, ScriptRuntimeVal>();
+    const userFns = new Map<string, UserFn>(), scopes: Array<Map<string, ScriptRuntimeVal>> = [];
 
-    let steps = 0, callDepth = 0, barIdx = 0;
-    let callPrefix = 'root';
+    let steps = 0, barSteps = 0, callDepth = 0, barIdx = 0, callPrefix = 'root';
+    const maxTotalSteps = Math.max(MIN_TOTAL_STEPS, Math.min(MAX_TOTAL_STEPS, bars.length * STEPS_BUDGET_PER_BAR));
+    const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-    const tickStep = (loc: SrcLoc) => { if (++steps > MAX_STEPS) throw new ScriptFailure('Execution limit exceeded (possible infinite loop)', loc.line, loc.col); };
+    const tickStep = (loc: SrcLoc) => {
+      steps += 1; barSteps += 1;
+      if (barSteps > MAX_STEPS_PER_BAR || steps > maxTotalSteps) throw new ScriptFailure('Execution limit exceeded (possible infinite loop)', loc.line, loc.col);
+      if ((steps & 4095) === 0 && nowMs() - t0 > MAX_EVAL_WALL_MS) throw new ScriptFailure('Script execution timed out (exceeded 15s budget)', loc.line, loc.col);
+    };
     const recordVarBar = (name: string, val: ScriptRuntimeVal) => {
       let arr = varHistory.get(name);
       if (!arr) { arr = new Array<ScriptRuntimeVal>(barIdx).fill(null); varHistory.set(name, arr); }
@@ -76,6 +76,8 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
       if (!b) return null;
       if ((SOURCE_NAMES as readonly string[]).includes(name)) return readBarSource(b, name);
       if (name === 'time') return b.time * 1000;
+      const tp = readTimePartMs(b.time * 1000, name);
+      if (tp !== undefined) return tp;
       if (name === 'bar_index') return atBar;
       return name === 'last_bar_index' ? Math.max(0, bars.length - 1) : undefined;
     };
@@ -92,10 +94,11 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
       try { return execBlock(ufn.body); } finally { scopes.pop(); callDepth -= 1; callPrefix = prevPrefix; }
     };
 
-    const makeDc = () => ({
-      bars, barIdx, symbol: opts.symbol, timeframe: opts.timeframe, mintick: opts.mintick,
-      callPrefix, out, sim, taStore, overrides, userFns, invokeUserFn,
-    });
+    const dc = {
+      bars, barIdx: 0, symbol: opts.symbol, timeframe: opts.timeframe, mintick: opts.mintick,
+      callPrefix: 'root', out, sim, taStore, overrides, userFns, invokeUserFn,
+    };
+    const syncDc = () => { dc.barIdx = barIdx; dc.callPrefix = callPrefix; return dc; };
 
     const evalExpr = (e: AstExpr): ScriptRuntimeVal => {
       tickStep(e.loc);
@@ -109,7 +112,7 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
           if (b !== undefined) return b;
           throw new ScriptFailure(`Undefined identifier '${e.name}'`, e.loc.line, e.loc.col);
         }
-        case 'member': return resolveMemberAccess(makeDc(), e.object, e.prop, e.loc);
+        case 'member': return resolveMemberAccess(syncDc(), e.object, e.prop, e.loc);
         case 'index': {
           const off = asNum(evalExpr(e.index));
           const back = off !== null && off >= 0 ? Math.floor(off) : -1;
@@ -162,7 +165,7 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
             const recv = e.callee.kind === 'member'
               ? (e.callee.object.kind === 'ident' ? lookupVar(e.callee.object.name) : ns === null ? evalExpr(e.callee.object) : undefined)
               : undefined;
-            res = invokeCallNode(makeDc(), e.callee, e.args, evaluated, recv, ns, fn, siteKey, e.callId, e.loc);
+            res = invokeCallNode(syncDc(), e.callee, e.args, evaluated, recv, ns, fn, siteKey, e.callId, e.loc);
           }
           let hist = callHistory.get(siteKey);
           if (!hist) { hist = new Array<ScriptRuntimeVal>(barIdx).fill(null); callHistory.set(siteKey, hist); }
@@ -215,9 +218,10 @@ export function evaluateScript(source: string, bars: readonly Bar[], opts: Scrip
     };
 
     for (barIdx = 0; barIdx < bars.length; barIdx += 1) {
+      barSteps = 0;
       stepStrategyBar(sim, out, bars[barIdx], barIdx, opts.mintick);
       scopes.length = 0; scopes.push(new Map()); execBlock(ast);
-      if (out.isStrategy) recordStrategyEquityBar(sim, bars[barIdx], barIdx);
+      if (out.isStrategy) recordStrategyEquityBar(sim, bars[barIdx], barIdx, opts.mintick);
     }
     if (bars.length === 0) applyZeroBarMeta(ast, out);
     const durationMs = Math.max(0, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);

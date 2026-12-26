@@ -1,4 +1,4 @@
-import { evalColorCall, evalMathCall, evalStrCall, NAMESPACE_CONSTANTS, registerInput, SOURCE_NAMES } from './script-builtins';
+import { evalColorCall, evalMathCall, evalStrCall, isTimePartFn, NAMESPACE_CONSTANTS, readTimePartMs, registerInput, SOURCE_NAMES } from './script-builtins';
 import { dispatchArrayCall, dispatchBoxCall, dispatchLabelCall, dispatchLineCall, isArrayVal } from './script-objects';
 import { asStr, isHandle, recordFill, recordHline, recordPlot, recordShape } from './script-outputs';
 import { dispatchStrategyCall, handleStrategyDecl, resolveStrategyMember } from './script-strategy-sim';
@@ -118,6 +118,7 @@ export function resolveMemberAccess(dc: DispatchContext, obj: AstExpr, prop: str
     }
     if (obj.name === 'syminfo') {
       if (prop === 'ticker' || prop === 'tickerid' || prop === 'root') return dc.symbol;
+      if (prop === 'pointvalue') return dc.sim.pnlMult;
       return prop === 'mintick' ? dc.mintick : '';
     }
     if (obj.name === 'timeframe') {
@@ -152,6 +153,10 @@ export function dispatchScriptCall(
   evaluated: readonly ScriptRuntimeVal[], getArg: ArgGetter, loc: SrcLoc,
 ): ScriptRuntimeVal {
   if (!ns && fn === 'strategy') return handleStrategyDecl(dc.sim, dc.out, dc.barIdx, getArg);
+  if (!ns && isTimePartFn(fn)) {
+    const barMs = (dc.bars[dc.barIdx]?.time ?? 0) * 1000;
+    return readTimePartMs(asNum(getArg(0, 'time')) ?? barMs, fn) ?? null;
+  }
   if (ns === 'strategy') return dispatchStrategyCall(dc.sim, dc.out, fn, dc.bars[dc.barIdx], dc.barIdx, getArg);
   if (ns === 'strategy.risk') { dc.out.isStrategy = true; return null; }
   const taCtx = { bars: dc.bars, barIdx: dc.barIdx, store: dc.taStore };

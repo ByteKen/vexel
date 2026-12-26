@@ -1,5 +1,5 @@
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
-import { readBarSource, SOURCE_NAMES } from './script-builtins';
+import { readBarSource, readTimePartMs, SOURCE_NAMES } from './script-builtins';
 import {
   dispatchScriptCall, evalBinaryNum, isTruthyVal, makeArgGetter, resolveMemberAccess,
 } from './script-call-dispatch';
@@ -98,6 +98,8 @@ export function evaluateSecuritySeries(
     if (!b) return null;
     if ((SOURCE_NAMES as readonly string[]).includes(name)) return readBarSource(b, name);
     if (name === 'time') return b.time * 1000;
+    const tp = readTimePartMs(b.time * 1000, name);
+    if (tp !== undefined) return tp;
     if (name === 'bar_index') return atBar;
     return name === 'last_bar_index' ? Math.max(0, htfBars.length - 1) : undefined;
   };

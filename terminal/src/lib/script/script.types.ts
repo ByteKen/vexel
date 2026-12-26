@@ -11,6 +11,7 @@ export type { ScriptBoxOutput, ScriptLabelOutput, ScriptLineOutput } from './scr
 export interface StrategyCostOptions {
   initialCapital?: number;
   defaultQty?: number;
+  riskPct?: number;
   pnlPerPriceUnit?: number;
   halfSpread?: number;
   slippage?: number;
