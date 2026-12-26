@@ -4,7 +4,14 @@ pub mod ai_chart_plan_anchor;
 mod ai_chart_plan_anchor_tests;
 pub mod ai_chart_plan_drawings;
 pub mod ai_chart_plan_parse;
+pub mod backtest_loop_llm;
+pub mod backtest_loop_parse;
+pub mod backtest_stress;
+pub mod backtest_stress_sim;
+#[cfg(test)]
+mod backtest_stress_tests;
 pub mod chat_agent;
+pub mod chat_loop_tool;
 pub mod chat_plan_steps;
 pub mod chat_questions;
 pub mod chat_turn_guard;

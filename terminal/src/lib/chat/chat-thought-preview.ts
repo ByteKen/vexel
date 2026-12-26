@@ -56,15 +56,15 @@ function scheduleNotify(): void {
   flushTimer = setTimeout(notifyNow, THROTTLE_MS);
 }
 
-export function pushLiveThoughtChunk(requestId: string, mode: LiveThoughtMode, chunk: string): void {
+export function pushLiveThoughtChunk(requestId: string, mode: LiveThoughtMode, chunk: string, reset = false): void {
   if (!requestId || !chunk) return;
-  const reset = !current || current.requestId !== requestId || current.mode !== mode;
-  const prevText = reset ? '' : current!.text;
+  const shouldReset = reset || !current || current.requestId !== requestId || current.mode !== mode;
+  const prevText = shouldReset ? '' : current!.text;
   const nextText = appendPreviewTail(prevText, chunk);
   if (!nextText.trim()) return;
-  if (reset) seqCounter += 1;
+  if (shouldReset) seqCounter += 1;
   current = { requestId, mode, text: nextText, seq: seqCounter };
-  if (reset) notifyNow();
+  if (shouldReset) notifyNow();
   else scheduleNotify();
 }
 
@@ -86,6 +86,10 @@ export function clearLiveThought(requestId?: string): void {
 export function updateLiveThoughtFromEvent(ev: ChatStreamEvent): void {
   if (ev.kind === 'thinking' && ev.text) {
     pushLiveThoughtChunk(ev.requestId, 'thinking', ev.text);
+    return;
+  }
+  if (ev.kind === 'loop_thought' && ev.text) {
+    pushLiveThoughtChunk(ev.requestId, ev.mode === 'drafting' ? 'drafting' : 'thinking', ev.text);
     return;
   }
   if (ev.kind === 'delta' && ev.text) {

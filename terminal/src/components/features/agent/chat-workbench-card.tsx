@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronRight, Circle, FileCode2, Layers, Loader2, MinusCircle, Terminal } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronRight, Circle, FileCode2, Layers, Loader2, MinusCircle, RefreshCw, Terminal } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  buildMessageSteps,
-  extractStreamingCodePreview,
-  formatElapsedCompact,
-  formatScriptLangBadge,
-  formatStepDuration,
+  buildMessageSteps, extractStreamingCodePreview, formatElapsedCompact,
+  formatScriptLangBadge, formatStepDuration,
 } from '@/lib/chat/chat-activity-utils';
 import { describeChatActivity } from '@/lib/chat/chat-stream-utils';
 import { cn } from '@/lib/utils';
+import { useBacktestLoopStore } from '@/stores/backtest-loop-state';
+import { useWorkspaceStore } from '@/stores/workspace-state';
 import { ChatScriptStreamStage } from './chat-script-stage';
 import { ChatThoughtStrip } from './chat-thought-strip';
 import type { ChatActivityStep } from '@/lib/chat/chat-activity-utils';
@@ -93,18 +92,15 @@ export function ChatWorkbenchCard({
   const visibleSteps = useMemo(() => sliceActiveWindow(steps, thoughtActive ? 4 : 5), [steps, thoughtActive]);
   const primaryActiveId = useMemo(() => findPrimaryActiveId(visibleSteps), [visibleSteps]);
   const hasExplicitPlan = Boolean(message.planSteps?.length);
+  const isLoopTurn = Boolean(message.tools?.some((t) => t.name === 'start_backtest_loop' || t.name.startsWith('loop_')));
   const headerRoot = isCodeMode ? 'Scripts' : aiLabel;
-  const headerLeaf = isCodeMode && codePreview ? codePreview.title : hasExplicitPlan ? 'Plan' : 'Activity';
+  const headerLeaf = isCodeMode && codePreview ? codePreview.title : isLoopTurn ? 'Backtest Loop' : hasExplicitPlan ? 'Plan' : 'Activity';
   const shownLineCount = isCodeMode && codePreview ? Math.max(1, typedLines || (reducedMotion ? codePreview.totalLines : 1)) : 0;
   const headerMeta = isCodeMode
     ? `${shownLineCount} ${shownLineCount === 1 ? 'line' : 'lines'}`
-    : steps.length > 0
-      ? `${doneCount}/${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`
-      : `${symbol} ${timeframe}`;
-  const HeaderIcon = isCodeMode ? FileCode2 : hasExplicitPlan ? Terminal : Layers;
-  const elapsedLabel = !isStreaming && message.thinkingMs
-    ? formatElapsedCompact(message.thinkingMs, true)
-    : formatElapsedCompact(liveMs, true);
+    : steps.length > 0 ? `${doneCount}/${steps.length} ${steps.length === 1 ? 'step' : 'steps'}` : `${symbol} ${timeframe}`;
+  const HeaderIcon = isCodeMode ? FileCode2 : isLoopTurn ? RefreshCw : hasExplicitPlan ? Terminal : Layers;
+  const elapsedLabel = !isStreaming && message.thinkingMs ? formatElapsedCompact(message.thinkingMs, true) : formatElapsedCompact(liveMs, true);
   const initialLabel = symbol ? `Reviewing ${symbol} ${timeframe} context` : 'Reviewing request';
   const pillLayoutId = reducedMotion ? undefined : `wb-active-${message.id}`;
 
@@ -112,14 +108,7 @@ export function ChatWorkbenchCard({
     <div className="w-full overflow-hidden rounded-[10px] border border-line bg-surface-deep shadow-[0_8px_24px_rgba(0,0,0,0.42)]">
       <div className="relative flex h-[32px] items-center justify-between gap-2 border-b border-line-muted bg-elevated px-3">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={`${isCodeMode ? 'code' : headerLeaf}-${headerRoot}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.14 }}
-            className="flex min-w-0 items-center gap-1.5 text-[11.5px]"
-          >
+          <motion.div key={`${isCodeMode ? 'code' : headerLeaf}-${headerRoot}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} className="flex min-w-0 items-center gap-1.5 text-[11.5px]">
             <HeaderIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
             <span className="truncate text-ink-muted">{headerRoot}</span>
             <ChevronRight className="h-3 w-3 shrink-0 text-ink-muted" />
@@ -239,6 +228,11 @@ export function ChatWorkbenchCard({
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2 font-num text-[11px] text-ink-muted">
+          {isLoopTurn && (
+            <button type="button" onClick={() => { useBacktestLoopStore.getState().requestBacktestLoopTab(); useWorkspaceStore.getState().setBlotterTab('backtest'); }} className="inline-flex items-center gap-0.5 font-sans text-[10.5px] font-medium text-ink-secondary transition-colors hover:text-white cursor-pointer">
+              <span>Backtest</span><ArrowUpRight className="h-3 w-3" />
+            </button>
+          )}
           {isCodeMode && codePreview && <span className="text-ink-muted">{formatScriptLangBadge(codePreview.lang)}</span>}
           <span>{elapsedLabel}</span>
         </div>

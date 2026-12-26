@@ -119,6 +119,12 @@ function formatToolStepLabel(tool: ChatToolTrace): string {
     case 'ask_user_questions':
       if (running) return 'Waiting for your answers';
       return sum.toLowerCase().includes('skip') ? 'Skipped clarifying questions' : 'Collected your answers';
+    case 'start_backtest_loop':
+      return running ? `Starting ${sum || 'backtest'} loop` : `Locked ${sum || 'backtest'} loop`;
+    case 'loop_prepare':
+    case 'loop_design':
+    case 'loop_backtest':
+      return sum || (running ? 'Running backtest loop' : 'Completed loop step');
     case 'search_web':
       return running ? (sum ? `Searching "${sum}"` : 'Searching the web') : (sum ? `Searched "${sum}"` : 'Searched the web');
     case 'fetch_webpage':
@@ -134,7 +140,8 @@ export function buildMessageSteps(
   isStreaming: boolean,
   liveMode: 'thinking' | 'drafting' | null = null,
 ): ChatActivityStep[] {
-  if (message.planSteps && message.planSteps.length > 0) {
+  const hasLoopTools = Boolean(message.tools?.some((t) => t.name.startsWith('loop_')));
+  if (!hasLoopTools && message.planSteps && message.planSteps.length > 0) {
     return message.planSteps.map((s) => ({
       id: s.id,
       label: s.title,
@@ -160,7 +167,7 @@ export function buildMessageSteps(
         status: 'done',
       });
     }
-  } else if (isStreaming && !steps.some((s) => s.status === 'running') && (steps.length > 0 || liveMode !== null)) {
+  } else if (isStreaming && !hasLoopTools && !steps.some((s) => s.status === 'running') && (steps.length > 0 || liveMode !== null)) {
     const label = liveMode === 'drafting' ? 'Drafting response' : 'Thinking through approach';
     steps.push({ id: 'step-live', label, status: 'running' });
   }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { formatAiModelDisplayName } from '@/lib/chat/ai-model-meta';
+import { useBacktestLoopStore } from '@/stores/backtest-loop-state';
+import { useChatSkillsStore } from '@/stores/chat-skills-state';
 import { useChatStore } from '@/stores/chat-state';
 import { useEconomicCalendarStore } from '@/stores/economic-calendar-state';
 import { useWorkspaceStore } from '@/stores/workspace-state';
@@ -33,6 +35,8 @@ export function AgentChatView() {
   const streaming = useChatStore((s) => s.streaming);
   const activeRequestId = useChatStore((s) => s.activeRequestId);
   const attachedImage = useChatStore((s) => s.attachedImage);
+  const aiLoopRunning = useBacktestLoopStore((s) => s.phase === 'running' && s.config.mode === 'ai_discovery');
+  const agentBusy = streaming || aiLoopRunning;
   const chat = useChatStore.getState();
 
   const [draft, setDraft] = useState('');
@@ -41,7 +45,7 @@ export function AgentChatView() {
   const openAiSettings = useCallback(() => openSettingsModal('ai'), [openSettingsModal]);
   const openSkillModal = useCallback((skill?: AgentSkill | null) => setSkillModal({ open: true, skill: skill ?? null }), []);
   const handleContextMenuRequest = useCallback((menu: ChatContextMenuState) => setContextMenu(menu), []);
-  const feed = useChatLazyScroll(messages, streaming);
+  const feed = useChatLazyScroll(messages, agentBusy);
 
   useEffect(() => { void useChatStore.getState().hydrate(); }, []);
   useEffect(() => {
@@ -58,18 +62,27 @@ export function AgentChatView() {
   const isEmpty = messages.length === 0;
 
   const handleSend = () => {
-    if ((!draft.trim() && !attachedImage) || streaming || needsKey) return;
-    const text = draft;
+    if ((!draft.trim() && !attachedImage) || agentBusy || needsKey) return;
+    let text = draft;
+    const slashLead = text.trim().match(/^\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/i);
+    if (slashLead) {
+      const slug = slashLead[1].toLowerCase();
+      const skill = useChatSkillsStore.getState().skills.find((sk) => sk.slug === slug);
+      if (skill) {
+        useChatSkillsStore.getState().attachSkill(skill.id);
+        text = slashLead[2]?.trim() || `Run /${skill.slug} on ${symbol} ${timeframe}.`;
+      }
+    }
     setDraft('');
     feed.pinToBottom();
     void chat.sendMessage(text);
   };
 
   const handleQuickPrompt = useCallback((prompt: string) => {
-    if (streaming || needsKey) return;
+    if (agentBusy || needsKey) return;
     feed.pinToBottom();
     void useChatStore.getState().sendMessage(prompt);
-  }, [streaming, needsKey, feed]);
+  }, [agentBusy, needsKey, feed]);
 
   const handleQuoteReply = useCallback((quoted: string) => {
     setDraft((prev) => (prev ? `${quoted}${prev}` : quoted));
@@ -77,7 +90,7 @@ export function AgentChatView() {
 
   const composerShared = {
     draft, symbol, timeframe, modelName: activeModelName, providerLabel: activePreset?.label ?? config.provider,
-    needsKey, hydrated, streaming, attachedImage,
+    needsKey, hydrated, streaming: agentBusy, loopRunning: aiLoopRunning, attachedImage,
     onDraftChange: setDraft, onSend: handleSend, onStop: () => void chat.stopStream(),
     onCaptureChart: chat.captureChartAttachment, onAttachImage: chat.setAttachedImage,
     onOpenSettings: openAiSettings, onOpenSkillModal: openSkillModal,

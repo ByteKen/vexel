@@ -13,6 +13,7 @@ use crate::domain::chat::{
     AiChatConfig, AiChatSettingsResponse, AiProviderId, AiProviderKeyStatus, ChatSendRequest,
 };
 use crate::domain::market::ApiError;
+use crate::handlers::backtest_loop_handler::BacktestLoopRuntimeState;
 use crate::handlers::terminal_handler::AppState;
 use crate::use_cases::chat_agent::{run_chat_agent_turn, test_provider_connection};
 use crate::use_cases::chat_questions::{ChatQuestionSubmission, PendingQuestionBroker};
@@ -24,6 +25,10 @@ pub struct ChatRuntimeState {
 }
 
 impl ChatRuntimeState {
+    fn has_active_request(&self) -> bool {
+        self.active_cancels.lock().map(|m| !m.is_empty()).unwrap_or(false)
+    }
+
     fn register(&self, request_id: &str) -> Arc<AtomicBool> {
         let flag = Arc::new(AtomicBool::new(false));
         if let Ok(mut map) = self.active_cancels.lock() {
@@ -125,8 +130,15 @@ pub async fn send_ai_chat_message(
     app: AppHandle,
     state: State<'_, AppState>,
     chat_rt: State<'_, ChatRuntimeState>,
+    loop_rt: State<'_, BacktestLoopRuntimeState>,
     request: ChatSendRequest,
 ) -> Result<(), ApiError> {
+    if chat_rt.has_active_request() || loop_rt.is_busy() {
+        return Err(ApiError::new(
+            "AI_BUSY",
+            "An AI request or Backtest Loop is already running. Wait for it to finish or click Stop first.",
+        ));
+    }
     let cfg = load_ai_config(&state.app_dir);
     let (creds, prov) = (Arc::clone(&state.credentials), cfg.provider);
     let api_key = tokio::task::spawn_blocking(move || load_provider_api_key(creds.as_ref(), prov))

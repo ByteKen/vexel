@@ -1,3 +1,4 @@
+import type { LoopCriterionRule, LoopDirection, LoopEngineMode } from '@/lib/backtest/backtest-loop.types';
 import type { AiChartPlan, GhostSetupProposal } from '@/lib/bridge/agent-client';
 import type { ChatWatchProposal, ChatWatchSuggestionRecord } from './chat-watch.types';
 
@@ -146,14 +147,29 @@ export interface ChatMessage {
   error?: string;
 }
 
+export interface ChatLoopLaunchPayload {
+  symbol: string;
+  timeframe: string;
+  goal: string;
+  direction: LoopDirection;
+  mode: LoopEngineMode;
+  oosPct: number;
+  targetWinners?: number;
+  timeBudgetMin?: number;
+  maxIdeas: number;
+  sweepPerIdea: number;
+  criteria: LoopCriterionRule[];
+}
+
 export interface ChatStreamEvent {
   requestId: string;
-  kind: 'delta' | 'thinking' | 'tool_start' | 'tool_end' | 'plan_update' | 'question_prompt' | 'question_resolved' | 'ticket_suggestion' | 'chart_plan' | 'watch_suggestion' | 'done' | 'error' | 'cancelled';
-  text?: string; callId?: string; name?: string; summary?: string; durationMs?: number;
+  kind: 'delta' | 'thinking' | 'loop_thought' | 'tool_start' | 'tool_end' | 'plan_update' | 'question_prompt' | 'question_resolved' | 'ticket_suggestion' | 'chart_plan' | 'watch_suggestion' | 'loop_start' | 'done' | 'error' | 'cancelled';
+  text?: string; mode?: 'thinking' | 'drafting'; callId?: string; name?: string; summary?: string; durationMs?: number;
   ok?: boolean; incomplete?: boolean; message?: string;
   steps?: ChatPlanStep[]; focus?: string | null;
   prompt?: ChatQuestionPrompt; submission?: ChatQuestionSubmission;
   proposal?: GhostSetupProposal; plan?: AiChartPlan; watch?: ChatWatchProposal;
+  loop?: ChatLoopLaunchPayload;
 }
 
 export interface ParsedMessageBlock {

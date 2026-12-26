@@ -16,6 +16,7 @@ use adapters::mt5_log_tail::spawn_log_watcher;
 use adapters::mt5_supervisor::WindowsMt5Supervisor;
 use adapters::mtf_cache::spawn_mtf_prewarm;
 use adapters::single_instance::{acquire_single_instance, SingleInstanceOutcome, SingleInstanceState};
+use adapters::sqlite_bar_warehouse::SqliteBarWarehouse;
 use adapters::sqlite_repo::SqliteWorkspaceRepo;
 use adapters::tray::{ensure_main_window, setup_system_tray_with_retry};
 use adapters::whisper_model_http::{serve_whisper_model_request, spawn_whisper_model_server};
@@ -29,10 +30,9 @@ use handlers::agent_handler::{
     get_latest_snapshot, get_market_context, propose_ghost_setup, submit_chart_snapshot,
     submit_script_validation, update_agent_config,
 };
-use handlers::alert_handler::{
-    clear_alert_logs, delete_price_alert, dispatch_fired_alerts, load_price_alerts,
-    test_desktop_alert, toggle_price_alert, upsert_price_alert, AlertEngineState,
-};
+use handlers::alert_handler::{clear_alert_logs, delete_price_alert, dispatch_fired_alerts, load_price_alerts, test_desktop_alert, toggle_price_alert, upsert_price_alert, AlertEngineState};
+use handlers::backtest_handler::{backtest_clear_warehouse, backtest_load_warehouse_bars, backtest_match_prop_firms, backtest_prop_firm_presets, backtest_run_stress_test, backtest_save_warehouse_bars, backtest_sync_mt5_history, backtest_warehouse_stats, BacktestWarehouseState};
+use handlers::backtest_loop_handler::{backtest_loop_cancel, backtest_loop_propose_strategy, BacktestLoopRuntimeState};
 use handlers::bridge_handler::{
     connect_mt5_account, delete_mt5_credentials, disconnect_mt5_account, fetch_economic_calendar,
     fetch_mt5_history, get_autostart_enabled, get_bridge_telemetry, get_mt5_symbols, get_risk_guards,
@@ -168,15 +168,16 @@ pub fn run() {
             let autostart = Arc::new(WindowsAutostartAdapter);
             let bg_autostart = Arc::clone(&autostart);
             std::thread::spawn(move || bg_autostart.refresh_if_registered());
+            let warehouse = Arc::new(SqliteBarWarehouse::open(&app_dir.join("bars_warehouse.db")).or_else(|_| SqliteBarWarehouse::open_in_memory()).expect("failed to initialize Tavi bar warehouse"));
             let voice_base_url = spawn_whisper_model_server(app_dir.clone());
+            app.manage(BacktestWarehouseState(warehouse));
+            app.manage(BacktestLoopRuntimeState::default());
             app.manage(AppState {
                 app_dir, supervisor, repo, credentials: Arc::new(WindowsCredentialStore), autostart,
                 bridge, agent_hub, risk_guards: Mutex::new(RiskGuardConfig::default()), close_to_tray: AtomicBool::new(true),
             });
-            app.manage(PendingUpdateState::default());
-            app.manage(AlertEngineState(alert_engine));
-            app.manage(ChatRuntimeState::default());
-            app.manage(VoiceDownloadState::with_base_url(voice_base_url));
+            app.manage(PendingUpdateState::default()); app.manage(AlertEngineState(alert_engine));
+            app.manage(ChatRuntimeState::default()); app.manage(VoiceDownloadState::with_base_url(voice_base_url));
 
             if start_hidden {
                 let win_handle = app.handle().clone();
@@ -225,8 +226,10 @@ pub fn run() {
             clear_ai_chart_plan, submit_chart_snapshot, submit_script_validation, get_latest_snapshot, emit_test_trigger,
             get_ai_chat_settings, save_ai_chat_config, save_ai_api_key, delete_ai_api_key,
             test_ai_connection, send_ai_chat_message, submit_ai_chat_question_answer, cancel_ai_chat_stream,
-            get_local_whisper_status, download_local_whisper_model, cancel_local_whisper_download,
-            delete_local_whisper_model,
+            get_local_whisper_status, download_local_whisper_model, cancel_local_whisper_download, delete_local_whisper_model,
+            backtest_warehouse_stats, backtest_load_warehouse_bars, backtest_save_warehouse_bars, backtest_clear_warehouse,
+            backtest_sync_mt5_history, backtest_prop_firm_presets, backtest_run_stress_test, backtest_match_prop_firms,
+            backtest_loop_propose_strategy, backtest_loop_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Tavi desktop shell")

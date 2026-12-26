@@ -11,6 +11,10 @@ export function formatToolPillLabel(name: string): string {
     case 'get_pinned_drawings': return 'Pinned Drawings';
     case 'propose_ghost_setup': return 'Ticket Suggestion';
     case 'suggest_watch': return 'Suggest Watch';
+    case 'start_backtest_loop': return 'Backtest Loop';
+    case 'loop_prepare': return 'Load History';
+    case 'loop_design': return 'Design Strategy';
+    case 'loop_backtest': return 'Backtest Variants';
     case 'ask_user_questions': return 'Clarifying Questions';
     case 'search_web': return 'Web Search';
     case 'fetch_webpage': return 'Read Page';
@@ -35,6 +39,11 @@ export function describeChatActivity(msg: ChatMessage | undefined): string {
       case 'capture_chart_snapshot': return 'Inspecting live chart…';
       case 'propose_ghost_setup': return 'Preparing ticket suggestion…';
       case 'suggest_watch': return running.summary ? `Preparing ${running.summary} watch…` : 'Preparing bar-close watch…';
+      case 'start_backtest_loop': return running.summary ? `Starting ${running.summary} loop…` : 'Starting backtest loop…';
+      case 'loop_prepare':
+      case 'loop_design':
+      case 'loop_backtest':
+        return running.summary ? `${running.summary}…` : 'Running backtest loop…';
       default: return `Running ${running.name}…`;
     }
   }

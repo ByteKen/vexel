@@ -14,16 +14,17 @@ use crate::domain::chat::{
 };
 use crate::domain::market::ApiError;
 pub use crate::use_cases::agent_prompts::build_chat_system_prompt;
+use crate::use_cases::chat_loop_tool::{execute_start_backtest_loop, start_backtest_loop_tool_definition, summarize_loop_args};
 use crate::use_cases::chat_plan_steps::{parse_plan_update, update_plan_tool_definition, ChatPlanStep};
 use crate::use_cases::chat_questions::{ask_user_questions_tool_definition, execute_ask_user_questions, PendingQuestionBroker};
 use crate::use_cases::chat_turn_guard::{
-    apply_continuation_to_conversation, detect_incomplete_turn, format_update_plan_ack,
-    has_unclosed_code_fence, has_unfinished_plan_steps, MAX_AUTO_CONTINUES,
+    append_final_round_notice, apply_continuation_to_conversation, detect_incomplete_turn, format_update_plan_ack,
+    has_unclosed_code_fence, has_unfinished_plan_steps, normalize_tool_name, MAX_AUTO_CONTINUES,
 };
 use crate::use_cases::chat_watch::{execute_suggest_watch, suggest_watch_tool_definition, summarize_watch_args};
 use crate::use_cases::web_guard::host_label;
 
-const MAX_TOOL_ROUNDS: usize = 10;
+const MAX_TOOL_ROUNDS: usize = 16;
 const ALLOWED_TOOLS: &[&str] = &[
     "get_market_context", "get_pinned_drawings", "capture_chart_snapshot", "propose_ghost_setup", "get_session_window_stats",
     "get_volume_profile", "draw_chart_plan", "get_trade_history_analytics", "validate_pine_script", "get_multi_symbol_context", "get_economic_calendar",
@@ -55,20 +56,14 @@ fn summarize_tool_args(name: &str, args: &Value, fallback_sym: &str, fallback_tf
     match name {
         "get_market_context" | "get_volume_profile" | "validate_pine_script" => format!("{} {}", s("symbol").unwrap_or(fallback_sym), s("timeframe").unwrap_or(fallback_tf)),
         "get_pinned_drawings" | "capture_chart_snapshot" => s("symbol").unwrap_or(fallback_sym).to_string(),
-        "propose_ghost_setup" => {
-            let entry = args.get("entry").and_then(Value::as_f64).map(|v| format!("{v}")).unwrap_or_default();
-            format!("{} {} @ {entry}", s("symbol").unwrap_or(fallback_sym), s("side").unwrap_or("")).trim().to_string()
-        }
-        "get_session_window_stats" => {
-            let a = s("start_hhmm").or_else(|| s("startHhmm")).unwrap_or("");
-            let b = s("end_hhmm").or_else(|| s("endHhmm")).unwrap_or("");
-            format!("{} {a}-{b}", s("symbol").unwrap_or(fallback_sym)).trim().to_string()
-        }
+        "propose_ghost_setup" => format!("{} {} @ {}", s("symbol").unwrap_or(fallback_sym), s("side").unwrap_or(""), args.get("entry").and_then(Value::as_f64).map(|v| format!("{v}")).unwrap_or_default()).trim().to_string(),
+        "get_session_window_stats" => format!("{} {}-{}", s("symbol").unwrap_or(fallback_sym), s("start_hhmm").or_else(|| s("startHhmm")).unwrap_or(""), s("end_hhmm").or_else(|| s("endHhmm")).unwrap_or("")).trim().to_string(),
         "draw_chart_plan" => s("title").unwrap_or(fallback_sym).chars().take(42).collect(),
         "get_trade_history_analytics" => format!("{} ({}d)", s("symbol").unwrap_or("All"), args.get("days").and_then(Value::as_u64).unwrap_or(90)),
         "get_multi_symbol_context" => args.get("symbols").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" vs ")).unwrap_or_default(),
         "get_economic_calendar" => format!("{} {}", s("week").unwrap_or("this"), s("impact").unwrap_or("med+")),
         "suggest_watch" => summarize_watch_args(args, fallback_sym, fallback_tf),
+        "start_backtest_loop" => summarize_loop_args(args, fallback_sym, fallback_tf),
         "search_web" => s("query").unwrap_or("").chars().take(42).collect(),
         "fetch_webpage" => { let u = s("url").unwrap_or(""); host_label(u).unwrap_or_else(|| u.chars().take(36).collect()) }
         "ask_user_questions" => {
@@ -116,6 +111,7 @@ pub async fn run_chat_agent_turn<E: Fn(Value) + Send + Sync + 'static>(
         if cfg.enable_web_search { list.extend(web_tool_definitions()); }
         list.push(ask_user_questions_tool_definition());
         list.push(suggest_watch_tool_definition());
+        list.push(start_backtest_loop_tool_definition());
         list.push(update_plan_tool_definition());
         Value::Array(list)
     });
@@ -135,7 +131,9 @@ pub async fn run_chat_agent_turn<E: Fn(Value) + Send + Sync + 'static>(
     let mut auto_continues = 0_u8;
     for round in 0..MAX_TOOL_ROUNDS {
         if cancelled.load(Ordering::Relaxed) { return Err(ApiError::new("AI_CANCELLED", "Generation stopped.")); }
-        let tools_arg = if round + 1 < MAX_TOOL_ROUNDS { tools_val.as_ref() } else { None };
+        let is_final_round = round + 1 == MAX_TOOL_ROUNDS;
+        if is_final_round && round > 0 { append_final_round_notice(&mut conv); }
+        let tools_arg = if !is_final_round { tools_val.as_ref() } else { None };
         let mut attempt = 0_u8;
         let turn = loop {
             let mut emitted_any = false;
@@ -181,7 +179,8 @@ pub async fn run_chat_agent_turn<E: Fn(Value) + Send + Sync + 'static>(
 
         for tc in turn.tool_calls {
             if cancelled.load(Ordering::Relaxed) { return Err(ApiError::new("AI_CANCELLED", "Generation stopped.")); }
-            if tc.name == "update_plan" {
+            let tool_name = normalize_tool_name(&tc.name).to_string();
+            if tool_name == "update_plan" {
                 let text = match parse_plan_update(&tc.arguments) {
                     Ok(parsed) => {
                         emit(json!({ "requestId": req_id, "kind": "plan_update", "steps": parsed.steps, "focus": parsed.focus }));
@@ -191,34 +190,37 @@ pub async fn run_chat_agent_turn<E: Fn(Value) + Send + Sync + 'static>(
                     }
                     Err(err) => err,
                 };
-                conv.push(LlmMessage::ToolResult { call_id: tc.id, name: tc.name, text, image_base64: None });
+                conv.push(LlmMessage::ToolResult { call_id: tc.id, name: tool_name, text, image_base64: None });
                 continue;
             }
-            let summary = summarize_tool_args(&tc.name, &tc.arguments, &req.symbol, &req.timeframe);
-            emit(json!({ "requestId": req_id, "kind": "tool_start", "callId": tc.id, "name": tc.name, "summary": summary }));
+            let summary = summarize_tool_args(&tool_name, &tc.arguments, &req.symbol, &req.timeframe);
+            emit(json!({ "requestId": req_id, "kind": "tool_start", "callId": tc.id, "name": tool_name, "summary": summary }));
 
             let tool_started = std::time::Instant::now();
-            let (text, img, ok, custom_summary) = if tc.name == "ask_user_questions" {
+            let (text, img, ok, custom_summary) = if tool_name == "ask_user_questions" {
                 let (t, sum, success) = execute_ask_user_questions(&questions, &req_id, &tc.id, &tc.arguments, &cancelled, emit.as_ref()).await?;
                 (t, None, success, Some(sum))
-            } else if tc.name == "suggest_watch" {
+            } else if tool_name == "suggest_watch" {
                 let (t, sum, success) = execute_suggest_watch(&req_id, &tc.id, &tc.arguments, &req.symbol, &req.timeframe, emit.as_ref());
                 (t, None, success, Some(sum))
-            } else if ALLOWED_TOOLS.contains(&tc.name.as_str()) {
-                let (t, i, success) = extract_tool_result_parts(&handle_tool_call_with_source(&deps, &tc.name, &tc.arguments, req.chart_tz_offset_min, "ai-chat").await);
+            } else if tool_name == "start_backtest_loop" {
+                let (t, sum, success) = execute_start_backtest_loop(&req_id, &tc.id, &tc.arguments, &req.symbol, &req.timeframe, emit.as_ref());
+                (t, None, success, Some(sum))
+            } else if ALLOWED_TOOLS.contains(&tool_name.as_str()) {
+                let (t, i, success) = extract_tool_result_parts(&handle_tool_call_with_source(&deps, &tool_name, &tc.arguments, req.chart_tz_offset_min, "ai-chat").await);
                 (t, i, success, None)
-            } else if cfg.enable_web_search && WEB_TOOLS.contains(&tc.name.as_str()) {
-                let (body, success) = execute_web_tool(&tc.name, &tc.arguments).await;
+            } else if cfg.enable_web_search && WEB_TOOLS.contains(&tool_name.as_str()) {
+                let (body, success) = execute_web_tool(&tool_name, &tc.arguments).await;
                 (body, None, success, None)
             } else {
-                (format!("Tool '{}' is not permitted in Tavi read-only mode.", tc.name), None, false, None)
+                (format!("Tool '{}' is not permitted in Tavi read-only mode.", tool_name), None, false, None)
             };
             let duration_ms = tool_started.elapsed().as_millis() as u64;
-            if tc.name == "propose_ghost_setup" && ok {
+            if tool_name == "propose_ghost_setup" && ok {
                 if let Some(prop) = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.get("ghost").cloned()) {
                     emit(json!({ "requestId": req_id, "kind": "ticket_suggestion", "callId": tc.id, "proposal": prop }));
                 }
-            } else if tc.name == "draw_chart_plan" && ok {
+            } else if tool_name == "draw_chart_plan" && ok {
                 if let Some(plan) = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.get("plan").cloned()) {
                     emit(json!({ "requestId": req_id, "kind": "chart_plan", "callId": tc.id, "plan": plan }));
                 }
@@ -227,11 +229,11 @@ pub async fn run_chat_agent_turn<E: Fn(Value) + Send + Sync + 'static>(
                 let h: String = text.chars().filter(|c| !c.is_control()).take(88).collect();
                 if h.is_empty() { summary } else { h }
             });
-            emit(json!({ "requestId": req_id, "kind": "tool_end", "callId": tc.id, "name": tc.name, "ok": ok, "summary": end_summary, "durationMs": duration_ms }));
-            conv.push(LlmMessage::ToolResult { call_id: tc.id, name: tc.name, text, image_base64: img });
+            emit(json!({ "requestId": req_id, "kind": "tool_end", "callId": tc.id, "name": tool_name, "ok": ok, "summary": end_summary, "durationMs": duration_ms }));
+            if tool_name == "start_backtest_loop" && ok { return Ok(()); }
+            conv.push(LlmMessage::ToolResult { call_id: tc.id, name: tool_name, text, image_base64: img });
         }
     }
-
     emit(json!({ "requestId": req_id, "kind": "done" }));
     Ok(())
 }

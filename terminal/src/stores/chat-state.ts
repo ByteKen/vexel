@@ -1,23 +1,20 @@
 import { create } from 'zustand';
 import { captureActiveChartPng } from '@/lib/bridge/chart-snapshot-utils';
 import { chatClient } from '@/lib/chat/chat-client';
+import { finalizeLoopMessageInMessages, upsertLoopToolStepInMessages } from '@/lib/chat/chat-loop-bridge';
 import { buildOutgoingChatTurn, maybeRecordVerifiedModelOnDone } from '@/lib/chat/chat-send-utils';
-import {
-  applyChatStreamEvent, extractChatError, loadSavedCustomModels,
-  MAX_STORED_MESSAGES, recordVerifiedCustomModel, removeSavedCustomModel,
-  supersedePendingChartPlansInMessages,
-} from '@/lib/chat/chat-stream-utils';
+import { applyChatStreamEvent, extractChatError, loadSavedCustomModels, MAX_STORED_MESSAGES, recordVerifiedCustomModel, removeSavedCustomModel, supersedePendingChartPlansInMessages } from '@/lib/chat/chat-stream-utils';
 import { clearLiveThought, updateLiveThoughtFromEvent } from '@/lib/chat/chat-thought-preview';
-import {
-  createThreadId, loadChatThreadsState, saveChatThreadsState, upsertChatThread,
-} from '@/lib/chat/chat-threads-storage';
+import { createThreadId, loadChatThreadsState, saveChatThreadsState, upsertChatThread } from '@/lib/chat/chat-threads-storage';
 import { patchWatchStatusInMessages } from '@/lib/chat/chat-watch-utils';
 import { DEFAULT_AI_CONFIG, enforceManagedAiDefaults, FALLBACK_PROVIDER_PRESETS } from '@/lib/chat/chat.types';
 import { getBrokerOffsetSec } from '@/lib/market/chart-time-utils';
+import { useBacktestLoopStore } from './backtest-loop-state';
 import { resolveActiveChartTimezone } from './chart-appearance-state';
 import { useChatSkillsStore } from './chat-skills-state';
 import { useReplayStore } from './replay-state';
 import { useWorkspaceStore } from './workspace-state';
+import type { LoopActivityStepPatch, LoopChatFinishOptions } from '@/lib/chat/chat-loop-bridge';
 import type { SavedCustomModelsMap } from '@/lib/chat/chat-stream-utils';
 import type { ChatThread } from '@/lib/chat/chat-threads-storage';
 import type {
@@ -26,25 +23,20 @@ import type {
 } from '@/lib/chat/chat.types';
 
 let unsubStream: (() => void) | null = null;
+let subscribePromise: Promise<void> | null = null;
 let hydrating = false;
+const GLOBAL_UNSUB_KEY = '__taviChatStreamUnsub__';
+function clearGlobalStreamUnsub(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g[GLOBAL_UNSUB_KEY] === 'function') { (g[GLOBAL_UNSUB_KEY] as () => void)(); g[GLOBAL_UNSUB_KEY] = null; }
+}
+if (import.meta.hot) import.meta.hot.dispose(() => { unsubStream?.(); unsubStream = null; subscribePromise = null; clearGlobalStreamUnsub(); });
 
 interface ChatStore {
-  hydrated: boolean;
-  config: AiChatConfig;
-  presets: ProviderPreset[];
-  savedCustomModels: SavedCustomModelsMap;
-  keyStatuses: AiProviderKeyStatus[];
-  threads: ChatThread[];
-  activeThreadId: string | null;
-  messages: ChatMessage[];
-  streaming: boolean;
-  activeRequestId: string | null;
-  attachedImage: AttachedChatImage | null;
-  error: string | null;
-
-  hydrate: () => Promise<void>;
-  captureChartAttachment: () => boolean;
-  setAttachedImage: (img: AttachedChatImage | null) => void;
+  hydrated: boolean; config: AiChatConfig; presets: ProviderPreset[]; savedCustomModels: SavedCustomModelsMap;
+  keyStatuses: AiProviderKeyStatus[]; threads: ChatThread[]; activeThreadId: string | null; messages: ChatMessage[];
+  streaming: boolean; activeRequestId: string | null; attachedImage: AttachedChatImage | null; error: string | null;
+  hydrate: () => Promise<void>; captureChartAttachment: () => boolean; setAttachedImage: (img: AttachedChatImage | null) => void;
   updateConfig: (patch: Partial<AiChatConfig>) => Promise<void>;
   rememberVerifiedModel: (provider: AiProviderId, model: string) => void;
   removeCustomModel: (provider: AiProviderId, model: string) => void;
@@ -52,18 +44,16 @@ interface ChatStore {
   deleteApiKey: (provider: AiProviderId) => Promise<AiProviderKeyStatus>;
   testConnection: (overrideConfig?: AiChatConfig, overrideKey?: string) => Promise<AiConnectionTestResult>;
   sendMessage: (prompt: string) => Promise<void>;
+  upsertLoopActivityStep: (requestId: string, patch: LoopActivityStepPatch) => void;
+  finishLoopChatTurn: (requestId: string, opts: LoopChatFinishOptions) => void;
   submitQuestionAnswer: (submission: ChatQuestionSubmission) => Promise<void>;
   updateTicketSuggestionStatus: (requestId: string, callId: string, status: 'loaded' | 'dismissed') => void;
   updateChartPlanStatus: (requestId: string, callId: string, status: 'kept' | 'cleared') => void;
   supersedePendingChartPlans: (symbol: string, keepPlanId?: string) => void;
   updateScriptStatus: (requestId: string, blockIndex: number, status: 'loaded' | 'dismissed') => void;
   updateWatchSuggestionStatus: (requestId: string, callId: string, status: ChatWatchSuggestionStatus, meta?: { triggeredPrice?: number; triggeredBarTime?: number }) => void;
-  stopStream: () => Promise<void>;
-  startNewChat: () => void;
-  selectThread: (threadId: string) => void;
-  deleteThread: (threadId: string) => void;
-  clearHistory: () => void;
-  clearError: () => void;
+  stopStream: () => Promise<void>; startNewChat: () => void; selectThread: (threadId: string) => void;
+  deleteThread: (threadId: string) => void; clearHistory: () => void; clearError: () => void;
 }
 
 const initialThreads = loadChatThreadsState();
@@ -81,6 +71,13 @@ export const useChatStore = create<ChatStore>((set, get) => {
   const handleStreamEvent = (ev: ChatStreamEvent) => {
     const state = get();
     if (!state.activeRequestId || ev.requestId !== state.activeRequestId) return;
+    if (ev.kind === 'loop_thought') { updateLiveThoughtFromEvent(ev); return; }
+    if (ev.kind === 'loop_start' && ev.loop) {
+      const preset = state.presets.find((p) => p.id === state.config.provider) ?? state.presets[0];
+      const ks = state.keyStatuses.find((k) => k.provider === state.config.provider);
+      void useBacktestLoopStore.getState().launchFromTool(ev.loop, Boolean(!preset?.requiresKey || ks?.configured), ev.requestId);
+      return;
+    }
     updateLiveThoughtFromEvent(ev);
     const next = applyChatStreamEvent(state.messages, ev);
     if (next.messages === state.messages && !next.finished && !next.error) return;
@@ -102,19 +99,24 @@ export const useChatStore = create<ChatStore>((set, get) => {
     streaming: false, activeRequestId: null, attachedImage: null, error: null,
 
     hydrate: async () => {
+      if (!unsubStream) {
+        if (!subscribePromise) {
+          subscribePromise = chatClient.subscribeStream(handleStreamEvent).then((fn) => {
+            if (!subscribePromise) { fn(); return; }
+            clearGlobalStreamUnsub();
+            unsubStream = fn;
+            (globalThis as Record<string, unknown>)[GLOBAL_UNSUB_KEY] = fn;
+          }).catch(() => { subscribePromise = null; });
+        }
+        await subscribePromise;
+      }
       if (get().hydrated || hydrating) return;
       hydrating = true;
       try {
         const res = await chatClient.getSettings();
         set({ hydrated: true, config: enforceManagedAiDefaults(res.config), presets: res.presets.length > 0 ? res.presets : FALLBACK_PROVIDER_PRESETS, keyStatuses: res.keyStatuses });
-        if (!unsubStream) unsubStream = await chatClient.subscribeStream(handleStreamEvent);
-      } catch {
-        set({ hydrated: true });
-      } finally {
-        hydrating = false;
-      }
+      } catch { set({ hydrated: true }); } finally { hydrating = false; }
     },
-
     captureChartAttachment: () => {
       const snap = captureActiveChartPng();
       if (!snap) return false;
@@ -126,41 +128,18 @@ export const useChatStore = create<ChatStore>((set, get) => {
       const prev = get().config;
       const merged: AiChatConfig = enforceManagedAiDefaults({ ...prev, ...patch });
       set({ config: merged, error: null });
-      try { set({ config: enforceManagedAiDefaults(await chatClient.saveConfig(merged)) }); }
-      catch (err) { set({ config: prev, error: extractChatError(err) }); }
+      try { set({ config: enforceManagedAiDefaults(await chatClient.saveConfig(merged)) }); } catch (err) { set({ config: prev, error: extractChatError(err) }); }
     },
-    saveApiKey: async (provider, key) => {
-      const status = await chatClient.saveApiKey(provider, key);
-      set((s) => ({ keyStatuses: s.keyStatuses.map((k) => (k.provider === provider ? status : k)), error: null }));
-      return status;
-    },
-    deleteApiKey: async (provider) => {
-      const status = await chatClient.deleteApiKey(provider);
-      set((s) => ({ keyStatuses: s.keyStatuses.map((k) => (k.provider === provider ? status : k)) }));
-      return status;
-    },
-    rememberVerifiedModel: (provider, model) => {
-      const state = get();
-      const builtIns = state.presets.find((p) => p.id === provider)?.models ?? [];
-      const next = recordVerifiedCustomModel(state.savedCustomModels, provider, model, builtIns);
-      if (next !== state.savedCustomModels) set({ savedCustomModels: next });
-    },
-    removeCustomModel: (provider, model) => {
-      const state = get();
-      const next = removeSavedCustomModel(state.savedCustomModels, provider, model);
-      if (next !== state.savedCustomModels) set({ savedCustomModels: next });
-    },
-    testConnection: async (overrideConfig, overrideKey) => {
-      const target = overrideConfig ?? get().config;
-      const res = await chatClient.testConnection(target, overrideKey);
-      if (res.ok) get().rememberVerifiedModel(target.provider, target.model);
-      return res;
-    },
+    saveApiKey: async (provider, key) => { const status = await chatClient.saveApiKey(provider, key); set((s) => ({ keyStatuses: s.keyStatuses.map((k) => (k.provider === provider ? status : k)), error: null })); return status; },
+    deleteApiKey: async (provider) => { const status = await chatClient.deleteApiKey(provider); set((s) => ({ keyStatuses: s.keyStatuses.map((k) => (k.provider === provider ? status : k)) })); return status; },
+    rememberVerifiedModel: (provider, model) => { const s = get(); const next = recordVerifiedCustomModel(s.savedCustomModels, provider, model, s.presets.find((p) => p.id === provider)?.models ?? []); if (next !== s.savedCustomModels) set({ savedCustomModels: next }); },
+    removeCustomModel: (provider, model) => { const s = get(); const next = removeSavedCustomModel(s.savedCustomModels, provider, model); if (next !== s.savedCustomModels) set({ savedCustomModels: next }); },
+    testConnection: async (overrideConfig, overrideKey) => { const target = overrideConfig ?? get().config; const res = await chatClient.testConnection(target, overrideKey); if (res.ok) get().rememberVerifiedModel(target.provider, target.model); return res; },
 
     sendMessage: async (rawPrompt) => {
       const pendingImage = get().attachedImage;
       const prompt = rawPrompt.trim() || (pendingImage ? 'Analyze this image.' : '');
-      if (!prompt || get().streaming) return;
+      if (!prompt || get().streaming || useBacktestLoopStore.getState().isAiLoopRunning()) return;
       if (!get().hydrated) await get().hydrate();
 
       const ws = useWorkspaceStore.getState();
@@ -178,10 +157,7 @@ export const useChatStore = create<ChatStore>((set, get) => {
         const next = [...s.messages, turn.userMsg, turn.assistantMsg].slice(-MAX_STORED_MESSAGES);
         const nextThreads = persistActive(s.threads, threadId, next, ws.symbol, ws.timeframe);
         clearLiveThought();
-        return {
-          activeThreadId: threadId, threads: nextThreads, messages: next,
-          streaming: true, activeRequestId: turn.requestId, error: null, attachedImage: null,
-        };
+        return { activeThreadId: threadId, threads: nextThreads, messages: next, streaming: true, activeRequestId: turn.requestId, error: null, attachedImage: null };
       });
 
       try {
@@ -190,11 +166,22 @@ export const useChatStore = create<ChatStore>((set, get) => {
         const msg = extractChatError(err);
         set((s) => {
           const next = s.messages.map((m) => (m.id === turn.requestId ? { ...m, error: msg } : m));
-          const nextThreads = persistActive(s.threads, threadId, next, ws.symbol, ws.timeframe);
-          return { messages: next, threads: nextThreads, streaming: false, activeRequestId: null, error: msg };
+          return { messages: next, threads: persistActive(s.threads, threadId, next, ws.symbol, ws.timeframe), streaming: false, activeRequestId: null, error: msg };
         });
       }
     },
+
+    upsertLoopActivityStep: (requestId, patch) => set((s) => {
+      const next = upsertLoopToolStepInMessages(s.messages, requestId, patch);
+      return next === s.messages ? s : { messages: next };
+    }),
+
+    finishLoopChatTurn: (requestId, opts) => set((s) => {
+      const next = finalizeLoopMessageInMessages(s.messages, requestId, opts);
+      const nextThreads = persistActive(s.threads, s.activeThreadId, next);
+      const isActive = s.activeRequestId === requestId;
+      return { messages: next, threads: nextThreads, streaming: isActive ? false : s.streaming, activeRequestId: isActive ? null : s.activeRequestId, error: opts.error ?? s.error };
+    }),
 
     submitQuestionAnswer: async (submission) => {
       const status: 'answered' | 'skipped' = submission.skippedAll ? 'skipped' : 'answered';
@@ -214,9 +201,14 @@ export const useChatStore = create<ChatStore>((set, get) => {
       saveChatThreadsState({ activeThreadId: s.activeThreadId, threads: nextThreads });
       return { messages: next, threads: nextThreads };
     }),
-    stopStream: async () => { const reqId = get().activeRequestId; if (reqId) await chatClient.cancelStream(reqId); },
+    stopStream: async () => {
+      const reqId = get().activeRequestId;
+      const loop = useBacktestLoopStore.getState();
+      if (loop.isLinkedChatLoop(reqId) || (!reqId && loop.isAiLoopRunning())) { loop.stopLoop(); return; }
+      if (reqId) await chatClient.cancelStream(reqId);
+    },
     startNewChat: () => {
-      if (get().streaming) return;
+      if (get().streaming || useBacktestLoopStore.getState().isAiLoopRunning()) return;
       clearLiveThought(); useChatSkillsStore.getState().clearAttached();
       set((s) => {
         const nextThreads = s.activeThreadId && s.messages.length > 0 ? upsertChatThread(s.threads, s.activeThreadId, s.messages) : s.threads;
@@ -225,7 +217,7 @@ export const useChatStore = create<ChatStore>((set, get) => {
       });
     },
     selectThread: (threadId) => {
-      if (get().streaming) return;
+      if (get().streaming || useBacktestLoopStore.getState().isAiLoopRunning()) return;
       const target = get().threads.find((t) => t.id === threadId);
       if (!target) return;
       clearLiveThought(); saveChatThreadsState({ activeThreadId: threadId, threads: get().threads });
@@ -237,7 +229,7 @@ export const useChatStore = create<ChatStore>((set, get) => {
         const nextThreads = s.threads.filter((t) => t.id !== threadId);
         const nextActive = s.activeThreadId === threadId ? null : s.activeThreadId;
         saveChatThreadsState({ activeThreadId: nextActive, threads: nextThreads });
-        return { threads: nextThreads, activeThreadId: nextActive, messages: s.activeThreadId === threadId ? [] : s.messages };
+        return { threads: nextThreads, activeThreadId: nextActive, messages: nextActive ? s.messages : [] };
       });
     },
     clearHistory: () => get().startNewChat(), clearError: () => set({ error: null }),

@@ -2,6 +2,24 @@ import { BUILTIN_AGENT_SKILLS, MAX_STORED_SKILLS } from './chat-skills.types';
 import type { AgentSkill, AgentSkillInput } from './chat-skills.types';
 
 const SKILLS_STORAGE_KEY = 'tavi.ai.agent.skills.v1';
+const SEEDED_BUILTINS_KEY = 'tavi.ai.agent.skills.seeded.v1';
+
+function mergeNewBuiltins(saved: AgentSkill[]): AgentSkill[] {
+  try {
+    const rawSeeded = window.localStorage.getItem(SEEDED_BUILTINS_KEY);
+    const seeded = new Set<string>(rawSeeded ? (JSON.parse(rawSeeded) as string[]) : []);
+    const existingIds = new Set(saved.map((s) => s.id));
+    const additions = BUILTIN_AGENT_SKILLS.filter((b) => !seeded.has(b.id) && !existingIds.has(b.id));
+    for (const b of BUILTIN_AGENT_SKILLS) seeded.add(b.id);
+    window.localStorage.setItem(SEEDED_BUILTINS_KEY, JSON.stringify([...seeded]));
+    if (additions.length === 0) return saved;
+    const merged = [...additions, ...saved].slice(0, MAX_STORED_SKILLS);
+    window.localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(merged));
+    return merged;
+  } catch {
+    return saved;
+  }
+}
 
 export function normalizeSkillSlug(raw: string): string {
   const clean = raw
@@ -21,7 +39,7 @@ export function loadAgentSkills(): AgentSkill[] {
     if (!raw) return [...BUILTIN_AGENT_SKILLS];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [...BUILTIN_AGENT_SKILLS];
-    return (parsed as Partial<AgentSkill>[])
+    const loaded = (parsed as Partial<AgentSkill>[])
       .filter((s): s is AgentSkill => Boolean(s && typeof s.id === 'string' && typeof s.name === 'string' && typeof s.instructions === 'string'))
       .slice(0, MAX_STORED_SKILLS)
       .map((s) => ({
@@ -33,6 +51,7 @@ export function loadAgentSkills(): AgentSkill[] {
         builtin: Boolean(s.builtin),
         updatedAtUtc: s.updatedAtUtc || new Date().toISOString(),
       }));
+    return mergeNewBuiltins(loaded);
   } catch {
     return [...BUILTIN_AGENT_SKILLS];
   }
