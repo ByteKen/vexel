@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getSymbolSpec } from '@/constants/symbols';
+import { DEFAULT_BACKTEST_CONFIG } from '@/lib/backtest/backtest.types';
+import { resolveEffectiveBarCap, resolveEffectiveMcpBacktestConfig } from '@/lib/script/script-mcp-validate';
+import { evaluateScript } from '@/lib/script/script-runtime';
 import { validatePineScriptLocally } from '@/lib/script/script-validate-utils';
 import type { Bar } from '@/lib/market/market.types';
 
@@ -71,5 +74,56 @@ describe('script-validate-utils', () => {
     expect(res.isStrategy).toBe(true);
     expect(res.backtest).not.toBeNull();
     expect(res.backtest!.totalTrades).toBeGreaterThan(0);
+  });
+
+  it('respects custom BacktestConfig (Risk%) and MCP bar/sizing overrides cleanly', () => {
+    const cfg = resolveEffectiveMcpBacktestConfig(DEFAULT_BACKTEST_CONFIG, {
+      sizingMode: 'risk',
+      riskPct: 0.5,
+      spreadPips: 2.2,
+    });
+    expect(cfg.sizingMode).toBe('risk');
+    expect(cfg.riskPct).toBe(0.5);
+    expect(cfg.spreadPips).toBe(2.2);
+    expect(resolveEffectiveBarCap(100_000, 20_000, 120_000)).toBe(100_000);
+    expect(resolveEffectiveBarCap(null, null, 85_000)).toBe(20_000);
+
+    const strat = [
+      '//@version=5',
+      'strategy("Risk Config Check", overlay=true)',
+      'if bar_index == 10',
+      '    strategy.entry("L", strategy.long)',
+      '    strategy.exit("XL", "L", stop=close - 10, limit=close + 20)',
+    ].join('\n');
+    const res = validatePineScriptLocally({
+      code: strat, bars, symbol: 'GOLD', timeframe: '15m', spec, runBacktest: true, config: cfg, dataSource: 'SQLite GOLD 15m',
+    });
+    expect(res.ok).toBe(true);
+    expect(res.dataSource).toBe('SQLite GOLD 15m');
+    expect(res.configUsed?.sizingMode).toBe('risk');
+    expect(res.configUsed?.riskPct).toBe(0.5);
+  });
+
+  it('clamps ta.sar to prior two bars lows/highs per Wilder Parabolic SAR rules', () => {
+    const base = 1_765_000_000;
+    // Strong rally followed by a sharp lower wick on bar 4 so raw SAR step would overshoot prev2 low if unclamped.
+    const sarBars: Bar[] = [
+      { time: base, open: 100, high: 102, low: 99, close: 101, volume: 10 },
+      { time: base + 900, open: 101, high: 110, low: 100, close: 109, volume: 10 },
+      { time: base + 1800, open: 109, high: 120, low: 108, close: 119, volume: 10 },
+      { time: base + 2700, open: 119, high: 135, low: 105, close: 132, volume: 10 },
+      { time: base + 3600, open: 132, high: 138, low: 106, close: 136, volume: 10 },
+    ];
+    const code = [
+      '//@version=5',
+      'indicator("SAR Clamp", overlay=true)',
+      'plot(ta.sar(0.2, 0.2, 0.5))',
+    ].join('\n');
+    const ev = evaluateScript(code, sarBars, { symbol: 'GOLD', timeframe: '15m', mintick: 0.01 });
+    expect(ev.ok).toBe(true);
+    const pts = ev.plots[0].points.map((p) => p.value);
+    // On bar 4 (still bullish, low=106 >= min(105, 108)=105), SAR must stay <= min(bar3.low=105, bar2.low=108) = 105.
+    expect(pts[4]).not.toBeNull();
+    expect(pts[4]!).toBeLessThanOrEqual(105);
   });
 });

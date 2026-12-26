@@ -19,7 +19,7 @@ pub fn wave_a_tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "validate_pine_script",
-            "description": "Read-only: compiles and executes a Pine Script v5 indicator or strategy directly inside Tavi's local Pine runtime on live MT5 bars for the target symbol/timeframe. Returns exact compile/runtime errors (line & message), compatibility warnings, plotted output counts, and — when `run_backtest` is true on a `strategy(...)` — real Strategy Tester metrics (trades, win rate, profit factor, net profit, max drawdown, expectancy). Always call this before presenting Pine Script code to the user.",
+            "description": "Read-only: compiles, validates, and deep-backtests a Pine Script v5 indicator or strategy inside Tavi's local Pine runtime using synced SQLite warehouse bars (up to 200k) and active Backtest Settings (Lots, Risk%, or Units). Returns exact line errors, warnings, Strategy Tester metrics, optional chronological In-Sample / Out-of-Sample split (`oos_pct`), and optional Rust Monte Carlo prop-firm stress test (`run_stress_test`). Always call this before presenting Pine Script code to the user.",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
             "inputSchema": {
                 "type": "object",
@@ -28,7 +28,13 @@ pub fn wave_a_tool_definitions() -> Vec<Value> {
                     "code": { "type": "string", "description": "Full Pine Script v5 source code to compile and validate." },
                     "symbol": { "type": "string", "description": "Optional symbol code (defaults to active chart symbol)." },
                     "timeframe": { "type": "string", "description": "Optional timeframe (defaults to active chart timeframe)." },
-                    "run_backtest": { "type": "boolean", "description": "When true and script declares `strategy(...)`, also run Tavi's Strategy Tester and return backtest metrics (default true)." }
+                    "run_backtest": { "type": "boolean", "description": "When true and script declares `strategy(...)`, run Tavi's Strategy Tester and return metrics (default true)." },
+                    "max_bars": { "type": "integer", "minimum": 200, "maximum": 200000, "description": "Optional max historical bars from SQLite warehouse / live feed (defaults to active Backtest toolbar cap or up to 20,000 synced bars)." },
+                    "sizing_mode": { "type": "string", "enum": ["lots", "risk", "units"], "description": "Optional position-sizing mode override (defaults to user's active Backtest Settings)." },
+                    "risk_pct": { "type": "number", "minimum": 0.05, "maximum": 20, "description": "Optional % equity risk per trade when sizing_mode is 'risk' (defaults to Backtest Settings)." },
+                    "spread_pips": { "type": "number", "minimum": 0, "maximum": 50, "description": "Optional spread friction in pips (defaults to Backtest Settings)." },
+                    "oos_pct": { "type": "integer", "minimum": 10, "maximum": 50, "description": "Optional chronological Never-Seen Out-of-Sample holdout % (e.g. 20) to return both In-Sample and OOS metrics." },
+                    "run_stress_test": { "type": "boolean", "description": "When true on a strategy with >= 5 trades, run Tavi's Rust Monte Carlo stress test against the selected prop-firm rule (default false)." }
                 }
             }
         }),

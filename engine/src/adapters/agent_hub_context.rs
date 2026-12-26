@@ -153,14 +153,14 @@ impl AgentHub {
         self.snapshots.await_or_cached(&req_id, expected.as_deref(), rx, timeout).await
     }
 
-    pub async fn request_script_validation(
-        &self, code: String, symbol: String, timeframe: String, run_backtest: bool, timeout: Duration,
-    ) -> Value {
+    pub async fn request_script_validation(&self, mut payload: Value, timeout: Duration) -> Value {
         let req_id = self.next_id("sval");
+        let code = payload.get("code").and_then(Value::as_str).unwrap_or("").to_string();
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("reqId".into(), serde_json::json!(req_id));
+        }
         let rx = self.script_validator.register_waiter(req_id.clone());
-        self.emit_ui("tavi://script-validate-req", serde_json::json!({
-            "reqId": req_id, "code": code, "symbol": symbol, "timeframe": timeframe, "runBacktest": run_backtest,
-        }));
+        self.emit_ui("tavi://script-validate-req", payload);
         self.script_validator.await_result(&req_id, rx, timeout).await.unwrap_or_else(|| static_pine_fallback(&code))
     }
 

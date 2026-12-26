@@ -98,6 +98,12 @@ export interface ScriptValidateReqPayload {
   symbol: string;
   timeframe: string;
   runBacktest: boolean;
+  maxBars?: number | null;
+  sizingMode?: 'lots' | 'risk' | 'units' | null;
+  riskPct?: number | null;
+  spreadPips?: number | null;
+  oosPct?: number | null;
+  runStressTest?: boolean;
 }
 
 export interface MarketContextSnapshot {

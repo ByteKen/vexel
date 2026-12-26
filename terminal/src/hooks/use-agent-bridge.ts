@@ -1,13 +1,12 @@
 import { useEffect } from 'react';
 import { buildRevealEntries } from '@/components/features/chart/primitives/drawing-reveal-utils';
-import { getSymbolSpec } from '@/constants/symbols';
 import { getMarketDataset } from '@/hooks/use-market-stream';
 import { agentClient } from '@/lib/bridge/agent-client';
 import { aiChartPlanToDrawings, resolveReplacedAiDrawingIds } from '@/lib/bridge/ai-chart-plan.types';
 import { captureActiveChartPng } from '@/lib/bridge/chart-snapshot-utils';
 import { getBrokerOffsetSec } from '@/lib/market/chart-time-utils';
 import { timeframeSeconds } from '@/lib/market/market-series-utils';
-import { validatePineScriptLocally } from '@/lib/script/script-validate-utils';
+import { runMcpScriptValidation } from '@/lib/script/script-mcp-validate';
 import { useAgentStore } from '@/stores/agent-state';
 import { useChatStore } from '@/stores/chat-state';
 import { useDrawingStore } from '@/stores/drawing-state';
@@ -95,19 +94,13 @@ export function useAgentBridge(activeSymbol: SymbolCode, activeTimeframe: Timefr
             });
         },
         onScriptValidateReq: (req) => {
-          const ws = useWorkspaceStore.getState();
-          const sym = (req.symbol || ws.symbol) as SymbolCode;
-          const tf = (req.timeframe || ws.timeframe) as Timeframe;
-          const ds = getMarketDataset(sym, tf);
-          const report = validatePineScriptLocally({
-            code: req.code,
-            bars: ds.bars,
-            symbol: sym,
-            timeframe: tf,
-            spec: getSymbolSpec(sym),
-            runBacktest: req.runBacktest,
-          });
-          void agentClient.submitScriptValidation(req.reqId, report);
+          void runMcpScriptValidation(req)
+            .then((report) => agentClient.submitScriptValidation(req.reqId, report))
+            .catch((err) => agentClient.submitScriptValidation(req.reqId, {
+              ok: false, engine: 'tavi-local-runtime', symbol: req.symbol, timeframe: req.timeframe,
+              barCount: 0, isStrategy: false, durationMs: 0, warnings: [],
+              error: { line: 1, col: 1, message: err instanceof Error ? err.message : 'Script validation failed.' },
+            }));
         },
       })
       .then((fn) => {

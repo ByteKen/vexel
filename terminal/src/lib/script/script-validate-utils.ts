@@ -1,6 +1,7 @@
 import { DEFAULT_BACKTEST_CONFIG } from '@/lib/backtest/backtest.types';
 import { isStrategyCode, runStrategyBacktest } from '@/lib/backtest/strategy-backtest-runner';
 import { evaluateScript } from './script-runtime';
+import type { BacktestConfig, BacktestReport } from '@/lib/backtest/backtest.types';
 import type { Bar, SymbolCode, SymbolSpec, Timeframe } from '@/lib/market/market.types';
 
 export interface PineValidationBacktestSummary {
@@ -17,12 +18,43 @@ export interface PineValidationBacktestSummary {
   sharpeRatio: number;
 }
 
+export interface PineValidationOosSummary {
+  oosPct: number;
+  isBars: number;
+  oosBars: number;
+  isRange: string;
+  oosRange: string;
+  inSample: PineValidationBacktestSummary | null;
+  outOfSample: PineValidationBacktestSummary | null;
+}
+
+export interface PineValidationStressSummary {
+  engine: 'rust' | 'js-fallback';
+  firm: string;
+  ruleName: string;
+  passRatePct: number;
+  ci95LowPct: number;
+  ci95HighPct: number;
+  mcMaxDdP95Pct: number;
+  expectedValueUsd: number;
+  ruinProbPct: number;
+  verdict: string;
+}
+
 export interface PineValidationReport {
   ok: boolean;
   engine: 'tavi-local-runtime';
   symbol: string;
   timeframe: string;
   barCount: number;
+  dataSource?: string;
+  configUsed?: {
+    initialCapital: number;
+    sizingMode: string;
+    defaultLots: number;
+    riskPct: number;
+    spreadPips: number;
+  };
   title?: string;
   overlay?: boolean;
   isStrategy: boolean;
@@ -40,6 +72,8 @@ export interface PineValidationReport {
     signals: number;
   };
   backtest?: PineValidationBacktestSummary | null;
+  oos?: PineValidationOosSummary | null;
+  stressTest?: PineValidationStressSummary | null;
 }
 
 const WARNING_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -51,7 +85,7 @@ const WARNING_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/barmerge\.lookahead_on\b/, '`barmerge.lookahead_on` can repaint historical HTF bars; prefer `barmerge.lookahead_off`.'],
 ];
 
-function collectStaticWarnings(code: string): string[] {
+export function collectStaticPineWarnings(code: string): string[] {
   const warnings: string[] = [];
   const lines = code.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
@@ -63,6 +97,23 @@ function collectStaticWarnings(code: string): string[] {
   return warnings.slice(0, 8);
 }
 
+export function summarizeBacktestReport(bt: BacktestReport): PineValidationBacktestSummary {
+  const m = bt.metrics;
+  return {
+    totalTrades: m.totalTrades,
+    winningTrades: m.winningTrades,
+    losingTrades: m.losingTrades,
+    winRatePct: Math.round(m.winRatePct * 10) / 10,
+    netProfit: Math.round(m.netProfit * 100) / 100,
+    netProfitPct: Math.round(m.netProfitPct * 100) / 100,
+    profitFactor: Number.isFinite(m.profitFactor) ? Math.round(m.profitFactor * 100) / 100 : 0,
+    maxDrawdownPct: Math.round(m.maxDrawdownPct * 100) / 100,
+    expectancyUsd: Math.round(m.expectancyUsd * 100) / 100,
+    avgRMultiple: Math.round(m.avgRMultiple * 100) / 100,
+    sharpeRatio: Math.round(m.sharpeRatio * 100) / 100,
+  };
+}
+
 /** Compiles, executes, and optionally backtests Pine Script v5 directly in Tavi's local runtime. */
 export function validatePineScriptLocally(params: {
   code: string;
@@ -71,11 +122,23 @@ export function validatePineScriptLocally(params: {
   timeframe: Timeframe;
   spec: SymbolSpec;
   runBacktest?: boolean;
+  config?: BacktestConfig;
+  dataSource?: string;
 }): PineValidationReport {
-  const { code, bars, symbol, timeframe, spec, runBacktest = true } = params;
+  const {
+    code, bars, symbol, timeframe, spec, runBacktest = true,
+    config = DEFAULT_BACKTEST_CONFIG, dataSource,
+  } = params;
   const trimmed = code.trim();
-  const warnings = collectStaticWarnings(trimmed);
+  const warnings = collectStaticPineWarnings(trimmed);
   const strategyFlag = isStrategyCode(trimmed);
+  const configUsed = {
+    initialCapital: config.initialCapital,
+    sizingMode: config.sizingMode,
+    defaultLots: config.defaultLots,
+    riskPct: config.riskPct,
+    spreadPips: config.spreadPips,
+  };
 
   if (!trimmed) {
     return {
@@ -119,25 +182,12 @@ export function validatePineScriptLocally(params: {
       symbol,
       timeframe,
       spec,
-      dataSourceLabel: `${symbol} ${timeframe} (${bars.length} bars)`,
-      config: DEFAULT_BACKTEST_CONFIG,
+      dataSourceLabel: dataSource ?? `${symbol} ${timeframe} (${bars.length} bars)`,
+      config,
     });
     if (!bt.error) {
-      const m = bt.metrics;
-      backtest = {
-        totalTrades: m.totalTrades,
-        winningTrades: m.winningTrades,
-        losingTrades: m.losingTrades,
-        winRatePct: Math.round(m.winRatePct * 10) / 10,
-        netProfit: Math.round(m.netProfit * 100) / 100,
-        netProfitPct: Math.round(m.netProfitPct * 100) / 100,
-        profitFactor: Number.isFinite(m.profitFactor) ? Math.round(m.profitFactor * 100) / 100 : 0,
-        maxDrawdownPct: Math.round(m.maxDrawdownPct * 100) / 100,
-        expectancyUsd: Math.round(m.expectancyUsd * 100) / 100,
-        avgRMultiple: Math.round(m.avgRMultiple * 100) / 100,
-        sharpeRatio: Math.round(m.sharpeRatio * 100) / 100,
-      };
-      if (m.totalTrades === 0) {
+      backtest = summarizeBacktestReport(bt);
+      if (bt.metrics.totalTrades === 0) {
         warnings.push(`Strategy compiled cleanly across ${bars.length} bars but triggered 0 trades.`);
       }
     } else {
@@ -153,6 +203,8 @@ export function validatePineScriptLocally(params: {
     symbol,
     timeframe,
     barCount: bars.length,
+    dataSource,
+    configUsed,
     title: res.title,
     overlay: res.overlay,
     isStrategy: res.isStrategy,

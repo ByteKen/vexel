@@ -7,7 +7,7 @@ use crate::domain::trade_analytics::TradeAnalyticsQuery;
 use crate::use_cases::structure_indicators::normalize_timeframe;
 use crate::use_cases::trade_history_analytics::compute_trade_history_analytics;
 
-const VALIDATE_TIMEOUT: Duration = Duration::from_secs(4);
+const VALIDATE_TIMEOUT: Duration = Duration::from_secs(25);
 
 pub async fn handle_wave_a_tool_call(deps: &McpDeps, name: &str, args: &Value) -> Option<Value> {
     match name {
@@ -52,7 +52,28 @@ async fn run_validate_pine_tool(deps: &McpDeps, args: &Value) -> Value {
     let sym = args.get("symbol").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&active_sym).to_string();
     let tf = normalize_timeframe(args.get("timeframe").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&active_tf)).to_string();
     let run_backtest = args.get("run_backtest").or_else(|| args.get("runBacktest")).and_then(Value::as_bool).unwrap_or(true);
+    let max_bars = args.get("max_bars").or_else(|| args.get("maxBars")).and_then(Value::as_u64).map(|n| n.clamp(200, 200_000));
+    let sizing_mode = args.get("sizing_mode").or_else(|| args.get("sizingMode")).and_then(Value::as_str)
+        .filter(|m| matches!(*m, "lots" | "risk" | "units")).map(str::to_string);
+    let risk_pct = args.get("risk_pct").or_else(|| args.get("riskPct")).and_then(Value::as_f64)
+        .filter(|v| v.is_finite() && *v >= 0.05 && *v <= 20.0);
+    let spread_pips = args.get("spread_pips").or_else(|| args.get("spreadPips")).and_then(Value::as_f64)
+        .filter(|v| v.is_finite() && *v >= 0.0 && *v <= 50.0);
+    let oos_pct = args.get("oos_pct").or_else(|| args.get("oosPct")).and_then(Value::as_u64).map(|n| n.clamp(10, 50));
+    let run_stress_test = args.get("run_stress_test").or_else(|| args.get("runStressTest")).and_then(Value::as_bool).unwrap_or(false);
 
-    let res = deps.hub.request_script_validation(code, sym, tf, run_backtest, VALIDATE_TIMEOUT).await;
+    let payload = json!({
+        "code": code,
+        "symbol": sym,
+        "timeframe": tf,
+        "runBacktest": run_backtest,
+        "maxBars": max_bars,
+        "sizingMode": sizing_mode,
+        "riskPct": risk_pct,
+        "spreadPips": spread_pips,
+        "oosPct": oos_pct,
+        "runStressTest": run_stress_test,
+    });
+    let res = deps.hub.request_script_validation(payload, VALIDATE_TIMEOUT).await;
     json!({ "content": [{ "type": "text", "text": serde_json::to_string(&res).unwrap_or_default() }] })
 }
