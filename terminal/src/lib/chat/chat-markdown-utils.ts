@@ -13,6 +13,12 @@ export type InlineToken =
 
 const SAFE_URL_RE = /^https?:\/\/[^\s<>()]+$/i;
 const INLINE_RE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s<>()]+|\*[^*\n]+\*)/g;
+const LEAKED_TOOL_BLOCK_RE = /<(?:atem:function_calls|function_calls|tool_call)\b[^>]*>[\s\S]*?(?:<\/(?:atem:function_calls|function_calls|tool_call)>|$)/gi;
+
+/** Removes raw XML tool-call blocks occasionally leaked by local/custom LLM servers. */
+export function stripLeakedToolMarkup(text: string): string {
+  return text.replace(LEAKED_TOOL_BLOCK_RE, '').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 export function sanitizeHttpUrl(raw: string): string | null {
   const trimmed = raw.trim().replace(/[.,;:!?)\]]+$/, '');
@@ -59,7 +65,9 @@ function isTableCandidateRow(line: string): boolean {
 
 /** Splits prose into plain line groups and GFM pipe tables (requires header + separator + 1+ rows). */
 export function splitMarkdownBlocks(text: string): MarkdownSegment[] {
-  const lines = text.split(/\r?\n/);
+  const cleaned = stripLeakedToolMarkup(text);
+  if (!cleaned) return [];
+  const lines = cleaned.split(/\r?\n/);
   const segments: MarkdownSegment[] = [];
   let buf: string[] = [];
 

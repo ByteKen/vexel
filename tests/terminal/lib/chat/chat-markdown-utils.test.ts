@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   sanitizeHttpUrl,
   splitMarkdownBlocks,
+  stripLeakedToolMarkup,
   tokenizeInlineMarkdown,
 } from '@/lib/chat/chat-markdown-utils';
 
@@ -34,6 +35,20 @@ describe('splitMarkdownBlocks', () => {
   it('ignores stray pipe lines without a separator row', () => {
     const blocks = splitMarkdownBlocks('Price | High | Low\nNot a table');
     expect(blocks).toEqual([{ kind: 'lines', lines: ['Price | High | Low', 'Not a table'] }]);
+  });
+
+  it('strips leaked raw XML tool-call blocks from rendered assistant prose', () => {
+    const raw = [
+      'Validating the final code now.',
+      '',
+      '<atem:function_calls>',
+      '<atem:invoke name="update_plan.update_plan">',
+      '<atem:parameter name="focus">Done</atem:parameter>',
+      '</atem:invoke>',
+      '</atem:function_calls>',
+    ].join('\n');
+    expect(stripLeakedToolMarkup(raw)).toBe('Validating the final code now.');
+    expect(splitMarkdownBlocks(raw)).toEqual([{ kind: 'lines', lines: ['Validating the final code now.'] }]);
   });
 });
 

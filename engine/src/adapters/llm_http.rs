@@ -81,11 +81,12 @@ pub fn format_provider_http_error(provider: &str, status: StatusCode, body: &str
 }
 
 /// Streams SSE `data:` payloads from a `reqwest::Response`, checking `cancelled` on every chunk.
+/// Returns `Ok(true)` when an explicit `[DONE]` marker was received, or `Ok(false)` on stream EOF.
 pub async fn consume_sse_data<F>(
     resp: Response,
     cancelled: &AtomicBool,
     mut on_data: F,
-) -> Result<(), ApiError>
+) -> Result<bool, ApiError>
 where
     F: FnMut(&str) -> Result<(), ApiError>,
 {
@@ -105,7 +106,7 @@ where
             if let Some(payload) = line.strip_prefix("data:") {
                 let data = payload.trim();
                 if data == "[DONE]" {
-                    return Ok(());
+                    return Ok(true);
                 }
                 if data.is_empty() {
                     continue;
@@ -118,11 +119,14 @@ where
     let trailing = buf.trim();
     if let Some(payload) = trailing.strip_prefix("data:") {
         let data = payload.trim();
-        if !data.is_empty() && data != "[DONE]" {
+        if data == "[DONE]" {
+            return Ok(true);
+        }
+        if !data.is_empty() {
             on_data(data)?;
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 #[cfg(test)]

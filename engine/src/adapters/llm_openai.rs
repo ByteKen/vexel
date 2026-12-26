@@ -164,21 +164,12 @@ where
     }
 
     let mut req = client.post(&url).header("Content-Type", "application/json");
-    if let Some(key) = api_key.filter(|k| !k.is_empty()) {
-        req = req.bearer_auth(key);
-    }
+    if let Some(key) = api_key.filter(|k| !k.is_empty()) { req = req.bearer_auth(key); }
     if cfg.provider == AiProviderId::Openrouter {
-        req = req
-            .header("HTTP-Referer", "https://github.com/ByteKen/tavi")
-            .header("X-Title", "Tavi Terminal");
+        req = req.header("HTTP-Referer", "https://github.com/ByteKen/tavi").header("X-Title", "Tavi Terminal");
     }
-
-    let resp = req
-        .json(&body)
-        .send()
-        .await
+    let resp = req.json(&body).send().await
         .map_err(|e| ApiError::new("AI_NETWORK", format!("Could not reach {}: {e}", cfg.provider.as_str())))?;
-
     if !resp.status().is_success() {
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
@@ -189,7 +180,7 @@ where
     let mut partials: BTreeMap<u64, PartialToolCall> = BTreeMap::new();
     let mut finish_reason: Option<String> = None;
 
-    consume_sse_data(resp, cancelled, |data| {
+    let done_seen = consume_sse_data(resp, cancelled, |data| {
         let Ok(v) = serde_json::from_str::<Value>(data) else { return Ok(()); };
         if let Some(err_msg) = v.pointer("/error/message").and_then(Value::as_str) {
             return Err(ApiError::new("AI_STREAM_ERROR", err_msg.to_string()));
@@ -231,6 +222,16 @@ where
         Ok(())
     })
     .await?;
+
+    if !done_seen && finish_reason.is_none() {
+        if full_text.is_empty() && partials.is_empty() {
+            return Err(ApiError::new("AI_STREAM_READ", "Stream closed before receiving a response (proxy or tunnel timeout)."));
+        }
+        if !partials.is_empty() {
+            return Err(ApiError::new("AI_STREAM_READ", "Stream dropped mid-tool-call (proxy or tunnel timeout)."));
+        }
+        finish_reason = Some("stream_eof".into());
+    }
 
     let tool_calls = partials
         .into_iter()

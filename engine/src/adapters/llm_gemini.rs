@@ -134,7 +134,7 @@ where
     let mut call_seq: usize = 0;
     let mut finish_reason: Option<String> = None;
 
-    consume_sse_data(resp, cancelled, |data| {
+    let _ = consume_sse_data(resp, cancelled, |data| {
         let Ok(v) = serde_json::from_str::<Value>(data) else { return Ok(()); };
         if let Some(err_msg) = v.pointer("/error/message").and_then(Value::as_str) {
             return Err(ApiError::new("AI_STREAM_ERROR", err_msg.to_string()));

@@ -156,7 +156,7 @@ where
     let mut partials: BTreeMap<u64, PartialAnthropicTool> = BTreeMap::new();
     let mut finish_reason: Option<String> = None;
 
-    consume_sse_data(resp, cancelled, |data| {
+    let _ = consume_sse_data(resp, cancelled, |data| {
         let Ok(v) = serde_json::from_str::<Value>(data) else { return Ok(()); };
         let kind = v.get("type").and_then(Value::as_str).unwrap_or("");
         match kind {
