@@ -1,3 +1,4 @@
+import { NumberInput } from '@/components/ui/number-input';
 import { INDICATOR_SOURCES } from '@/lib/market/indicator-settings-utils';
 import { normalizeHexInput } from '@/lib/script/script-colors';
 import type {
@@ -14,9 +15,9 @@ export function BuiltinEmaInputs({ cfg, onChange }: { cfg: EmaIndicatorConfig; o
   return (
     <div className="space-y-3">
       <FieldRow label="Length">
-        <input
-          type="number" min={1} max={500} value={cfg.length}
-          onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n) && n >= 1 && n <= 500) onChange({ length: n }); }}
+        <NumberInput
+          min={1} max={500} step={1} integer value={cfg.length}
+          onValueChange={(length) => onChange({ length })}
           className={FIELD_CLS}
         />
       </FieldRow>
@@ -26,9 +27,9 @@ export function BuiltinEmaInputs({ cfg, onChange }: { cfg: EmaIndicatorConfig; o
         </select>
       </FieldRow>
       <FieldRow label="Offset">
-        <input
-          type="number" min={-200} max={200} value={cfg.offset}
-          onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n) && n >= -200 && n <= 200) onChange({ offset: n }); }}
+        <NumberInput
+          min={-200} max={200} step={1} integer value={cfg.offset}
+          onValueChange={(offset) => onChange({ offset })}
           className={FIELD_CLS}
         />
       </FieldRow>
@@ -69,9 +70,11 @@ export function ScriptInputsTab({
       {inputs.map((inp) => (
         <FieldRow key={inp.id} label={inp.title}>
           {(inp.kind === 'int' || inp.kind === 'float') && (
-            <input
-              type="number" value={Number(inp.value)} min={inp.min} max={inp.max} step={inp.step ?? (inp.kind === 'int' ? 1 : 0.1)}
-              onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) onChange(inp.id, inp.kind === 'int' ? Math.round(n) : n); }}
+            <NumberInput
+              value={Number(inp.value)} min={inp.min} max={inp.max}
+              step={inp.step ?? (inp.kind === 'int' ? 1 : 0.1)}
+              integer={inp.kind === 'int'}
+              onValueChange={(val) => onChange(inp.id, val)}
               className={FIELD_CLS}
             />
           )}

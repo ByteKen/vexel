@@ -1,3 +1,4 @@
+import { NumberInput } from '@/components/ui/number-input';
 import { getSymbolSpec } from '@/constants/symbols';
 import {
   applyPositionTargetRr,
@@ -54,9 +55,9 @@ export function VpStyleEditor({ drawing, onPatch }: { drawing: DrawingItem; onPa
         </label>
         <label className="space-y-1">
           <span className="text-[11px] text-ink-secondary">Value Area (%)</span>
-          <input
-            type="number" min={40} max={95} step={5} value={vp.valueAreaPct}
-            onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n) && n >= 40 && n <= 95) setVp({ valueAreaPct: n }); }}
+          <NumberInput
+            min={40} max={95} step={5} integer value={vp.valueAreaPct}
+            onValueChange={(valueAreaPct) => setVp({ valueAreaPct })}
             className={INPUT_CLS}
           />
         </label>

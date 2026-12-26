@@ -1,3 +1,4 @@
+import { NumberInput } from '@/components/ui/number-input';
 import type { SessionOverlayConfig } from '@/lib/market/session-overlay-utils';
 
 interface SessionOverlaySettingsTabProps {
@@ -47,15 +48,13 @@ export function SessionOverlaySettingsTab({ cfg, onChange }: SessionOverlaySetti
             <span className="block text-[11.5px] text-ink-secondary">Lookback Days</span>
             <span className="block text-[10px] text-ink-muted">Shaded sessions on intraday TFs</span>
           </div>
-          <input
-            type="number"
+          <NumberInput
             min={1}
             max={15}
+            step={1}
+            integer
             value={cfg.lookbackDays}
-            onChange={(e) => {
-              const n = Math.round(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 1 && n <= 15) onChange({ lookbackDays: n });
-            }}
+            onValueChange={(lookbackDays) => onChange({ lookbackDays })}
             className={FIELD_CLS}
           />
         </div>

@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { NumberInput } from '@/components/ui/number-input';
 import { classifyDrawingFamily } from '@/lib/drawings/drawing-style-utils';
 import { ALL_TIMEFRAMES, isFibThreeClickKind } from '@/lib/drawings/fib-presets';
 import { cn } from '@/lib/utils';
@@ -29,23 +30,21 @@ interface CoordsTabProps {
 export function FibCoordinatesTab({ drawing, precision, onPatch }: CoordsTabProps) {
   const step = Math.pow(10, -Math.min(precision, 5));
   const family = classifyDrawingFamily(drawing.kind);
-  const parsePrice = (raw: string): number | null => {
-    const num = Number.parseFloat(raw);
-    return Number.isFinite(num) ? Number(num.toFixed(precision)) : null;
-  };
+  const fmtPx = (v: number) => v.toFixed(precision);
+  const roundPx = (v: number) => Number(v.toFixed(precision));
 
   if (family === 'position') {
     return (
       <div className="space-y-3 text-[12px] text-ink">
         <p className="text-[11px] text-ink-muted">Set exact Entry, Take Profit, Stop Loss, and time span.</p>
         <CoordRow label="Entry">
-          <input type="number" step={step} value={Number(drawing.p1.price.toFixed(precision))} onChange={(e) => { const p = parsePrice(e.target.value); if (p !== null) onPatch({ p1: { ...drawing.p1, price: p }, p2: drawing.p2 ? { ...drawing.p2, price: p } : undefined }); }} className={NUM_CLS} />
+          <NumberInput step={step} min={0} value={roundPx(drawing.p1.price)} formatValue={fmtPx} onValueChange={(v) => { const p = roundPx(v); onPatch({ p1: { ...drawing.p1, price: p }, p2: drawing.p2 ? { ...drawing.p2, price: p } : undefined }); }} className={NUM_CLS} />
         </CoordRow>
         <CoordRow label="Take Profit">
-          <input type="number" step={step} value={Number((drawing.tpPrice ?? drawing.p1.price).toFixed(precision))} onChange={(e) => { const p = parsePrice(e.target.value); if (p !== null) onPatch({ tpPrice: p }); }} className={NUM_CLS} />
+          <NumberInput step={step} min={0} value={roundPx(drawing.tpPrice ?? drawing.p1.price)} formatValue={fmtPx} onValueChange={(v) => onPatch({ tpPrice: roundPx(v) })} className={NUM_CLS} />
         </CoordRow>
         <CoordRow label="Stop Loss">
-          <input type="number" step={step} value={Number((drawing.slPrice ?? drawing.p1.price).toFixed(precision))} onChange={(e) => { const p = parsePrice(e.target.value); if (p !== null) onPatch({ slPrice: p }); }} className={NUM_CLS} />
+          <NumberInput step={step} min={0} value={roundPx(drawing.slPrice ?? drawing.p1.price)} formatValue={fmtPx} onValueChange={(v) => onPatch({ slPrice: roundPx(v) })} className={NUM_CLS} />
         </CoordRow>
         <CoordRow label="Start time">
           <input type="datetime-local" value={unixToLocalInput(drawing.p1.time)} onChange={(e) => { const t = localInputToUnix(e.target.value); if (t !== null) onPatch({ p1: { ...drawing.p1, time: t } }); }} className={TIME_CLS} />
@@ -64,7 +63,7 @@ export function FibCoordinatesTab({ drawing, precision, onPatch }: CoordsTabProp
       <div className="space-y-3 text-[12px] text-ink">
         <p className="text-[11px] text-ink-muted">Pin exact horizontal level price.</p>
         <CoordRow label="Price">
-          <input type="number" step={step} value={Number(drawing.p1.price.toFixed(precision))} onChange={(e) => { const p = parsePrice(e.target.value); if (p !== null) onPatch({ p1: { ...drawing.p1, price: p } }); }} className={NUM_CLS} />
+          <NumberInput step={step} min={0} value={roundPx(drawing.p1.price)} formatValue={fmtPx} onValueChange={(v) => onPatch({ p1: { ...drawing.p1, price: roundPx(v) } })} className={NUM_CLS} />
         </CoordRow>
       </div>
     );
@@ -105,9 +104,9 @@ export function FibCoordinatesTab({ drawing, precision, onPatch }: CoordsTabProp
       {points.map((pt, idx) => (
         <div key={idx} className="grid grid-cols-[54px_1fr_1.2fr] items-center gap-2">
           <span className="text-ink-secondary">#{idx + 1}</span>
-          <input
-            type="number" step={step} value={Number(pt.price.toFixed(precision))} aria-label={`Anchor ${idx + 1} price`}
-            onChange={(e) => { const p = parsePrice(e.target.value); if (p !== null) updatePoint(idx, { ...pt, price: p }); }}
+          <NumberInput
+            step={step} min={0} value={roundPx(pt.price)} formatValue={fmtPx} aria-label={`Anchor ${idx + 1} price`}
+            onValueChange={(v) => updatePoint(idx, { ...pt, price: roundPx(v) })}
             className={NUM_CLS}
           />
           <input

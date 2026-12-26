@@ -1,4 +1,5 @@
 import { RotateCcw } from 'lucide-react';
+import { NumberInput } from '@/components/ui/number-input';
 import { normalizeHexInput } from '@/lib/script/script-colors';
 import { SCRIPT_REF_GROUPS } from '@/lib/script/script-templates';
 import type { ScriptInputDef, ScriptInputValue } from '@/lib/script/script.types';
@@ -27,16 +28,13 @@ export function ScriptInputsBar({ inputs, hasOverrides, onChange, onReset }: Scr
             {inp.title}
           </span>
           {(inp.kind === 'int' || inp.kind === 'float') && (
-            <input
-              type="number"
+            <NumberInput
               value={Number(inp.value)}
               min={inp.min}
               max={inp.max}
               step={inp.step ?? (inp.kind === 'int' ? 1 : 0.1)}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                if (Number.isFinite(n)) onChange(inp.id, inp.kind === 'int' ? Math.round(n) : n);
-              }}
+              integer={inp.kind === 'int'}
+              onValueChange={(val) => onChange(inp.id, val)}
               className="h-[21px] w-[58px] rounded-[3px] border border-line bg-elevated px-1.5 font-num text-[10px] text-ink outline-none focus:border-line-focus"
             />
           )}

@@ -1,4 +1,5 @@
 import { Check, Plus, X } from 'lucide-react';
+import { NumberInput } from '@/components/ui/number-input';
 import { cn } from '@/lib/utils';
 import { FibColorPopover } from './fib-color-popover';
 import type { FibLevelConfig } from '@/lib/drawings/fib.types';
@@ -40,15 +41,11 @@ export function FibLevelsGrid({ levels, allowAddRemove, onUpdate, onRemove, onAd
               onToggle={() => onUpdate(idx, { enabled: !lvl.enabled })}
               label={`Toggle level ${lvl.ratio}`}
             />
-            <input
-              type="number"
-              step="0.01"
+            <NumberInput
+              step={0.01}
               value={lvl.ratio}
               aria-label={`Level ${idx + 1} ratio`}
-              onChange={(e) => {
-                const num = Number.parseFloat(e.target.value);
-                if (Number.isFinite(num)) onUpdate(idx, { ratio: num });
-              }}
+              onValueChange={(ratio) => onUpdate(idx, { ratio })}
               className={cn(
                 'h-[28px] min-w-0 flex-1 rounded-[5px] border bg-elevated px-2 font-num text-[11.5px] outline-none transition-colors focus:border-buy',
                 lvl.enabled ? 'border-line text-ink' : 'border-line text-ink-muted',

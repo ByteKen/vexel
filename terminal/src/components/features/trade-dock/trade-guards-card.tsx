@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck, ShieldOff } from 'lucide-react';
+import { NumberInput } from '@/components/ui/number-input';
 import { mt5Client } from '@/lib/bridge/mt5-client';
 import { tickBus } from '@/lib/market/tick-bus';
 import { savePersistedRiskGuards } from '@/lib/persistence/risk-guards-storage';
@@ -111,17 +112,13 @@ export function TradeGuardsCard() {
               !spreadEnabled && 'opacity-45',
             )}
           >
-            <input
-              type="number"
+            <NumberInput
               min={0.5}
               step={1}
               disabled={!spreadEnabled}
               aria-label="Max spread pips"
               value={guards.maxSpreadPips}
-              onChange={(e) => {
-                const v = Number.parseFloat(e.target.value);
-                if (Number.isFinite(v) && v >= 0.5) apply({ maxSpreadPips: v });
-              }}
+              onValueChange={(maxSpreadPips) => apply({ maxSpreadPips })}
               className="w-full bg-transparent font-num text-[11.5px] font-medium text-ink outline-none"
             />
             <span className="font-num text-[9px] text-ink-muted">PIPS</span>
@@ -226,15 +223,11 @@ function CompactGuardInput({
         {label}
       </span>
       <div className="flex h-[28px] items-center justify-between rounded-[4px] border border-line bg-elevated px-2 focus-within:border-line-focus">
-        <input
-          type="number"
+        <NumberInput
           min={min}
           step={step}
           value={value}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v) && v >= min) onCommit(v);
-          }}
+          onValueChange={onCommit}
           className="w-full bg-transparent font-num text-[11px] font-medium text-ink outline-none"
         />
         <span className="font-num text-[8.5px] text-ink-muted">{suffix}</span>
