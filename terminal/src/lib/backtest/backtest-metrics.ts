@@ -1,5 +1,5 @@
 import type { Bar } from '@/lib/market/market.types';
-import type { BacktestMetrics, EquityPoint, SimulatedTrade } from './backtest.types';
+import type { BacktestConfig, BacktestMetrics, EquityPoint, SimulatedTrade } from './backtest.types';
 
 function round2(n: number): number {
   return Number.isFinite(n) ? Number(n.toFixed(2)) : 0;
@@ -20,6 +20,20 @@ export function filterBarsByDateRange(
     if (bars[i].time <= toSec) out.push(bars[i]);
   }
   return { bars: out, startOffset };
+}
+
+/** Applies the exact BacktestConfig window (date range or trailing maxBars) to a candle slice. */
+export function sliceBarsForBacktestConfig(
+  rawBars: readonly Bar[],
+  config: Pick<BacktestConfig, 'fromDate' | 'toDate' | 'maxBars'>,
+): readonly Bar[] {
+  if (config.fromDate.trim() || config.toDate.trim()) {
+    return filterBarsByDateRange(rawBars, config.fromDate.trim(), config.toDate.trim()).bars;
+  }
+  if (config.maxBars !== null && config.maxBars > 0 && rawBars.length > config.maxBars) {
+    return rawBars.slice(-config.maxBars);
+  }
+  return rawBars;
 }
 
 export function computeBacktestMetrics(

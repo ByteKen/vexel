@@ -38,13 +38,14 @@ export function runStrategyBacktest(params: RunStrategyBacktestParams): Backtest
     ? rawBars.slice(-config.maxBars)
     : rawBars;
   const mintick = Number((1 / Math.pow(10, spec.precision)).toFixed(spec.precision));
-  const pnlPerPriceUnit = config.sizingMode === 'lots' && spec.pipSize > 0
+  const pnlPerPriceUnit = (config.sizingMode === 'lots' || config.sizingMode === 'risk') && spec.pipSize > 0
     ? spec.pipValuePerLot / spec.pipSize
     : 1;
 
   const strategyCosts: StrategyCostOptions = {
     initialCapital: config.initialCapital > 0 ? config.initialCapital : 10_000,
     defaultQty: config.defaultLots > 0 ? config.defaultLots : 0.1,
+    riskPct: config.sizingMode === 'risk' && config.riskPct > 0 ? config.riskPct : 0,
     pnlPerPriceUnit,
     halfSpread: (Math.max(0, config.spreadPips) * spec.pipSize) / 2,
     slippage: Math.max(0, config.slippagePips) * spec.pipSize,

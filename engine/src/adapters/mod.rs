@@ -31,6 +31,7 @@ pub mod mt5_wine;
 pub mod mt5_wine_launcher;
 pub mod mtf_cache;
 pub mod single_instance;
+pub mod sqlite_bar_warehouse;
 pub mod sqlite_repo;
 pub mod tray;
 pub mod unix_credentials;

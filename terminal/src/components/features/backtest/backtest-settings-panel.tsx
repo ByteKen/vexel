@@ -1,4 +1,5 @@
 import { CalendarRange, Database, Loader2, RotateCcw, ShieldCheck, SlidersHorizontal, Wallet } from 'lucide-react';
+import { NumberInput } from '@/components/ui/number-input';
 import { cn } from '@/lib/utils';
 import { clampBacktestDatePatch, fmtShortDate, toIsoDateUtc } from './backtest-view-utils';
 import type { DateCoverageInfo } from './backtest-view-utils';
@@ -35,10 +36,7 @@ export function BacktestSettingsPanel({
   onFetchToFromDate,
   onReset,
 }: BacktestSettingsPanelProps) {
-  const numChange = (key: keyof BacktestConfig, raw: string, min = 0) => {
-    const val = Number(raw);
-    if (Number.isFinite(val) && val >= min) onChange({ [key]: val });
-  };
+  const setNum = (key: keyof BacktestConfig) => (val: number) => onChange({ [key]: val });
 
   const hasDateFilter = Boolean(config.fromDate || config.toDate);
   const loadedSpan = dateCoverage.earliestBarTime && dateCoverage.latestBarTime
@@ -80,22 +78,26 @@ export function BacktestSettingsPanel({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <NumField label="Capital ($)" value={config.initialCapital} step={1000} min={100} onChange={(v) => numChange('initialCapital', v, 1)} />
-            <NumField label="Default Qty" value={config.defaultLots} step={0.05} min={0.01} onChange={(v) => numChange('defaultLots', v, 0.0001)} />
+            <NumField label="Capital ($)" value={config.initialCapital} step={1000} min={100} onChange={setNum('initialCapital')} />
+            {config.sizingMode === 'risk' ? (
+              <NumField label="Risk % / Trade" value={config.riskPct} step={0.25} min={0.05} max={20} onChange={setNum('riskPct')} />
+            ) : (
+              <NumField label="Default Qty" value={config.defaultLots} step={0.05} min={0.0001} onChange={setNum('defaultLots')} />
+            )}
             <label className="flex flex-col gap-1">
               <span className="text-[9px] font-semibold uppercase tracking-[0.06em] text-ink-muted">Mode</span>
-              <div className="flex h-[26px] rounded-[4px] border border-line bg-surface-deep p-0.5 font-num text-[10px]">
-                {(['lots', 'units'] as const).map((m) => (
+              <div className="flex h-[26px] rounded-[4px] border border-line bg-surface-deep p-0.5 font-num text-[9.5px]">
+                {([['lots', 'Lots'], ['risk', 'Risk%'], ['units', 'Units']] as const).map(([m, lbl]) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => onChange({ sizingMode: m })}
                     className={cn(
-                      'flex-1 rounded-[3px] font-medium capitalize transition-colors cursor-pointer',
+                      'flex-1 rounded-[3px] font-medium transition-colors cursor-pointer',
                       config.sizingMode === m ? 'bg-elevated text-ink ring-1 ring-inset ring-line-focus/60' : 'text-ink-muted hover:text-ink-secondary',
                     )}
                   >
-                    {m}
+                    {lbl}
                   </button>
                 ))}
               </div>
@@ -130,9 +132,9 @@ export function BacktestSettingsPanel({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <NumField label="Spread (pips)" value={config.spreadPips} step={0.1} min={0} onChange={(v) => numChange('spreadPips', v, 0)} />
-            <NumField label="Comm ($/lot)" value={config.commissionPerLot} step={0.5} min={0} onChange={(v) => numChange('commissionPerLot', v, 0)} />
-            <NumField label="Slippage (pips)" value={config.slippagePips} step={0.1} min={0} onChange={(v) => numChange('slippagePips', v, 0)} />
+            <NumField label="Spread (pips)" value={config.spreadPips} step={0.1} min={0} onChange={setNum('spreadPips')} />
+            <NumField label="Comm ($/lot)" value={config.commissionPerLot} step={0.5} min={0} onChange={setNum('commissionPerLot')} />
+            <NumField label="Slippage (pips)" value={config.slippagePips} step={0.1} min={0} onChange={setNum('slippagePips')} />
           </div>
         </section>
 
@@ -229,16 +231,15 @@ export function BacktestSettingsPanel({
 }
 
 function NumField({
-  label, value, step, min, onChange,
+  label, value, step, min, max, onChange,
 }: {
-  label: string; value: number; step: number; min: number; onChange: (v: string) => void;
+  label: string; value: number; step: number; min: number; max?: number; onChange: (v: number) => void;
 }) {
   return (
     <label className="flex flex-col gap-1">
       <span className="truncate text-[9px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{label}</span>
-      <input
-        type="number" value={value} step={step} min={min}
-        onChange={(e) => onChange(e.target.value)}
+      <NumberInput
+        value={value} step={step} min={min} max={max} onValueChange={onChange}
         className="h-[26px] w-full rounded-[4px] border border-line bg-surface-deep px-2 font-num text-[10.5px] text-ink outline-none focus:border-line-focus"
       />
     </label>

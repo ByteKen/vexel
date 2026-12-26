@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarRange, ChevronDown, Database, Loader2, Minus, Plus, Upload, X } from 'lucide-react';
+import { isTauriRuntime } from '@/lib/bridge/mt5-client';
 import { cn } from '@/lib/utils';
+import { useBacktestStore } from '@/stores/backtest-state';
 import {
   BAR_WINDOW_PRESETS, fmtBarsCompact, MIN_BACKTEST_BARS, stepDownBarWindow, stepUpBarWindow,
 } from './backtest-view-utils';
 import type { DateCoverageInfo } from './backtest-view-utils';
 import type { Timeframe } from '@/lib/market/market.types';
 
-const MAX_MT5_BARS = 20_000;
+const MAX_WEB_BARS = 20_000;
+const MAX_DEEP_BARS = 200_000;
 
 interface BacktestBarsPickerProps {
   symbol: string;
@@ -16,6 +19,7 @@ interface BacktestBarsPickerProps {
   dataSource: 'mt5' | 'csv';
   csvName: string | null;
   loadedBars: number;
+  warehouseBars: number;
   effectiveBars: number;
   maxBars: number | null;
   dateCoverage: DateCoverageInfo;
@@ -31,7 +35,7 @@ interface BacktestBarsPickerProps {
 
 export function BacktestBarsPicker(props: BacktestBarsPickerProps) {
   const {
-    symbol, timeframe, dataSource, csvName, loadedBars, effectiveBars, maxBars, dateCoverage,
+    symbol, timeframe, dataSource, csvName, loadedBars, warehouseBars, effectiveBars, maxBars, dateCoverage,
     connected, loadingHistory, historyProgress, onSelectBarWindow, onFetchToFromDate,
     onClearDateRange, onImportCsvClick, onClearCsv,
   } = props;
@@ -39,12 +43,14 @@ export function BacktestBarsPicker(props: BacktestBarsPickerProps) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ right: number; bottom: number } | null>(null);
   const [customInput, setCustomInput] = useState('');
+  const historyNotice = useBacktestStore((s) => s.historyNotice);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isCsv = dataSource === 'csv' && csvName !== null;
   const { dateRangeActive, matchedBars, needsEarlierHistory } = dateCoverage;
-  const maxCap = isCsv ? loadedBars : connected ? Math.max(loadedBars, MAX_MT5_BARS) : loadedBars;
+  const ceiling = isTauriRuntime() ? MAX_DEEP_BARS : MAX_WEB_BARS;
+  const maxCap = isCsv ? loadedBars : connected ? Math.max(loadedBars, ceiling) : loadedBars;
   const isSliced = !dateRangeActive && maxBars !== null && effectiveBars < loadedBars;
   const canDeduct = !loadingHistory && !dateRangeActive && effectiveBars > MIN_BACKTEST_BARS;
   const canAdd = !loadingHistory && (dateRangeActive ? loadedBars < maxCap : effectiveBars < maxCap);
@@ -64,14 +70,8 @@ export function BacktestBarsPicker(props: BacktestBarsPickerProps) {
       if (!triggerRef.current?.contains(t) && !menuRef.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('resize', syncPos);
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('resize', syncPos);
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
+    window.addEventListener('resize', syncPos); window.addEventListener('mousedown', onDown); window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('resize', syncPos); window.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey); };
   }, [open, effectiveBars]);
 
   const applyCustom = () => {
@@ -83,11 +83,8 @@ export function BacktestBarsPicker(props: BacktestBarsPickerProps) {
   };
 
   const countText = historyProgress
-    ?? (dateRangeActive
-      ? `${matchedBars.toLocaleString()} in dates`
-      : isSliced
-        ? `${effectiveBars.toLocaleString()} / ${fmtBarsCompact(loadedBars)}`
-        : `${effectiveBars.toLocaleString()} bars`);
+    ?? (dateRangeActive ? `${matchedBars.toLocaleString()} in dates`
+      : isSliced ? `${effectiveBars.toLocaleString()} / ${fmtBarsCompact(loadedBars)}` : `${effectiveBars.toLocaleString()} bars`);
 
   return (
     <>
@@ -194,8 +191,8 @@ export function BacktestBarsPicker(props: BacktestBarsPickerProps) {
             </div>
           )}
 
-          <div className="mt-2 grid grid-cols-3 gap-1">
-            {BAR_WINDOW_PRESETS.map((preset) => {
+          <div className="mt-2 grid grid-cols-4 gap-1">
+            {BAR_WINDOW_PRESETS.filter((p) => p <= ceiling || p <= loadedBars).map((preset) => {
               const needsFetch = preset > loadedBars;
               const disabled = loadingHistory || (needsFetch && (isCsv || !connected));
               const active = !dateRangeActive && effectiveBars === preset && (maxBars === preset || preset === loadedBars);
@@ -226,9 +223,13 @@ export function BacktestBarsPicker(props: BacktestBarsPickerProps) {
               maxBars === null ? 'border-line-focus bg-elevated font-semibold text-ink' : 'border-line-muted bg-surface-deep text-ink-secondary hover:border-line hover:text-ink',
             )}
           >
-            <span className="font-sans">All loaded bars</span>
+            <span className="font-sans">{warehouseBars > 20_000 && !isCsv ? 'All SQLite bars' : 'All loaded bars'}</span>
             <span>{loadedBars.toLocaleString()}</span>
           </button>
+
+          {historyNotice && !isCsv && (
+            <div className="mt-2 rounded-[5px] border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[9.5px] leading-snug text-amber-200">{historyNotice}</div>
+          )}
 
           <form onSubmit={(e) => { e.preventDefault(); applyCustom(); }} className="mt-2 flex items-center gap-1.5 border-t border-line-muted pt-2">
             <input

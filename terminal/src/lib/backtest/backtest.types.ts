@@ -1,6 +1,6 @@
 import type { Bar, OrderSide, OrderType, PendingOrder, Position, SymbolCode, Timeframe } from '@/lib/market/market.types';
 
-export type BacktestSizingMode = 'lots' | 'units';
+export type BacktestSizingMode = 'lots' | 'units' | 'risk';
 export type ReplaySpeed = 0.5 | 1 | 2 | 5 | 10;
 export type ReplayStatus = 'idle' | 'picking' | 'active';
 export type TradeExitReason = 'tp' | 'sl' | 'signal' | 'close' | 'reverse' | 'eod';
@@ -8,6 +8,7 @@ export type TradeExitReason = 'tp' | 'sl' | 'signal' | 'close' | 'reverse' | 'eo
 export interface BacktestConfig {
   initialCapital: number;
   defaultLots: number;
+  riskPct: number;
   sizingMode: BacktestSizingMode;
   spreadPips: number;
   commissionPerLot: number;
@@ -20,6 +21,7 @@ export interface BacktestConfig {
 export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
   initialCapital: 10_000,
   defaultLots: 0.1,
+  riskPct: 1.0,
   sizingMode: 'lots',
   spreadPips: 1.0,
   commissionPerLot: 7.0,

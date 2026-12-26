@@ -13,7 +13,9 @@ export type TradeFilter = 'all' | 'wins' | 'losses' | 'long' | 'short';
 export type TradeSortKey = 'num' | 'netPnl' | 'rMultiple';
 
 export const MIN_BACKTEST_BARS = 50;
-export const BAR_WINDOW_PRESETS = [250, 500, 1_000, 1_500, 3_000, 5_000, 10_000, 15_000, 20_000] as const;
+export const BAR_WINDOW_PRESETS = [
+  250, 500, 1_000, 1_500, 3_000, 5_000, 10_000, 15_000, 20_000, 50_000, 100_000, 200_000,
+] as const;
 
 export function resolveEffectiveBarCount(loadedBars: number, maxBars: number | null): number {
   if (loadedBars <= 0) return 0;
@@ -60,9 +62,14 @@ export function fmtShortDate(unixSec: number): string {
 
 export function fmtCompactUsd(val: number): string {
   const abs = Math.abs(val);
-  if (abs >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
-  if (abs >= 100_000) return `$${(val / 1_000).toFixed(1)}k`;
-  return formatMoney(val);
+  if (abs >= 1_000_000) return `$${(abs / 1_000_000).toFixed(2)}M`;
+  if (abs >= 100_000) return `$${(abs / 1_000).toFixed(1)}k`;
+  return formatMoney(abs);
+}
+
+export function fmtSignedCompactUsd(val: number): string {
+  const sign = val > 0.004 ? '+' : val < -0.004 ? '-' : '';
+  return `${sign}${fmtCompactUsd(val)}`;
 }
 
 export function buildEquityCurveGeometry(sampled: readonly EquityPoint[], initialCapital: number) {

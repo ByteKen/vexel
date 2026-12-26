@@ -9,6 +9,7 @@ use crate::adapters::mtf_cache::spawn_mtf_prewarm;
 use crate::domain::bridge_protocol::{EaOutboundMsg, BUNDLED_EA_VERSION};
 use crate::domain::market::{ApiError, Bar, BridgeTelemetry, BrokerSymbolsCatalog, RiskGuardConfig};
 use crate::domain::supervisor::{Mt5AccountProfile, SupervisorStatus};
+use crate::handlers::backtest_handler::BacktestWarehouseState;
 use crate::handlers::terminal_handler::AppState;
 use crate::use_cases::risk::validate_risk_guard_config;
 
@@ -35,22 +36,19 @@ pub fn get_bridge_telemetry(state: State<'_, AppState>) -> BridgeTelemetry {
 
 #[tauri::command]
 pub async fn fetch_mt5_history(
-    state: State<'_, AppState>,
-    symbol: String,
-    timeframe: String,
-    count: Option<u32>,
-    before_time: Option<i64>,
+    state: State<'_, AppState>, warehouse: State<'_, BacktestWarehouseState>,
+    symbol: String, timeframe: String, count: Option<u32>, before_time: Option<i64>,
 ) -> Result<Vec<Bar>, ApiError> {
     let req_count = count.unwrap_or(1_500);
-    let timeout_secs = if before_time.is_some() || req_count > 1_000 { 10 } else { 6 };
-    let bars = state
-        .bridge
-        .request_history(symbol.clone(), timeframe.clone(), req_count, before_time, Duration::from_secs(timeout_secs))
-        .await?;
-    // Keep live MCP structure context pinned to the latest window; ignore historical scroll-back pages
+    let timeout = Duration::from_secs(if before_time.is_some() || req_count > 1_000 { 10 } else { 6 });
+    let bars = state.bridge.request_history(symbol.clone(), timeframe.clone(), req_count, before_time, timeout).await?;
+    if !bars.is_empty() {
+        let (wh, s_wh, tf_wh, b_wh) = (Arc::clone(&warehouse.0), symbol.clone(), timeframe.clone(), bars.clone());
+        tokio::task::spawn_blocking(move || { let _ = wh.upsert_bars(&s_wh, &tf_wh, &b_wh); });
+    }
     if before_time.is_none() {
         state.agent_hub.record_history(&symbol, &timeframe, &bars);
-        spawn_mtf_prewarm(std::sync::Arc::clone(&state.agent_hub), std::sync::Arc::clone(&state.bridge), symbol.clone());
+        spawn_mtf_prewarm(Arc::clone(&state.agent_hub), Arc::clone(&state.bridge), symbol);
     }
     Ok(bars)
 }
