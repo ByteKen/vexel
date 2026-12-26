@@ -1,6 +1,6 @@
 [package]
 name = "tavi"
-version = "0.7.0"
+version = "0.8.0"
 description = "Tavi — Low-latency MT5 charting and execution terminal"
 license = "GPL-3.0-only"
 edition = "2021"

@@ -1,5 +1,5 @@
 export const TAVI_GITHUB_REPO = 'ByteKen/tavi';
-export const TAVI_FALLBACK_VERSION = '0.7.0';
+export const TAVI_FALLBACK_VERSION = '0.8.0';
 
 export type UpdateCheckOutcome =
   | { status: 'up-to-date'; current: string; latest: string; checkedAt: string }
